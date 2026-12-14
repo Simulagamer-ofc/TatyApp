@@ -391,6 +391,7 @@ body.emerg #faixa{display:flex}
 .h3a{font:700 14px var(--hud);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:14px 0 4px}
 .meter{height:10px;background:#16171b;border:1px solid #2a2a31;margin:8px 0}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1f9a55,#8dffbd);transition:width .08s}
 .dicaA{margin-top:12px;padding:10px 12px;border:1px solid #2a2a31;border-left:3px solid #8ac2ff;background:#0e1014;font-size:13px;color:var(--mut)}.dicaA b{color:var(--ink)}
+.autoCfg{margin-top:10px;padding:10px 12px;border:1px solid #2a2a31;border-left:3px solid #8dffbd;background:#0e1014}.autoCfg label{margin-top:0}
 .vst{margin-top:10px;padding:9px 12px;border:1px solid #2a2a31;font-size:13px;color:var(--mut)}.vst.ok{border-color:#1f6a40;color:#8dffbd}.vst.erro{border-color:#6a211b;background:#1a0c0b;color:#ffb3ad}.vst b{color:#fff}.vst code{color:#fff}
 .plt{border:1px solid #2a2a30;padding:12px;background:#0c0d10}
 .plt+.plt{margin-top:10px}
@@ -585,7 +586,7 @@ function estadoPlat(p) {
   const c = (EST && EST.plataformas && EST.plataformas[p]) || {};
   if (p === 'kick' || p === 'tiktok') return { cor: '', l1: PNOME[p], l2: 'não conectada' };
   const conta = CONTAS[p + '_bot'], visto = WID[p] && agoraSrv - WID[p] < 45000;
-  const l2 = EST && EST.emergencia ? 'parada' : !c.ligada ? 'pausada' : c.modo === 'assistido' ? 'assistido' : 'semiautônomo';
+  const l2 = EST && EST.emergencia ? 'parada' : !c.ligada ? 'pausada' : c.modo === 'assistido' ? 'assistido' : c.modo === 'auto' ? 'autônomo' : 'semiautônomo';
   return { cor: visto ? 'v' : conta ? 'a' : '', l1: PNOME[p], l2, tip: (visto ? 'Chat chegando pelo widget do OBS' : 'Widget do OBS sem sinal') + ' · ' + (conta ? 'conta da Taty: ' + conta : 'sem conta da Taty') };
 }
 function topo() {
@@ -880,15 +881,28 @@ function platCfgHTML() {
       : `<div class="estp">${p === 'kick' ? 'Não conectada. A API oficial do Kick permite ler e escrever no chat; a conexão chega numa próxima etapa.' : 'Não conectada. O TikTok não tem API oficial para o chat da live; vai entrar só como leitura, marcado como não oficial.'}</div>`;
     return `<div class="plt"><div class="hd2"><h3><span class="pf ${p}">${PICO[p]}</span>${PNOME[p]}</h3><div class="sw" style="padding:0;border:0"><input type="checkbox" data-pon="${p}" ${c.ligada && real ? 'checked' : ''} ${real ? '' : 'disabled'} aria-label="Taty ligada na ${PNOME[p]}"></div></div>
       ${det}
-      <div class="seg" style="margin-top:10px"><button class="s" data-pm="${p}:assistido" aria-pressed="${real && c.modo === 'assistido'}" ${real ? '' : 'disabled'}>Assistido</button><button class="s" data-pm="${p}:semi" aria-pressed="${real && c.modo === 'semi'}" ${real ? '' : 'disabled'}>Semiautônomo</button><button class="s" disabled title="Fase 3 do roteiro">Autônomo (em breve)</button></div></div>`;
+      <div class="seg" style="margin-top:10px"><button class="s" data-pm="${p}:assistido" aria-pressed="${real && c.modo === 'assistido'}" ${real ? '' : 'disabled'}>Assistido</button><button class="s" data-pm="${p}:semi" aria-pressed="${real && c.modo === 'semi'}" ${real ? '' : 'disabled'}>Semiautônomo</button><button class="s" data-pm="${p}:auto" aria-pressed="${real && c.modo === 'auto'}" ${real ? '' : 'disabled'}>Autônomo</button></div>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">${!real ? '' : c.modo === 'assistido' ? 'Tudo que ela quer dizer vai para a fila de aprovação.' : c.modo === 'auto' ? 'Responde quem chama e também entra sozinha na conversa quando tiver algo útil ou engraçado.' : 'Responde sozinha só quando alguém chama por ela.'}</p>
+      ${real && c.modo === 'auto' ? `<div class="autoCfg">
+        <label for="ai_${p}">No máximo 1 comentário espontâneo a cada <b>${fmtSeg(c.intervalo || 60)}</b></label>
+        <input type="range" id="ai_${p}" data-aint="${p}" min="20" max="600" step="10" value="${c.intervalo || 60}">
+        <div class="sw" style="border:0;padding:6px 0 0"><div><b>Só entrar em perguntas</b><div class="muted">Ignora comentários soltos e só ajuda quem pergunta algo</div></div><input type="checkbox" data-aperg="${p}" ${c.soPerguntas ? 'checked' : ''} aria-label="Só entrar em perguntas"></div>
+        ${CONTAS[p + '_bot'] ? '' : '<p class="av" style="margin:6px 0 0;font-size:13px">Para falar sozinha ela precisa da conta da Taty conectada nesta plataforma (Ajustes > Contas).</p>'}
+      </div>` : ''}</div>`;
   }).join('');
 }
 $('platCfg').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-pm]'); if (!b) return;
   const [p, m] = b.dataset.pm.split(':'); const pl = JSON.parse(JSON.stringify(EST.plataformas)); pl[p].modo = m;
-  await salvarPlats(pl, `${PNOME[p]}: modo ${m === 'assistido' ? 'Assistido' : 'Semiautônomo'}.`);
+  await salvarPlats(pl, `${PNOME[p]}: modo ${m === 'assistido' ? 'Assistido' : m === 'auto' ? 'Autônomo' : 'Semiautônomo'}.`);
 });
+$('platCfg').addEventListener('input', (e) => { const q = e.target.dataset.aint; if (q) e.target.previousElementSibling.querySelector('b').textContent = fmtSeg(Number(e.target.value)); });
 $('platCfg').addEventListener('change', async (e) => {
+  if (e.target.dataset.aint || e.target.dataset.aperg) {
+    const q = e.target.dataset.aint || e.target.dataset.aperg, pl = JSON.parse(JSON.stringify(EST.plataformas));
+    if (e.target.dataset.aint) pl[q].intervalo = Number(e.target.value); else pl[q].soPerguntas = e.target.checked;
+    return salvarPlats(pl, e.target.dataset.aint ? `${PNOME[q]}: no máximo 1 comentário a cada ${fmtSeg(pl[q].intervalo)}.` : `${PNOME[q]}: ${pl[q].soPerguntas ? 'só entra em perguntas' : 'entra em perguntas e comentários'}.`);
+  }
   const p = e.target.dataset.pon; if (!p) return;
   const pl = JSON.parse(JSON.stringify(EST.plataformas)); pl[p].ligada = e.target.checked;
   await salvarPlats(pl, `Taty ${e.target.checked ? 'ligada' : 'pausada'} na ${PNOME[p]}.`);
