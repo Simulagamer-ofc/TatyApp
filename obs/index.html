@@ -83,7 +83,9 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
 <script>
 /* Parâmetros: sala, som (0 = só animação; a voz sai pelo painel), cena (gameplay|batepapo|react|gameplayV|batepapoV|reactV)
    ou camX/camY/camW/camH, alt (altura da Taty em px, padrão 380), nome (Taty), vel (1), demo (1), ver (1 = mostra a webcam),
-   cadeira (0 desliga), sentarcam (0 desliga), encostar (0 desliga) */
+   cadeira (0 desliga), sentarcam (0 desliga), encostar (0 desliga),
+   mov (calma = padrão: fica sentada na webcam quase o tempo todo | agitada = anda pela tela como antes),
+   lugar (esq | dir: em que parte da webcam ela senta; padrão dir) */
 const P = new URLSearchParams(location.search);
 const SB_URL = 'https://gfvtudfdhooavcchdpnm.supabase.co', SB_PUB = 'sb_publishable_BxbOeMIvyAlyTkCMy3sUWg__PpRKnYK';
 const SALA = (P.get('sala') || 'sg').replace(/[^a-z0-9_-]/gi, '');
@@ -107,6 +109,8 @@ const PASSO = 0.367 * ALT * VEL;                                       // px/s q
 const CHAO = H - 26;                                                   // linha dos pés
 const TOPO_CHAO = CHAO - 0.962 * VH;
 const MARGEM = 10;
+const CALMA = P.get('mov') !== 'agitada';                              // menos movimento = menos travadas
+const LUGAR = P.get('lugar') === 'esq' ? .2 : .65;
 if (P.get('cor')) document.documentElement.style.setProperty('--cor', '#' + P.get('cor').replace(/[^0-9a-f]/gi, ''));
 document.getElementById('tagNome').textContent = NOME.toUpperCase();
 const esperar = (ms) => new Promise(r => setTimeout(r, ms));
@@ -122,7 +126,9 @@ const CLIPES = { parada: 1, andar: 1, virar: 0, desvirar: 0, apontar: 0, encosta
   sentarcam: 0, sentarcam_loop: 1, cadeira: 0, cadeira_loop: 1, feliz: 0, brava: 0, surpresa: 0, triste: 0 };
 const V = {}, elT = document.getElementById('taty'), elCorpo = document.getElementById('corpo');
 elT.style.width = VW + 'px'; elT.style.height = VH + 'px';
+const SO_CALMA = ['parada', 'sentarcam', 'sentarcam_loop', 'cadeira', 'cadeira_loop', 'feliz', 'brava', 'surpresa', 'triste'];
 for (const [nome, loop] of Object.entries(CLIPES)) {
+  if (CALMA && !SO_CALMA.includes(nome)) continue;          // no modo calma nem carrega os vídeos de andar: o OBS fica mais leve
   const v = document.createElement('video');
   v.src = 'taty/' + nome + '.webm'; v.muted = true; v.playsInline = true; v.preload = 'auto'; v.loop = !!loop;
   elCorpo.appendChild(v); V[nome] = v;
@@ -291,14 +297,18 @@ async function acaoEncostar(t){
     await pDes; pose = 'pe'; await tocar('parada', 0, 0, 260);
   }
 }
-async function acaoSentarNaCam(t){
-  if (P.get('sentarcam') === '0') return;
-  const topo = cam.y - 0.53 * VH; if (topo < 0) return;
-  const x = cam.x + cam.w * (Math.random() < .5 ? .2 : .65) - VW / 2;
-  await some(); if (!vivo(t)) { await aparece(); return; }
-  px = Math.max(xMin, Math.min(xMax, x)); py = topo; olhar = 1; aplicar();
+const podeSentarNaCam = () => P.get('sentarcam') !== '0' && cam.y - 0.53 * VH >= 0;
+async function sentarNaCam(t, lugar){             // aparece sentada em cima da webcam
+  const x = cam.x + cam.w * (lugar ?? (Math.random() < .5 ? .2 : .65)) - VW / 2;
+  if (pose !== 'sentadacam' || Math.abs(px - Math.max(xMin, Math.min(xMax, x))) > 2) { await some(); if (!vivo(t)) { await aparece(); return false; } }
+  else return true;
+  px = Math.max(xMin, Math.min(xMax, x)); py = cam.y - 0.53 * VH; olhar = 1; aplicar();
   pose = 'sentadacam'; const p = tocar('sentarcam', 0, 3.6); await esperar(60); aparece(); await p;
-  await tocar('sentarcam_loop'); if (!vivo(t)) return;
+  await tocar('sentarcam_loop'); return vivo(t);
+}
+async function acaoSentarNaCam(t){
+  if (!podeSentarNaCam()) return;
+  if (!await sentarNaCam(t)) return;
   const fim = Date.now() + 8000 + Math.random() * 8000;
   while (vivo(t) && Date.now() < fim) await esperar(250);
   if (vivo(t)) { await some(); py = TOPO_CHAO; px = sortearX(); await tocar('parada'); pose = 'pe'; aplicar(); await aparece(); }
@@ -313,7 +323,30 @@ async function acaoCadeira(t){
   while (vivo(t) && Date.now() < fim) await esperar(250);
   if (vivo(t)) await ficarEmPe();
 }
+// modo calma: fica sentada na webcam; de vez em quando senta um tempo na cadeira ao lado e volta (sem andar pela tela)
+async function rotinaCalma(){
+  if (!podeSentarNaCam()) return rotinaChao();
+  while (true) {
+    if (ocupada) { await esperar(400); continue; }          // falando/ouvindo: fica exatamente onde está
+    const t = tok;
+    if (pose !== 'sentadacam') { if (!await sentarNaCam(t, LUGAR)) continue; }
+    const fim = Date.now() + 150000 + Math.random() * 150000;   // 2,5 a 5 minutos sentada
+    while (vivo(t) && Date.now() < fim && !ocupada) await esperar(500);
+    if (!vivo(t) || ocupada || P.get('cadeira') === '0' || Math.random() < .6) continue;   // na maioria das vezes continua sentada
+    await some(); if (!vivo(t)) { await aparece(); continue; }
+    px = sortearX(); py = TOPO_CHAO; olhar = 1; aplicar(); pose = 'cadeira';
+    const p = tocar('cadeira', 0, 5.4); await esperar(60); aparece(); await p;
+    await tocar('cadeira_loop');
+    const fim2 = Date.now() + 40000 + Math.random() * 40000;
+    while (vivo(t) && Date.now() < fim2 && !ocupada) await esperar(500);
+  }
+}
+async function rotinaChao(){                     // sem lugar na webcam: fica parada num canto, sem andar
+  px = sortearX(); aplicar();
+  while (true) await esperar(5000);
+}
 async function rotina(){
+  if (CALMA) return rotinaCalma();
   while (true) {
     if (ocupada) { await esperar(300); continue; }
     const t = tok, r = Math.random();
@@ -491,7 +524,8 @@ setInterval(() => { if (!falando && ocupada && elAura.className && performance.n
 // ---------- início ----------
 (async () => {
   px = sortearX(); aplicar();
-  await tocar('parada'); await aparece();
+  if (CALMA && podeSentarNaCam()) await sentarNaCam(tok, LUGAR);
+  else { await tocar('parada'); await aparece(); }
   if (DEMO) {
     if (P.get('hudteste') === '1') { hudMortes(7, true); hudDesafio({ autor: 'Pedro', texto: 'Jogar 10 minutos sem usar o mapa', status: 'mostrando' }); hudEnquete({ titulo: 'Qual jogo amanhã?', opcoes: ['FS25', 'ETS2'], segundos: 60 }); }
     setTimeout(async () => { setEstado('ouvindo'); await esperar(1800); setEstado('pensando'); await esperar(1600); fila.push('Oi, chat! Eu sou a ' + NOME + ', a assistente da live. Bora que hoje promete! 🔥'); processar(); }, 14000);
