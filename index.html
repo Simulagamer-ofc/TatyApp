@@ -639,7 +639,7 @@ async function ciclo() {
       if (j.ok) {
         agoraSrv = j.agora || Date.now(); difRel = agoraSrv - Date.now();
         EST = j.estado; WID = j.widgets || {}; ACOES = j.acoes || []; MOD = j.mod || []; VOZROW = j.voz;
-        novasMsgs(j.chat || []); receberFila(j.fila || []); historico(); topo(); estadoVoz();
+        novasMsgs(j.chat || []); receberFila(j.fila || []); historico(); topo(); estadoVoz(); vozPcUI();
       }
     } catch (_) { }
   }
@@ -1101,6 +1101,7 @@ function falandoAgora() {
   return !AUD.aqui && Date.now() < falaObsAte;
 }
 function micVisual(m) {
+  if (EST && EST.vozPc) { $('btnMic').className = 'mic'; $('micTxt').textContent = 'Taty Live ligada no PC · fale por lá'; return; }
   if (m === undefined) m = ocupada ? 'pen' : ouvindo ? 'ouv' : '';
   $('btnMic').className = 'mic' + (m ? ' ' + m : '') + (conversando && m ? ' conv' : '');
   $('micTxt').textContent = m === 'pen' ? 'Pensando…' : !ouvindo ? (maos ? 'Escuta parada · toque para voltar' : 'Toque para falar')
@@ -1165,6 +1166,7 @@ function comecar() {
 }
 async function iniciarRec() {
   if (!SR || ouvindo || iniciando) return;
+  if (EST && EST.vozPc) return toast('A Taty Live está ligada no PC: fale com ela por lá.');
   if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
   iniciando = true; await pegarTrilha(); iniciando = false;
   if (ouvindo) return;
@@ -1188,7 +1190,16 @@ function setEscuta(on) {
   $('maos').checked = maos; $('aEscuta').checked = maos;
   pararRec(); if (maos) iniciarRec();
 }
-function autoEscuta() { if (SR && AUD.escuta && AUD.auto && !ouvindo) iniciarRec(); }
+function autoEscuta() { if (SR && AUD.escuta && AUD.auto && !ouvindo && !(EST && EST.vozPc)) iniciarRec(); }
+// Taty Live (voz em tempo real no PC) ligada: ela escuta você pelo programa do PC, então a escuta daqui desliga
+let vozPcAntes = false;
+function vozPcUI() {
+  const on = !!(EST && EST.vozPc);
+  if (on === vozPcAntes) return;
+  vozPcAntes = on;
+  if (on) { if (ouvindo) pararRec(); $('btnMic').disabled = true; $('maos').disabled = true; $('micTxt').textContent = 'Taty Live ligada no PC · fale por lá'; toast('Taty Live ligada no PC: a escuta do app foi desligada.'); }
+  else { $('btnMic').disabled = !SR; $('maos').disabled = !SR; micVisual(); autoEscuta(); }
+}
 $('btnMic').onclick = () => {
   if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
   if (ouvindo) { pararRec(); local = ''; estadoVoz(); estado('parado'); } else if (!ocupada) iniciarRec();
