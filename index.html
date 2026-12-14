@@ -1003,11 +1003,12 @@ async function falarAqui(texto, s) {
 }
 function pararVozAqui() { try { if (audio) audio.pause(); } catch (_) {} try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (_) {} }
 async function checarVozNatural() {
-  try { const j = await (await fetch(`${FUNC}?acao=tts&check=1`)).json(); vozNatural = !!j.ok; } catch (_) { vozNatural = null; }
+  let motor = '';
+  try { const j = await (await fetch(`${FUNC}?acao=tts&check=1`)).json(); vozNatural = !!j.ok; motor = j.motor === 'gemini' ? 'Gemini' : j.motor === 'azure' ? 'Azure' : ''; } catch (_) { vozNatural = null; }
   const el = $('vozStatus'); if (!el) return;
   el.className = 'vst ' + (vozNatural ? 'ok' : vozNatural === false ? 'erro' : '');
-  el.innerHTML = vozNatural ? '✔ Voz natural (Azure) funcionando no servidor.' : vozNatural === false
-    ? '✖ <b>A voz natural (Azure) está desligada:</b> falta a chave <code>AZURE_SPEECH_KEY</code> nos Secrets da função no Supabase. Enquanto isso, o OBS e este aparelho usam a voz reserva do Google, que é mais robótica.'
+  el.innerHTML = vozNatural ? `✔ Voz natural funcionando no servidor${motor ? ' (' + motor + ')' : ''}.` : vozNatural === false
+    ? '✖ <b>A voz natural está desligada:</b> o servidor não tem chave do Azure nem do Gemini. Enquanto isso, o OBS e este aparelho usam a voz reserva do Google, que é mais robótica.'
     : 'Não consegui conferir a voz natural agora.';
 }
 function bipe(f) {
