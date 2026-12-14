@@ -216,7 +216,7 @@ body.emerg #faixa{display:flex}
 .sl{display:grid;grid-template-columns:auto minmax(0,1fr) 42px;gap:10px;align-items:center;margin-top:8px;font-size:13px;color:var(--mut)}
 .mic{width:100%;min-height:76px;display:flex;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle at 50% 40%,#3a0d0a,#120707 70%);border:1px solid #5b1a15;font:700 18px var(--hud);letter-spacing:.1em}
 .mic .bo{width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ff5a4d,#b8150c);display:grid;place-items:center;box-shadow:0 0 20px var(--glow);flex:none}
-.mic.ouv .bo{animation:pulso 1.2s infinite;background:radial-gradient(circle at 40% 35%,#8ac2ff,#2a6fc9)}.mic.pen .bo{background:radial-gradient(circle at 40% 35%,#ffc75a,#c98410)}
+.mic.ouv .bo{animation:pulso 1.2s infinite;background:radial-gradient(circle at 40% 35%,#8ac2ff,#2a6fc9)}.mic.ouv.conv .bo{background:radial-gradient(circle at 40% 35%,#8dffbd,#1f9a55)}.mic.conv{border-color:#1f6a40}.mic.pen .bo{background:radial-gradient(circle at 40% 35%,#ffc75a,#c98410)}
 @keyframes pulso{70%{box-shadow:0 0 0 18px #5aa7ff00,0 0 20px #5aa7ff66}}
 .modo{display:flex;gap:4px;margin:12px 0 8px}.modo button{flex:1;min-height:38px;font-size:13px;padding:4px 6px}.modo button[aria-selected=true]{background:#3a0f0b;border-color:var(--red);color:#fff}
 #conv{max-height:150px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-top:10px}
@@ -271,8 +271,9 @@ body.emerg #faixa{display:flex}
       <button class="mic" id="btnMic" style="flex:1 1 220px"><span class="bo"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2Z"/></svg></span><span id="micTxt">Toque para falar</span></button>
     </div>
     <div class="row" style="margin-top:8px">
-      <label class="chk"><input type="checkbox" id="maos"> Mãos livres (diga “Taty” antes)</label>
-      <label class="chk"><input type="checkbox" id="ouvirAqui"> Ouvir a voz aqui também</label>
+      <label class="chk"><input type="checkbox" id="maos"> Escutar o tempo todo (chame “Taty”)</label>
+      <label class="chk"><input type="checkbox" id="ouvirAqui"> Tocar a voz aqui</label>
+      <a href="#ajustes" id="lnkAudio" style="margin-left:auto;font-size:13px;color:#ffb3ad">Ajustar áudio →</a>
     </div>
     <div id="conv"></div>
   </div>
@@ -387,6 +388,9 @@ body.emerg #faixa{display:flex}
 <style>
 #ajustes{max-width:1180px;margin:auto;padding:16px 14px 120px}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.h3a{font:700 14px var(--hud);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:14px 0 4px}
+.meter{height:10px;background:#16171b;border:1px solid #2a2a31;margin:8px 0}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1f9a55,#8dffbd);transition:width .08s}
+.dicaA{margin-top:12px;padding:10px 12px;border:1px solid #2a2a31;border-left:3px solid #8ac2ff;background:#0e1014;font-size:13px;color:var(--mut)}.dicaA b{color:var(--ink)}
 .plt{border:1px solid #2a2a30;padding:12px;background:#0c0d10}
 .plt+.plt{margin-top:10px}
 .plt .hd2{margin-bottom:6px}
@@ -419,6 +423,41 @@ body.emerg #faixa{display:flex}
       <input id="fTom" type="range" min="-20" max="20" step="1" data-k="voz.tom" data-n>
       <div class="row" style="margin-top:12px"><button id="btnOuvir">▶ Ouvir</button><span class="muted" id="resVoz"></span></div>
       <p class="muted">Vale para a voz da Taty no OBS (overlay novo) e neste painel.</p>
+    </div>
+    <div class="card" id="secAudio" style="grid-column:1/-1">
+      <h2>Áudio deste aparelho</h2>
+      <p class="muted">Fica salvo só neste aparelho, porque cada PC ou celular tem o seu microfone e os seus fones.</p>
+      <div class="grid" style="margin-top:4px">
+        <div>
+          <h3 class="h3a">Escuta</h3>
+          <div class="sw"><div><b>Escutar o tempo todo</b><div class="muted">A Taty fica ouvindo e só responde quando você chama</div></div><input type="checkbox" id="aEscuta" aria-label="Escutar o tempo todo"></div>
+          <div class="sw"><div><b>Começar a escutar ao abrir o painel</b></div><input type="checkbox" id="aAuto" aria-label="Começar a escutar ao abrir o painel"></div>
+          <div class="sw"><div><b>Bipe ao abrir e fechar a conversa</b><div class="muted">Pra você saber quando ela está te ouvindo</div></div><input type="checkbox" id="aBipe" aria-label="Bipe"></div>
+          <div class="sw"><div><b>Não escutar enquanto ela fala</b><div class="muted">Evita ela responder à própria voz. “Taty, para” ainda funciona.</div></div><input type="checkbox" id="aEco" aria-label="Não escutar enquanto ela fala"></div>
+          <label for="aChamar">Palavras para chamar (separadas por vírgula)</label>
+          <input id="aChamar" autocomplete="off">
+          <label for="aFim">Frases para encerrar a conversa (uma por linha)</label>
+          <textarea id="aFim" style="min-height:120px"></textarea>
+          <label for="aEspera">Encerrar sozinha depois de <span id="lEspera"></span> sem você falar</label>
+          <input id="aEspera" type="range" min="15" max="300" step="15">
+        </div>
+        <div>
+          <h3 class="h3a">Microfone</h3>
+          <p class="muted" id="micNome" style="margin:4px 0">A escuta usa o microfone padrão do navegador.</p>
+          <div class="meter"><i id="micNivel"></i></div>
+          <div class="row"><button id="btnTesteMic">🎙 Testar microfone</button><span class="muted" id="resMic"></span></div>
+          <p class="muted">Para trocar o microfone: no Chrome ou Edge, clique no ícone ao lado do endereço do site &gt; Configurações do site &gt; Microfone. Ou mude o microfone padrão do Windows.</p>
+          <h3 class="h3a">Ouvir a Taty</h3>
+          <div class="sw"><div><b>Tocar a voz neste aparelho</b><div class="muted">Use fone de ouvido: em caixa de som, o microfone da live capta a voz de novo.</div></div><input type="checkbox" id="aAqui" aria-label="Tocar a voz neste aparelho"></div>
+          <label for="aSaida">Saída de som</label>
+          <select id="aSaida"><option value="">Padrão do sistema</option></select>
+          <p class="muted" id="saidaInfo" style="margin:4px 0 0"></p>
+          <div class="sl"><span>Volume</span><input type="range" id="aVol" min="0" max="100" step="5" aria-label="Volume da voz neste aparelho"><span id="aVolN">100</span></div>
+          <div class="row" style="margin-top:12px"><button id="btnTesteAqui">▶ Testar aqui</button><button id="btnTesteObs">▶ Testar na live (OBS)</button></div>
+          <p class="muted" id="resAud" style="margin:6px 0 0"></p>
+          <div class="dicaA"><b>Quer ouvir exatamente o que sai na live?</b> No OBS, no Mixer de áudio, clique na engrenagem &gt; Propriedades avançadas de áudio. Na linha da fonte <b>TATY</b>, em Monitoramento de áudio, escolha <b>Monitorar e enviar</b>. Aí você não precisa tocar a voz aqui.</div>
+        </div>
+      </div>
     </div>
     <div class="card">
       <h2>Moderação</h2>
@@ -515,7 +554,7 @@ async function entrar() {
 function sair() { try { localStorage.removeItem('taty_senha'); } catch (_) {} SENHA = ''; $('app').hidden = true; $('login').hidden = false; }
 $('fLogin').onsubmit = async (e) => {
   e.preventDefault(); SENHA = $('senhaIn').value.trim(); $('loginErro').textContent = 'entrando…';
-  if (await entrar()) { try { localStorage.setItem('taty_senha', SENHA); } catch (_) {} $('loginErro').textContent = ''; }
+  if (await entrar()) { try { localStorage.setItem('taty_senha', SENHA); } catch (_) {} $('loginErro').textContent = ''; autoEscuta(); }
   else { $('loginErro').textContent = 'Senha errada ou servidor fora do ar.'; SENHA = ''; }
 };
 
@@ -913,7 +952,32 @@ function listaAuto() {
 $('autoList').addEventListener('input', (e) => { const i = e.target.dataset.ai; if (i === undefined) return; P.mensagens.automaticas[i][e.target.dataset.f] = e.target.dataset.f === 'min' ? Number(e.target.value) : e.target.value; sujo(); });
 $('autoList').addEventListener('click', (e) => { const i = e.target.dataset.ra; if (i === undefined) return; P.mensagens.automaticas.splice(+i, 1); listaAuto(); sujo(); });
 $('btnAddAuto').onclick = () => { P.mensagens.automaticas.push({ texto: '', min: 20 }); listaAuto(); sujo(); [...$('autoList').querySelectorAll('.auto input')].at(-2)?.focus(); };
-function tocar(src) { try { if (audio) audio.pause(); audio = new Audio(src); return audio.play(); } catch (e) { return Promise.reject(e); } }
+// ---------- áudio deste aparelho (salvo só aqui) ----------
+const AUD_PAD = { escuta: false, auto: true, bipe: true, eco: true, chamar: 'taty, tati, tatiana, tate', fim: 'era só isso\né só isso\nsó isso por enquanto\npor enquanto é isso\ntchau\nvaleu taty\nfalou taty\naté mais\npode descansar', espera: 60, aqui: false, saida: '', vol: 100 };
+let AUD = { ...AUD_PAD };
+try { AUD = { ...AUD_PAD, ...JSON.parse(localStorage.getItem('taty_audio') || '{}') }; } catch (_) {}
+function salvarAud() { try { localStorage.setItem('taty_audio', JSON.stringify(AUD)); } catch (_) {} }
+const palavra = (w) => sem(w).replace(/[^a-z0-9]/g, '');
+const limpo = (t) => ' ' + sem(t).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+const listaChamar = () => (AUD.chamar || AUD_PAD.chamar).split(',').map((x) => limpo(x).trim()).filter(Boolean);
+const listaFim = () => (AUD.fim || AUD_PAD.fim).split('\n').map((x) => limpo(x).trim()).filter(Boolean);
+let calaAte = 0, actx = null;
+async function tocar(src) {
+  try { if (audio) audio.pause(); } catch (_) {}
+  const a = audio = new Audio(src);
+  a.volume = Math.max(0, Math.min(1, (Number(AUD.vol) || 0) / 100));
+  a.onended = a.onpause = () => { calaAte = Date.now() + 900; };
+  if (AUD.saida && a.setSinkId) await a.setSinkId(AUD.saida).catch(() => {});
+  return a.play();
+}
+function bipe(f) {
+  if (!AUD.bipe) return;
+  try {
+    actx = actx || new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime;
+    o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+    o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + 0.2);
+  } catch (_) {}
+}
 $('btnOuvir').onclick = () => {
   $('resVoz').textContent = 'tocando…';
   tocar(`${FUNC}?acao=tts&previa=1&t=${encodeURIComponent(FRASE_TESTE)}&voz=${encodeURIComponent($('fVoz').value)}&vel=${$('fVel').value}&tom=${$('fTom').value}`)
@@ -930,7 +994,7 @@ document.querySelectorAll('[data-modo]').forEach((b) => b.onclick = () => {
 function bolha(cls, t, sub) { const d = document.createElement('div'); d.className = 'b ' + cls; d.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; d.append(s); } $('conv').prepend(d); }
 const estado = (e) => fetch(`${FUNC}?acao=estado&estado=${e}&sala=${encodeURIComponent(SALA)}`).catch(() => {});
 let ocupada = false;
-async function conversar(q) {
+async function conversar(q, encerrar) {
   q = q.trim(); if (!q || ocupada) return;
   if (EST && EST.emergencia) return toast('Parada de emergência ligada. Retome para conversar.');
   ocupada = true; bolha('eu', q); local = 'pensando'; micVisual('pen'); estadoVoz(); estado('pensando');
@@ -938,11 +1002,12 @@ async function conversar(q) {
     const j = await api({ modo: 'voz', nome: 'Taty', user: DONO, q });
     if (j && j.texto) {
       bolha(j.parada ? 'err' : '', j.texto, j.chat ? 'no chat: ' + j.chat : '');
-      if ($('ouvirAqui').checked && j.s) tocar(`${FUNC}?acao=tts&t=${encodeURIComponent(j.texto)}&s=${j.s}`).catch(() => {});
+      if (!j.parada) falaObsAte = Date.now() + String(j.texto).length * 70 + 2500;   // tempo aproximado da fala no OBS
+      if (AUD.aqui && j.s && !j.parada) tocar(`${FUNC}?acao=tts&t=${encodeURIComponent(j.texto)}&s=${j.s}`).catch(() => { $('resAud').textContent = 'O navegador bloqueou o som: toque em qualquer lugar da página uma vez.'; });
       if (j.enquete) setTimeout(async () => { const r = await api({ acao: 'resultado' }).catch(() => ({})); if (r.texto) bolha('', r.texto); }, (j.enquete + 4) * 1000);
     } else { bolha('err', 'Ela não respondeu. Tenta de novo.'); estado('parado'); }
   } catch (e) { if (e.message !== 'senha') bolha('err', 'Sem conexão com o servidor.'); estado('parado'); }
-  ocupada = false; local = ''; micVisual(maos && ouvindo ? 'ouv' : ''); estadoVoz(); status(); ciclo();
+  ocupada = false; local = ''; ultimaAtiv = Date.now(); if (encerrar) fecharConversa(); micVisual(); estadoVoz(); status(); ciclo();
 }
 async function enviarTexto() {
   const t = $('txtIn').value.trim(); if (!t) return;
@@ -970,31 +1035,154 @@ $('btnPalpite').onclick = () => { const p = $('paP').value.trim(); if (!p) retur
 $('btnPalpiteRes').onclick = () => { const r = $('paR').value.trim(); if (!r) return toast('Diga qual opção ganhou.'); conversar(`o resultado do palpite deu ${r}`); };
 
 // microfone (reconhecimento de voz do navegador)
+// Escuta contínua: fica ouvindo; ao ouvir "Taty" abre uma conversa e responde tudo até você se despedir
+// ("tchau", "era só isso"...) ou ficar em silêncio pelo tempo escolhido.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, ouvindo = false, maos = false, esperandoPedido = false;
-function micVisual(m) { $('btnMic').className = 'mic' + (m ? ' ' + m : ''); $('micTxt').textContent = m === 'ouv' ? (maos ? (esperandoPedido ? 'Pode falar…' : 'Diga “Taty…”') : 'Ouvindo…') : m === 'pen' ? 'Pensando…' : 'Toque para falar'; }
-if (!SR) { $('btnMic').disabled = true; $('micTxt').textContent = 'Use o Chrome ou o Edge para falar'; $('maos').disabled = true; }
-function iniciarRec() {
-  rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = maos;
-  rec.onresult = (e) => {
-    const r = e.results[e.results.length - 1]; const t = r[0].transcript.trim();
-    if (!r.isFinal) return;
-    if (!maos) { conversar(t); return; }
-    const pal = t.split(/\s+/), iw = pal.findIndex((w) => /^(taty|tati|tatiana|tate)[,.!?]*$/.test(sem(w)));
-    if (esperandoPedido) { esperandoPedido = false; conversar(t); }
-    else if (iw >= 0) { const resto = pal.slice(iw + 1).join(' ').replace(/^[,.\s]+/, ''); if (resto.length > 2) conversar(resto); else { esperandoPedido = true; micVisual('ouv'); estado('ouvindo'); setTimeout(() => { esperandoPedido = false; micVisual(maos ? 'ouv' : ''); }, 8000); } }
-  };
-  rec.onerror = (e) => { if (e.error === 'not-allowed') { toast('Permita o microfone para este site.'); pararRec(); } };
-  rec.onend = () => { if (maos && ouvindo) { try { rec.start(); } catch (_) {} } else { ouvindo = false; if (!ocupada) { local = ''; micVisual(''); estadoVoz(); } } };
-  try { rec.start(); ouvindo = true; micVisual('ouv'); if (!maos) { local = 'ouvindo'; estadoVoz(); estado('ouvindo'); } } catch (_) {}
+let rec = null, ouvindo = false, maos = !!AUD.escuta, conversando = false, ultimaAtiv = 0, falaObsAte = 0;
+function falandoAgora() {
+  if (audio && !audio.paused && !audio.ended) return true;
+  if (Date.now() < calaAte) return true;
+  return !AUD.aqui && Date.now() < falaObsAte;
 }
-function pararRec() { if (!rec) return; ouvindo = false; try { rec.stop(); } catch (_) {} micVisual(''); }
-$('btnMic').onclick = () => { if (ocupada) return; if (EST && EST.emergencia) return toast('Parada de emergência ligada.'); if (ouvindo) { pararRec(); local = ''; estadoVoz(); estado('parado'); } else iniciarRec(); };
-$('maos').onchange = () => { maos = $('maos').checked; pararRec(); if (maos) iniciarRec(); };
+function micVisual(m) {
+  if (m === undefined) m = ocupada ? 'pen' : ouvindo ? 'ouv' : '';
+  $('btnMic').className = 'mic' + (m ? ' ' + m : '') + (conversando && m ? ' conv' : '');
+  $('micTxt').textContent = m === 'pen' ? 'Pensando…' : !ouvindo ? (maos ? 'Escuta parada · toque para voltar' : 'Toque para falar')
+    : !maos ? 'Ouvindo…' : conversando ? 'Conversando · diga “tchau” para encerrar' : 'Escutando · chame “Taty”';
+}
+if (!SR) { $('btnMic').disabled = true; $('micTxt').textContent = 'Use o Chrome ou o Edge para falar'; $('maos').disabled = true; }
+function idxChamar(pal) {
+  const ch = listaChamar();
+  for (let i = 0; i < pal.length; i++) { const w = palavra(pal[i]); if (w && (ch.includes(w) || (i + 1 < pal.length && ch.includes(w + ' ' + palavra(pal[i + 1]))))) return i; }
+  return -1;
+}
+function ehFim(t) { const l = limpo(t); return l.trim().split(' ').length <= 8 && listaFim().some((f) => l.includes(' ' + f + ' ')); }
+function abrirConversa() { conversando = true; ultimaAtiv = Date.now(); bipe(880); micVisual(); estado('ouvindo'); }
+function fecharConversa(aviso) {
+  if (!conversando) return;
+  conversando = false; bipe(520); micVisual();
+  if (!ocupada) estado('parado');
+  if (aviso) toast(aviso);
+}
+function interromper() {
+  try { if (audio) audio.pause(); } catch (_) {}
+  calaAte = Date.now() + 700;
+  api({ acao: 'avatar', cmd: 'parar' }).catch(() => {});
+  toast('Ok, parei.');
+}
+setInterval(() => {
+  if (!conversando) return;
+  if (ocupada || falandoAgora()) { ultimaAtiv = Date.now(); return; }
+  if (Date.now() - ultimaAtiv > (Number(AUD.espera) || 60) * 1000) fecharConversa('Conversa com a Taty encerrada (silêncio). Chame “Taty” de novo quando quiser.');
+}, 2000);
+function ouviu(t) {
+  if (!maos) { conversar(t); return; }
+  const pal = t.split(/\s+/), iw = idxChamar(pal);
+  if (ocupada || (AUD.eco && falandoAgora())) {
+    if (iw >= 0 && /\b(para|pare|parar|chega|silencio|cala|quieta|espera)\b/.test(limpo(t))) interromper();
+    return;
+  }
+  if (conversando) { ultimaAtiv = Date.now(); conversar(t, ehFim(t)); return; }
+  if (iw < 0) return;
+  const resto = pal.slice(iw + 1).join(' ').replace(/^[,.!?\s]+/, '');
+  abrirConversa();
+  if (ehFim(resto)) { fecharConversa(); return; }
+  if (resto.length > 2) conversar(resto);
+}
+function iniciarRec() {
+  if (!SR || ouvindo) return;
+  if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
+  rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = false; rec.continuous = maos; rec.maxAlternatives = 1;
+  rec.onresult = (e) => { const r = e.results[e.results.length - 1]; if (!r.isFinal) return; const t = (r[0].transcript || '').trim(); if (t) ouviu(t); };
+  rec.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { ouvindo = false; conversando = false; micVisual(); toast('Libere o microfone para este site e toque no botão do microfone.'); }
+  };
+  rec.onend = () => {
+    if (maos && ouvindo) { setTimeout(() => { if (maos && ouvindo) { try { rec.start(); } catch (_) {} } }, 250); return; }
+    ouvindo = false; conversando = false; if (!ocupada) { local = ''; estadoVoz(); } micVisual();
+  };
+  try { rec.start(); ouvindo = true; micVisual(); if (!maos) { local = 'ouvindo'; estadoVoz(); estado('ouvindo'); } } catch (_) {}
+}
+function pararRec() { conversando = false; ouvindo = false; if (rec) { try { rec.stop(); } catch (_) {} } micVisual(''); }
+function setEscuta(on) {
+  AUD.escuta = maos = !!on; salvarAud();
+  $('maos').checked = maos; $('aEscuta').checked = maos;
+  pararRec(); if (maos) iniciarRec();
+}
+function autoEscuta() { if (SR && AUD.escuta && AUD.auto && !ouvindo) iniciarRec(); }
+$('btnMic').onclick = () => {
+  if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
+  if (ouvindo) { pararRec(); local = ''; estadoVoz(); estado('parado'); } else if (!ocupada) iniciarRec();
+};
+$('maos').onchange = () => setEscuta($('maos').checked);
+$('ouvirAqui').onchange = () => { AUD.aqui = $('ouvirAqui').checked; $('aAqui').checked = AUD.aqui; salvarAud(); };
+$('lnkAudio').onclick = (e) => { e.preventDefault(); location.hash = '#ajustes'; setTimeout(() => $('secAudio').scrollIntoView({ behavior: 'smooth' }), 50); };
+
+// ---------- painel de áudio (Ajustes) ----------
+const fmtSeg = (n) => n >= 60 ? `${Math.floor(n / 60)} min${n % 60 ? ' ' + (n % 60) + ' s' : ''}` : n + ' s';
+function preencherAud() {
+  $('maos').checked = maos; $('ouvirAqui').checked = !!AUD.aqui;
+  $('aEscuta').checked = maos; $('aAuto').checked = !!AUD.auto; $('aBipe').checked = !!AUD.bipe; $('aEco').checked = !!AUD.eco; $('aAqui').checked = !!AUD.aqui;
+  $('aChamar').value = AUD.chamar; $('aFim').value = AUD.fim; $('aEspera').value = AUD.espera; $('lEspera').textContent = fmtSeg(Number(AUD.espera));
+  $('aVol').value = AUD.vol; $('aVolN').textContent = AUD.vol;
+}
+$('aEscuta').onchange = () => setEscuta($('aEscuta').checked);
+[['aAuto', 'auto'], ['aBipe', 'bipe'], ['aEco', 'eco'], ['aAqui', 'aqui']].forEach(([id, k]) => $(id).onchange = () => { AUD[k] = $(id).checked; if (k === 'aqui') $('ouvirAqui').checked = AUD.aqui; salvarAud(); });
+$('aChamar').oninput = () => { AUD.chamar = $('aChamar').value; salvarAud(); };
+$('aChamar').onblur = () => { if (!listaChamar().length) { AUD.chamar = AUD_PAD.chamar; preencherAud(); salvarAud(); } };
+$('aFim').oninput = () => { AUD.fim = $('aFim').value; salvarAud(); };
+$('aFim').onblur = () => { if (!listaFim().length) { AUD.fim = AUD_PAD.fim; preencherAud(); salvarAud(); } };
+$('aEspera').oninput = () => { AUD.espera = Number($('aEspera').value); $('lEspera').textContent = fmtSeg(AUD.espera); salvarAud(); };
+$('aVol').oninput = () => { AUD.vol = Number($('aVol').value); $('aVolN').textContent = AUD.vol; if (audio) audio.volume = AUD.vol / 100; salvarAud(); };
+$('aSaida').onchange = () => { AUD.saida = $('aSaida').value; salvarAud(); if (audio && audio.setSinkId) audio.setSinkId(AUD.saida).catch(() => {}); };
+async function listarDisp() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) { $('micNome').textContent = 'Este navegador não mostra os dispositivos de áudio.'; return; }
+  const d = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  const mics = d.filter((x) => x.kind === 'audioinput'), mic = mics.find((x) => x.deviceId === 'default') || mics[0];
+  $('micNome').textContent = !mic ? 'Nenhum microfone encontrado.' : mic.label ? 'Microfone em uso: ' + mic.label.replace(/^(Padrão|Default) - /, '') : 'Toque em “Testar microfone” para ver qual microfone está em uso.';
+  const sel = $('aSaida');
+  if (!('setSinkId' in HTMLMediaElement.prototype)) { sel.innerHTML = '<option value="">Padrão do sistema</option>'; sel.disabled = true; $('saidaInfo').textContent = 'Este navegador não deixa escolher a saída: o som sai pela saída padrão.'; return; }
+  const outs = d.filter((x) => x.kind === 'audiooutput' && x.deviceId !== 'default' && x.deviceId !== 'communications');
+  sel.innerHTML = '<option value="">Padrão do sistema</option>' + outs.map((o, i) => `<option value="${esc(o.deviceId)}">${esc(o.label || 'Saída de áudio ' + (i + 1))}</option>`).join('');
+  sel.value = AUD.saida || ''; if (sel.value !== (AUD.saida || '')) sel.value = '';
+  $('saidaInfo').textContent = outs.length && !outs[0].label ? 'Os nomes aparecem depois de testar o microfone uma vez.' : '';
+}
+let medidor = null;
+$('btnTesteMic').onclick = async () => {
+  if (medidor) return;
+  let st;
+  try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) { $('resMic').textContent = 'Sem permissão para o microfone.'; return; }
+  actx = actx || new AudioContext(); if (actx.state === 'suspended') actx.resume().catch(() => {});
+  const an = actx.createAnalyser(); an.fftSize = 512; actx.createMediaStreamSource(st).connect(an);
+  const buf = new Uint8Array(an.fftSize), fim = Date.now() + 6000; let max = 0;
+  $('resMic').textContent = 'Fale alguma coisa…';
+  medidor = setInterval(() => {
+    an.getByteTimeDomainData(buf); let pico = 0; for (const v of buf) pico = Math.max(pico, Math.abs(v - 128));
+    const n = Math.min(100, pico / 128 * 160); max = Math.max(max, n); $('micNivel').style.width = n + '%';
+    if (Date.now() > fim) {
+      clearInterval(medidor); medidor = null; st.getTracks().forEach((t) => t.stop()); $('micNivel').style.width = '0';
+      $('resMic').textContent = max > 12 ? '✔ Microfone funcionando' : 'Quase não ouvi nada. Confira o microfone.'; listarDisp();
+    }
+  }, 60);
+};
+$('btnTesteAqui').onclick = () => {
+  $('resAud').textContent = 'tocando…';
+  tocar(`${FUNC}?acao=tts&previa=1&t=${encodeURIComponent(FRASE_TESTE)}&voz=${encodeURIComponent((P.voz && P.voz.voz) || '')}&vel=${(P.voz && P.voz.vel) || 0}&tom=${(P.voz && P.voz.tom) || 0}`)
+    .then(() => $('resAud').textContent = 'Se não ouviu, confira a saída e o volume acima.').catch(() => $('resAud').textContent = 'Não tocou. Confira a saída de som.');
+};
+$('btnTesteObs').onclick = async () => {
+  if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
+  const j = await api({ acao: 'falar', texto: FRASE_TESTE }).catch(() => ({}));
+  $('resAud').textContent = j.ok ? 'Mandei a frase de teste pro OBS. Ela sai na live: se você não ouviu, ative o monitoramento da fonte TATY no OBS.' : (j.erro || 'Não foi.');
+};
+preencherAud();
+addEventListener('pointerdown', () => { if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); });
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', listarDisp);
+listarDisp();
 
 // ---------- início ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (SENHA) entrar().then((ok) => { if (!ok) $('login').hidden = false; }); else $('login').hidden = false;
+if (SENHA) entrar().then((ok) => { if (!ok) $('login').hidden = false; else autoEscuta(); }); else $('login').hidden = false;
 }
 </script>
 </body>
