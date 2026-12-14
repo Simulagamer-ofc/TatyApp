@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Taty - overlay</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&display=swap');
+:root { --cor: #ff2a3a; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: 'Barlow Condensed', 'Segoe UI', sans-serif; }
+
+#taty { position: absolute; left: 0; top: 0; z-index: 3; will-change: transform; }
+#corpo { position: absolute; inset: 0; }
+#corpo video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity var(--fade, 200ms) ease-in-out; }
+#corpo video.ativo { opacity: 1; }
+
+/* holograma: aparecer / sumir */
+#taty.entra #corpo { animation: mat .9s ease-out both; }
+#taty.sai #corpo { animation: desmat .7s ease-in both; }
+@keyframes mat { 0% { clip-path: inset(100% 0 0 0); filter: brightness(2.6) saturate(0) drop-shadow(0 0 14px var(--cor)); opacity: .3; }
+  60% { clip-path: inset(0 0 0 0); filter: brightness(1.7) drop-shadow(0 0 10px var(--cor)); opacity: .9; } 100% { clip-path: inset(0 0 0 0); filter: none; opacity: 1; } }
+@keyframes desmat { 0% { clip-path: inset(0 0 0 0); filter: none; opacity: 1; } 40% { filter: brightness(1.8) drop-shadow(0 0 12px var(--cor)); }
+  100% { clip-path: inset(0 0 100% 0); filter: brightness(2.6) saturate(0) drop-shadow(0 0 14px var(--cor)); opacity: .2; } }
+#scan { position: absolute; left: 10%; right: 10%; height: 3px; background: var(--cor); box-shadow: 0 0 14px 3px var(--cor); opacity: 0; pointer-events: none; }
+#taty.entra #scan { animation: scanSobe .9s ease-out both; } #taty.sai #scan { animation: scanDesce .7s ease-in both; }
+@keyframes scanSobe { 0% { top: 96%; opacity: 1; } 60% { top: 7%; opacity: 1; } 100% { top: 7%; opacity: 0; } }
+@keyframes scanDesce { 0% { top: 7%; opacity: 1; } 100% { top: 96%; opacity: 0; } }
+
+/* aura de ouvindo / pensando (em volta da cabeça) */
+#aura { position: absolute; z-index: 4; border-radius: 50%; border: 2px solid var(--cor); box-shadow: 0 0 18px var(--cor), inset 0 0 12px var(--cor); opacity: 0; pointer-events: none; transition: opacity .3s; }
+#aura.ouvindo { opacity: .85; animation: pulsa 1.1s ease-in-out infinite; }
+#aura.pensando { opacity: .6; border-style: dashed; animation: gira 2s linear infinite; }
+@keyframes pulsa { 50% { transform: scale(1.14); opacity: .35; } }
+@keyframes gira { to { transform: rotate(360deg); } }
+
+#tag { position: absolute; z-index: 4; white-space: nowrap; color: #fff; font-weight: 700; font-size: 17px; letter-spacing: 3px; transform: translateX(-50%);
+  background: rgba(8,8,12,.85); border: 1px solid var(--cor); padding: 1px 10px; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: opacity .3s; }
+#tag i { color: var(--cor); font-style: normal; }
+
+#balao { position: absolute; z-index: 6; max-width: 430px; min-width: 120px; padding: 10px 14px 11px; color: #fff; font-size: 22px; line-height: 1.12; font-weight: 500;
+  background: linear-gradient(180deg, rgba(20,6,9,.94), rgba(8,8,12,.94)); border: 1px solid var(--cor); border-left: 4px solid var(--cor);
+  box-shadow: 0 0 18px rgba(255,42,58,.35); opacity: 0; transform: translateY(8px) scale(.96); transition: opacity .25s, transform .25s; pointer-events: none; }
+#balao.on { opacity: 1; transform: none; }
+#balao b { color: var(--cor); letter-spacing: 2px; font-size: 15px; display: block; margin-bottom: 2px; }
+#balao .pts span { display: inline-block; width: 9px; height: 9px; margin: 6px 3px 2px; border-radius: 50%; background: var(--cor); animation: pt 1s infinite; }
+#balao .pts span:nth-child(2) { animation-delay: .15s; } #balao .pts span:nth-child(3) { animation-delay: .3s; }
+@keyframes pt { 50% { transform: translateY(-6px); opacity: .4; } }
+#aviso { position: absolute; left: 10px; top: 10px; color: #fff; background: rgba(0,0,0,.75); border-left: 3px solid var(--cor); padding: 5px 10px; font: 15px 'Segoe UI', sans-serif; display: none; z-index: 9; }
+#dbgcam { position: absolute; border: 2px dashed #0f0; display: none; z-index: 8; }
+
+/* HUD: contador de mortes, desafio do chat e enquete */
+.hud { position: absolute; z-index: 7; color: #fff; background: linear-gradient(180deg, rgba(20,6,9,.93), rgba(8,8,12,.93)); border: 1px solid var(--cor);
+  box-shadow: 0 0 18px rgba(255,42,58,.35); clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  opacity: 0; transform: translateY(-14px); transition: opacity .35s, transform .35s; pointer-events: none; }
+.hud.on { opacity: 1; transform: none; }
+.hud .rot { color: var(--cor); font-weight: 700; letter-spacing: 3px; font-size: 15px; }
+#hMortes { top: 22px; right: 26px; padding: 6px 16px 6px 14px; display: flex; align-items: center; gap: 12px; }
+#hMortes .n { font-size: 40px; font-weight: 700; line-height: 1; min-width: 34px; text-align: center; }
+#hMortes.pulo .n { animation: pulo .6s ease-out; }
+@keyframes pulo { 0% { transform: scale(1.9); color: var(--cor); text-shadow: 0 0 18px var(--cor); } 100% { transform: scale(1); } }
+#hDesafio { top: 64px; left: 50%; width: 620px; margin-left: -310px; padding: 10px 18px 12px; border-left: 4px solid var(--cor); }
+#hDesafio .tx { font-size: 26px; line-height: 1.1; margin-top: 3px; }
+#hDesafio .au { font-size: 16px; color: #bbb; margin-top: 4px; }
+#hDesafio .st { float: right; font-size: 14px; letter-spacing: 2px; padding: 1px 8px; border: 1px solid #555; color: #bbb; }
+#hDesafio.aceito .st { border-color: #f5a623; color: #f5a623; } #hDesafio.feito .st { border-color: #2ecc71; color: #2ecc71; }
+#hEnquete { top: 92px; right: 26px; width: 330px; padding: 9px 14px 11px; }
+#hEnquete .tx { font-size: 22px; line-height: 1.1; margin: 3px 0 6px; }
+#hEnquete .op { font-size: 18px; color: #ddd; } #hEnquete .op::before { content: '▸ '; color: var(--cor); }
+#hEnquete .bar { height: 4px; background: #333; margin-top: 8px; } #hEnquete .bar i { display: block; height: 100%; background: var(--cor); width: 100%; }
+</style>
+</head>
+<body>
+<div id="taty"><div id="corpo"></div><div id="scan"></div></div>
+<div id="aura"></div>
+<div id="tag"><i>◆</i> <span id="tagNome">TATY</span></div>
+<div id="balao"></div>
+<div id="aviso"></div>
+<div id="dbgcam"></div>
+<div id="hMortes" class="hud"><span class="rot">MORTES</span><span class="n" id="hMortesN">0</span></div>
+<div id="hDesafio" class="hud"><span class="st" id="hDesSt">DESAFIO</span><span class="rot">◆ DESAFIO DO CHAT</span><div class="tx" id="hDesTx"></div><div class="au" id="hDesAu"></div></div>
+<div id="hEnquete" class="hud"><span class="rot">◆ ENQUETE · TWITCH</span><div class="tx" id="hEnqTx"></div><div id="hEnqOp"></div><div class="bar"><i id="hEnqBar"></i></div></div>
+
+<script>
+/* Parâmetros: sala, som (0 = só animação; a voz sai pelo painel), cena (gameplay|batepapo|react|gameplayV|batepapoV|reactV)
+   ou camX/camY/camW/camH, alt (altura da Taty em px, padrão 380), nome (Taty), vel (1), demo (1), ver (1 = mostra a webcam),
+   cadeira (0 desliga), sentarcam (0 desliga), encostar (0 desliga) */
+const P = new URLSearchParams(location.search);
+const SB_URL = 'https://gfvtudfdhooavcchdpnm.supabase.co', SB_PUB = 'sb_publishable_BxbOeMIvyAlyTkCMy3sUWg__PpRKnYK';
+const SALA = (P.get('sala') || 'sg').replace(/[^a-z0-9_-]/gi, '');
+const SEM_SOM = P.get('som') === '0', DEMO = P.get('demo') === '1';
+const FUNC = 'https://gfvtudfdhooavcchdpnm.supabase.co/functions/v1/sg-ia';
+// ---------- controles do Comando Live (parar, silenciar, ocultar, volume) ----------
+let MUDO = false, VOLUME = 1, cancelado = 0, audioAtual = null;
+function aplicarAvatar(a){
+  if (!a) return;
+  MUDO = !!a.mudo; VOLUME = Math.max(0, Math.min(1, (a.volume ?? 100) / 100));
+  if (audioAtual) { audioAtual.volume = VOLUME; if (MUDO) try { audioAtual.pause(); } catch (_) {} }
+  document.body.style.visibility = a.oculto ? 'hidden' : '';
+}
+const NOME = (P.get('nome') || 'Taty').slice(0, 16);
+const VERTICAL = /V$/.test(P.get('cena') || '');
+const W = VERTICAL ? 1080 : 1920, H = VERTICAL ? 1920 : 1080;
+const ALT = Math.max(180, Math.min(900, +P.get('alt') || 380));      // altura da pessoa
+const VH = ALT / 0.884, VW = VH * 476 / 900;                          // caixa do vídeo
+const VEL = Math.max(.5, Math.min(2, +P.get('vel') || 1));
+const PASSO = 0.367 * ALT * VEL;                                       // px/s que casa com os pés do vídeo
+const CHAO = H - 26;                                                   // linha dos pés
+const TOPO_CHAO = CHAO - 0.962 * VH;
+const MARGEM = 10;
+if (P.get('cor')) document.documentElement.style.setProperty('--cor', '#' + P.get('cor').replace(/[^0-9a-f]/gi, ''));
+document.getElementById('tagNome').textContent = NOME.toUpperCase();
+const esperar = (ms) => new Promise(r => setTimeout(r, ms));
+
+const CENAS = { gameplay: [44, 677, 520, 293], batepapo: [60, 150, 1260, 709], react: [1370, 570, 490, 289],
+  gameplayV: [40, 60, 1000, 563], batepapoV: [60, 230, 960, 540], reactV: [60, 880, 960, 420] };
+const c = CENAS[P.get('cena') || 'gameplay'];
+const cam = c ? { x: c[0], y: c[1], w: c[2], h: c[3] } : { x: +P.get('camX') || 44, y: +P.get('camY') || 677, w: +P.get('camW') || 520, h: +P.get('camH') || 293 };
+if (P.get('ver') === '1') Object.assign(document.getElementById('dbgcam').style, { display: 'block', left: cam.x + 'px', top: cam.y + 'px', width: cam.w + 'px', height: cam.h + 'px' });
+
+// ---------- vídeos ----------
+const CLIPES = { parada: 1, andar: 1, virar: 0, desvirar: 0, apontar: 0, encostar: 0, encostar_loop: 1, desencostar: 0,
+  sentarcam: 0, sentarcam_loop: 1, cadeira: 0, cadeira_loop: 1, feliz: 0, brava: 0, surpresa: 0, triste: 0 };
+const V = {}, elT = document.getElementById('taty'), elCorpo = document.getElementById('corpo');
+elT.style.width = VW + 'px'; elT.style.height = VH + 'px';
+for (const [nome, loop] of Object.entries(CLIPES)) {
+  const v = document.createElement('video');
+  v.src = 'taty/' + nome + '.webm'; v.muted = true; v.playsInline = true; v.preload = 'auto'; v.loop = !!loop;
+  elCorpo.appendChild(v); V[nome] = v;
+}
+let atual = null, clipeAtual = '';
+function quadroPronto(v){ return new Promise(r => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => r()); else setTimeout(r, 70); setTimeout(r, 400); }); }
+// toca um clipe; devolve uma promessa que termina quando o clipe acaba (os de loop terminam na hora)
+async function tocar(nome, inicio = 0, fim = 0, fade = 200){
+  const v = V[nome]; if (!v) return;
+  if (atual === v && CLIPES[nome] && !inicio) return;        // já está tocando esse loop
+  v.playbackRate = 1;
+  try { if (Math.abs(v.currentTime - inicio) > .02) v.currentTime = inicio; } catch (_) {}
+  const p = v.play(); if (p) p.catch(() => {});
+  await quadroPronto(v);
+  elCorpo.style.setProperty('--fade', fade + 'ms');
+  if (atual && atual !== v) { atual.classList.remove('ativo'); const a = atual; setTimeout(() => { if (a !== atual) a.pause(); }, fade + 60); }
+  v.classList.add('ativo'); atual = v; clipeAtual = nome; ultimaTroca = performance.now();
+  if (CLIPES[nome]) return;
+  await new Promise((ok) => {
+    const t0 = performance.now(), dur = (fim || v.duration || 6) - inicio;
+    const ver = () => { if (atual !== v || v.ended || (fim && v.currentTime >= fim - .03) || performance.now() - t0 > (dur + 1.5) * 1000) return ok(); requestAnimationFrame(ver); };
+    requestAnimationFrame(ver);
+  });
+  if (fim && atual === v) v.pause();
+}
+
+// vigia: se um clipe sem loop terminou e ninguém puxou o próximo, volta para o loop da pose
+let ultimaTroca = performance.now();
+const LOOP_DA_POSE = { pe: 'parada', andando: 'andar', encostada: 'encostar_loop', sentadacam: 'sentarcam_loop', cadeira: 'cadeira_loop' };
+setInterval(() => {
+  if (!atual || CLIPES[clipeAtual]) return;
+  if ((atual.paused || atual.ended) && performance.now() - ultimaTroca > 1200) tocar(LOOP_DA_POSE[pose] || 'parada', 0, 0, 250);
+}, 400);
+
+// ---------- posição ----------
+let px = 0, py = TOPO_CHAO, olhar = 1, pose = 'pe';             // pose: pe | andando | encostada | sentadacam | cadeira
+const pessoaEsq = (x) => x + 0.23 * VW, pessoaDir = (x) => x + 0.79 * VW;
+function aplicar(){
+  elT.style.transform = `translate(${px}px, ${py}px)`;
+  elCorpo.style.transform = `scaleX(${olhar})`;
+  posExtras();
+}
+// cabeça (para aura, nome e balão), por pose
+function cabeca(){
+  const f = { pe: [.51, .078], andando: [.51, .075], encostada: [.5, .085], sentadacam: [.46, .088], cadeira: [.5, .155] }[pose] || [.51, .078];
+  const fx = olhar === 1 ? f[0] : 1 - f[0];
+  return { x: px + fx * VW, y: py + f[1] * VH };
+}
+const elAura = document.getElementById('aura'), elTag = document.getElementById('tag'), balao = document.getElementById('balao');
+function posExtras(){
+  const h = cabeca(), r = ALT * .085;
+  Object.assign(elAura.style, { left: (h.x - r) + 'px', top: (h.y + ALT * .005) + 'px', width: 2 * r + 'px', height: 2 * r + 'px' });
+  const pe = pose === 'pe' || pose === 'andando';
+  elTag.style.left = (px + VW / 2) + 'px'; elTag.style.top = (py + VH * .965) + 'px'; elTag.style.opacity = pe ? 1 : 0;
+  if (balao.classList.contains('on')) {
+    const bw = balao.offsetWidth, bh = balao.offsetHeight;
+    let bx = h.x - bw / 2, by = h.y - bh - 10;
+    bx = Math.max(10, Math.min(W - bw - 10, bx)); by = Math.max(10, by);
+    if (bx < cam.x + cam.w && bx + bw > cam.x && by < cam.y + cam.h && by + bh > cam.y)   // não cobre a webcam
+      bx = h.x < cam.x + cam.w / 2 ? Math.max(10, cam.x - bw - 8) : Math.min(W - bw - 10, cam.x + cam.w + 8);
+    balao.style.left = bx + 'px'; balao.style.top = by + 'px';
+  }
+}
+setInterval(posExtras, 100);
+
+// ---------- webcam como obstáculo no chão ----------
+const camNoChao = cam.y + cam.h > TOPO_CHAO + ALT * .25;
+function livre(x){ return !camNoChao || pessoaDir(x) < cam.x - 6 || pessoaEsq(x) > cam.x + cam.w + 6; }
+const ladoDe = (x) => !camNoChao ? 0 : (pessoaDir(x) < cam.x ? -1 : 1);
+const xMin = -0.2 * VW + MARGEM, xMax = W - 0.8 * VW - MARGEM;
+function sortearX(longeDe){
+  for (let i = 0; i < 60; i++) {
+    const x = xMin + Math.random() * (xMax - xMin);
+    if (livre(x) && (longeDe === undefined || Math.abs(x - longeDe) > ALT * .6)) return x;
+  }
+  return camNoChao && cam.x + cam.w < W - VW ? xMax : xMin;
+}
+
+// ---------- holograma ----------
+async function some(){ elT.classList.remove('entra'); elT.classList.add('sai'); await esperar(720); }
+async function aparece(){ elT.classList.remove('sai'); void elT.offsetWidth; elT.classList.add('entra'); await esperar(950); elT.classList.remove('entra'); }
+
+// ---------- ações ----------
+let tok = 0;                                  // muda quando algo interrompe (ela foi chamada)
+const vivo = (t) => t === tok;
+async function ficarEmPe(){
+  if (pose === 'encostada') { await tocar('desencostar', 0, 0, 200); py = TOPO_CHAO; aplicar(); }
+  else if (pose === 'sentadacam' || pose === 'cadeira') { await some(); py = TOPO_CHAO; if (!livre(px)) px = sortearX(); await tocar('parada'); aplicar(); pose = 'pe'; await aparece(); }
+  else if (pose === 'andando') { await tocar('desvirar'); }
+  pose = 'pe'; py = TOPO_CHAO; aplicar();
+  if (clipeAtual !== 'parada') await tocar('parada');
+}
+let MEIO_CICLO = 1.1835;                       // meio ciclo da caminhada: os pés ficam juntos (ajustado pela duração real do vídeo)
+async function andarAte(x, t){
+  x = Math.max(xMin, Math.min(xMax, x));
+  if (Math.abs(x - px) < ALT * .12) return;
+  if (camNoChao && ladoDe(px) !== ladoDe(x)) {          // atravessaria a webcam: some e aparece do outro lado
+    await some(); px = x; aplicar(); await aparece(); return;
+  }
+  olhar = x > px ? 1 : -1; aplicar();
+  await tocar('virar', 0, 0, 120);
+  if (!vivo(t)) { await tocar('desvirar', 0, 0, 120); pose = 'pe'; await tocar('parada', 0, 0, 220); return; }
+  if (V.andar.duration > 1) MEIO_CICLO = V.andar.duration / 2;
+  const D = Math.abs(x - px), T = D / PASSO;
+  let n = Math.max(1, Math.round(T / MEIO_CICLO)), base = T / (n * MEIO_CICLO);
+  while (base > 1.25 && n < 99) { n++; base = T / (n * MEIO_CICLO); }
+  while (base < .8 && n > 1) { n--; base = T / (n * MEIO_CICLO); }
+  // "base" > 1 = pernas mais lentas; a posição segue o vídeo, então os pés nunca deslizam
+  const totalV = n * MEIO_CICLO, v = V.andar;
+  pose = 'andando'; await tocar('andar', 0.6, 0, 110);
+  const x0 = px, dir = Math.sign(x - px), t0 = performance.now();
+  let ant = v.currentTime, prog = 0, alvo = totalV;
+  while (true) {
+    const ct = v.currentTime; let d = ct - ant; if (d < -0.5) d += v.duration; if (d < 0) d = 0; ant = ct;
+    prog += d;
+    if (!vivo(t) && alvo === totalV) alvo = Math.min(totalV, Math.ceil((prog + .05) / MEIO_CICLO) * MEIO_CICLO);   // chamaram: termina o passo
+    if (prog >= alvo - .015) break;
+    const el = (performance.now() - t0) / 1000, resta = alvo - prog;
+    const acel = Math.min(1, .45 + el / .5 * .55), freio = Math.min(1, .5 + resta / .45 * .5);   // começa e termina devagar
+    v.playbackRate = Math.max(.35, (1 / base) * Math.min(acel, freio));
+    px = x0 + dir * D * (prog / totalV); aplicar();
+    await new Promise(r => requestAnimationFrame(r));
+  }
+  px = x0 + dir * D * (Math.min(prog, alvo) / totalV); aplicar(); v.playbackRate = 1;
+  await tocar('desvirar', 0, 0, 120); pose = 'pe';
+  await tocar('parada', 0, 0, 260);
+}
+function ladoDaCam(){                          // fica do lado da webcam que tem mais espaço
+  const esq = cam.x - 0.80 * VW, dir = cam.x + cam.w - 0.20 * VW;
+  const podeEsq = esq >= xMin, podeDir = dir <= xMax;
+  if (podeEsq && podeDir) return Math.abs(px - esq) < Math.abs(px - dir) ? { x: esq, olhar: 1 } : { x: dir, olhar: -1 };
+  return podeEsq ? { x: esq, olhar: 1 } : podeDir ? { x: dir, olhar: -1 } : null;
+}
+const FALAS_CAM = ['Olha o chefe aí! 👀', 'Esse é o dono da live 😎', 'Chefe, tá on fire hoje!', 'Bora, chat, chama no comentário!'];
+async function acaoApontar(t){
+  const l = ladoDaCam(); if (!l) return;
+  await andarAte(l.x, t); if (!vivo(t)) return;
+  olhar = l.olhar; aplicar();
+  if (Math.random() < .5) mostrarBalao(`<b>${NOME.toUpperCase()}</b>${FALAS_CAM[Math.floor(Math.random() * FALAS_CAM.length)]}`, 3500);
+  await tocar('apontar', 0, 0, 160); await tocar('parada', 0, 0, 220);
+}
+async function acaoEncostar(t){
+  if (P.get('encostar') === '0') return;
+  const cotovelo = TOPO_CHAO + 0.230 * VH;              // altura do braço apoiado
+  let desce = cam.y - cotovelo;                         // >0: a webcam está mais baixa que o cotovelo
+  if (desce < -cam.h * .4 || desce > ALT * .2) return; // longe demais: não dá para encostar
+  desce = Math.max(0, desce);
+  const esq = cam.x - 0.90 * VW, dir = cam.x + cam.w - 0.10 * VW;
+  const lados = []; if (esq >= xMin) lados.push({ x: esq, olhar: 1 }); if (dir <= xMax) lados.push({ x: dir, olhar: -1 });
+  if (!lados.length) return;
+  const l = lados.length > 1 && Math.abs(px - lados[1].x) < Math.abs(px - lados[0].x) ? lados[1] : lados[0];
+  // chega andando até perto e dá os últimos passos encostando
+  const perto = l.x + (l.olhar === 1 ? -ALT * .35 : ALT * .35);
+  if (livre(perto)) await andarAte(perto, t); else { await some(); px = perto; aplicar(); await aparece(); }
+  if (!vivo(t)) return;
+  px = l.x; olhar = l.olhar; aplicar();
+  pose = 'encostada'; const pEnc = tocar('encostar', 0, 3.2, 200);
+  if (desce) { const y0 = py, t0 = performance.now(); while (performance.now() - t0 < 1400) { const k = (performance.now() - t0) / 1400; py = y0 + desce * (k * k * (3 - 2 * k)); aplicar(); await new Promise(r => requestAnimationFrame(r)); } py = y0 + desce; aplicar(); }
+  await pEnc;
+  await tocar('encostar_loop'); if (!vivo(t)) return;
+  const fim = Date.now() + 7000 + Math.random() * 8000;
+  while (vivo(t) && Date.now() < fim) await esperar(250);
+  if (vivo(t)) {
+    const pDes = tocar('desencostar', 0, 0, 200);
+    if (py !== TOPO_CHAO) { const y0 = py, t0 = performance.now(); while (performance.now() - t0 < 1400) { const k = (performance.now() - t0) / 1400; py = y0 + (TOPO_CHAO - y0) * (k * k * (3 - 2 * k)); aplicar(); await new Promise(r => requestAnimationFrame(r)); } py = TOPO_CHAO; aplicar(); }
+    await pDes; pose = 'pe'; await tocar('parada', 0, 0, 260);
+  }
+}
+async function acaoSentarNaCam(t){
+  if (P.get('sentarcam') === '0') return;
+  const topo = cam.y - 0.53 * VH; if (topo < 0) return;
+  const x = cam.x + cam.w * (Math.random() < .5 ? .2 : .65) - VW / 2;
+  await some(); if (!vivo(t)) { await aparece(); return; }
+  px = Math.max(xMin, Math.min(xMax, x)); py = topo; olhar = 1; aplicar();
+  pose = 'sentadacam'; const p = tocar('sentarcam', 0, 3.6); await esperar(60); aparece(); await p;
+  await tocar('sentarcam_loop'); if (!vivo(t)) return;
+  const fim = Date.now() + 8000 + Math.random() * 8000;
+  while (vivo(t) && Date.now() < fim) await esperar(250);
+  if (vivo(t)) { await some(); py = TOPO_CHAO; px = sortearX(); await tocar('parada'); pose = 'pe'; aplicar(); await aparece(); }
+}
+async function acaoCadeira(t){
+  if (P.get('cadeira') === '0') return;
+  const x = sortearX(px); await andarAte(x, t); if (!vivo(t)) return;
+  olhar = 1; aplicar(); pose = 'cadeira';
+  await tocar('cadeira', 0, 5.4);
+  await tocar('cadeira_loop'); if (!vivo(t)) return;
+  const fim = Date.now() + 15000 + Math.random() * 15000;
+  while (vivo(t) && Date.now() < fim) await esperar(250);
+  if (vivo(t)) await ficarEmPe();
+}
+async function rotina(){
+  while (true) {
+    if (ocupada) { await esperar(300); continue; }
+    const t = tok, r = Math.random();
+    if (pose !== 'pe') await ficarEmPe();
+    if (r < .38) await andarAte(sortearX(px), t);
+    else if (r < .56) await acaoApontar(t);
+    else if (r < .70) await acaoEncostar(t);
+    else if (r < .80) await acaoSentarNaCam(t);
+    else await acaoCadeira(t);
+    if (!vivo(t)) continue;
+    const fim = Date.now() + 5000 + Math.random() * 8000;
+    while (vivo(t) && Date.now() < fim && !ocupada) await esperar(250);
+  }
+}
+
+// ---------- balão ----------
+let balaoAte = 0;
+function mostrarBalao(html, ms){ balao.innerHTML = html; balao.classList.add('on'); balaoAte = ms ? Date.now() + ms : 0; posExtras(); }
+function esconderBalao(){ balao.classList.remove('on'); }
+setInterval(() => { if (balaoAte && Date.now() > balaoAte) { balaoAte = 0; esconderBalao(); } }, 300);
+async function digitar(texto){
+  const c0 = cancelado; let s = ''; mostrarBalao(`<b>${NOME.toUpperCase()}</b><span id="tx"></span>`);
+  for (const p of texto.split(/\s+/)) { if (c0 !== cancelado) return; s += (s ? ' ' : '') + p; const el = document.getElementById('tx'); if (el) el.textContent = s; posExtras(); await esperar(Math.max(90, Math.min(260, p.length * 55))); }
+}
+
+// ---------- humor pela resposta ----------
+function humor(t){
+  const x = t.toLowerCase();
+  if (/(n[aã]o rola|ofens|n[aã]o vou|recus|para com isso|absurdo|prefiro n[aã]o|que feio|😠|😤)/.test(x)) return 'brava';
+  if (/(que pena|triste|infelizmente|poxa|sinto muito|perdeu|perdemos|morreu|😢|😔)/.test(x)) return 'triste';
+  if (/(nossa|uau|caramba|s[ée]rio\?|eita|n[aã]o acredito|wow|incr[ií]vel|😮|🤯)/.test(x)) return 'surpresa';
+  if (/(kkk|haha|😂|😄|parab|obrigad|valeu|show|top|demais|bora|uhu|vit[óo]ria|ganh|boa!|massa|perfeito|🎉|🔥)/.test(x)) return 'feliz';
+  return '';
+}
+
+// ---------- HUD (mortes, desafio, enquete) ----------
+const SEM_HUD = P.get('hud') === '0';
+const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let desafioSome = 0, enqTimer = 0;
+function hudMortes(v, animar){
+  const el = document.getElementById('hMortes'); document.getElementById('hMortesN').textContent = v;
+  el.classList.toggle('on', v > 0 && !SEM_HUD);
+  if (animar) { el.classList.remove('pulo'); void el.offsetWidth; el.classList.add('pulo'); }
+}
+function hudDesafio(d){
+  const el = document.getElementById('hDesafio'); clearTimeout(desafioSome);
+  if (!d || SEM_HUD) { el.classList.remove('on'); return; }
+  document.getElementById('hDesTx').textContent = d.texto; document.getElementById('hDesAu').textContent = 'enviado por ' + d.autor;
+  document.getElementById('hDesSt').textContent = d.status === 'aceito' ? 'ACEITO' : d.status === 'feito' ? 'CUMPRIDO ✔' : 'ACEITA?';
+  el.className = 'hud on ' + d.status;
+  if (d.status === 'feito') desafioSome = setTimeout(() => el.classList.remove('on'), 8000);
+}
+function hudEnquete(e){
+  const el = document.getElementById('hEnquete'); clearInterval(enqTimer);
+  if (!e || SEM_HUD) { el.classList.remove('on'); return; }
+  document.getElementById('hEnqTx').textContent = e.titulo;
+  document.getElementById('hEnqOp').innerHTML = (e.opcoes || []).map((o) => `<div class="op">${esc(o)}</div>`).join('');
+  const fim = Date.now() + e.segundos * 1000, bar = document.getElementById('hEnqBar');
+  el.classList.add('on');
+  enqTimer = setInterval(() => { const f = Math.max(0, (fim - Date.now()) / (e.segundos * 1000)); bar.style.width = (f * 100) + '%'; if (f <= 0) { clearInterval(enqTimer); setTimeout(() => el.classList.remove('on'), 4000); } }, 250);
+}
+function aplicarHud(txt){
+  let h; try { h = JSON.parse(txt); } catch (_) { return; }
+  if (h.tipo === 'mortes') hudMortes(h.valor, true);
+  else if (h.tipo === 'desafio') hudDesafio(h.desafio);
+  else if (h.tipo === 'enquete') hudEnquete(h);
+  else if (h.tipo === 'enquete_fim') hudEnquete(null);
+}
+async function hudInicial(){
+  try { const j = await (await fetch(`https://gfvtudfdhooavcchdpnm.supabase.co/functions/v1/sg-ia?acao=hud&sala=${encodeURIComponent(SALA)}`)).json(); hudMortes(j.mortes || 0, false); hudDesafio(j.desafio); aplicarAvatar(j.avatar); } catch (_) {}
+}
+
+// ---------- estados vindos do painel ----------
+let ocupada = false, falando = false, estadoDesde = 0;
+async function chamada(){                       // interrompe a rotina e para onde está
+  ocupada = true; tok++;
+  const t0 = performance.now();
+  while (pose === 'andando' && performance.now() - t0 < 2500) await esperar(50);   // espera ela terminar o passo
+}
+function setEstado(e){
+  elAura.className = '';
+  if (e === 'ouvindo' || e === 'pensando') { if (!ocupada) chamada(); elAura.classList.add(e); }
+  if (e === 'pensando') mostrarBalao(`<b>${NOME.toUpperCase()}</b><span class="pts"><span></span><span></span><span></span></span>`);
+  if (e === 'parado') { esconderBalao(); liberar(); }
+  estadoDesde = performance.now();
+}
+function liberar(){ setTimeout(() => { if (!falando && !fila.length) ocupada = false; }, 2500); }
+const fila = [];
+function pedacos(f, max = 180){ const o = []; let a = ''; for (const w of f.split(/\s+/)) { if ((a + ' ' + w).trim().length > max) { o.push(a); a = w; } else a = (a + ' ' + w).trim(); } if (a) o.push(a); return o; }
+function tocarSom(url){ return new Promise((ok) => { const a = new Audio(url); a.volume = VOLUME; audioAtual = a; let f = false; const t = (r) => { if (!f) { f = true; ok(r); } }; a.onended = () => t(true); a.onpause = () => t(true); a.onerror = () => t(false); a.play().catch(() => t(false)); setTimeout(() => t(true), 25000); }); }
+function pararTudo(){                           // parada de emergência / interromper: corta a fala na hora
+  cancelado++; fila.length = 0;
+  if (audioAtual) { try { audioAtual.pause(); audioAtual.src = ''; } catch (_) {} audioAtual = null; }
+  falando = false; balaoAte = 0; esconderBalao(); elAura.className = ''; liberar();
+}
+async function vozAzure(id){                     // voz escolhida no painel (Azure); se falhar, usa a do Google
+  if (!id) return false;
+  return await tocarSom(`${FUNC}?acao=tts&sala=${encodeURIComponent(SALA)}&id=${id}`);
+}
+async function processar(){
+  if (falando || !fila.length) return;
+  falando = true; if (!ocupada) await chamada();
+  elAura.className = '';
+  const c0 = cancelado;
+  const item = fila.shift(), texto = typeof item === 'string' ? item : item.t, idFala = typeof item === 'string' ? 0 : item.id;
+  const h = humor(texto);
+  const anim = (h && pose === 'pe') ? tocar(h, 0, 0, 200).then(() => { if (pose === 'pe') return tocar('parada', 0, 0, 240); }) : Promise.resolve();
+  const d = digitar(texto);
+  if (SEM_SOM || DEMO || MUDO) await esperar(texto.length * 66 + 900);
+  else if (!await vozAzure(idFala) && c0 === cancelado) for (const p of pedacos(texto)) { if (c0 !== cancelado || !await tocarSom('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=pt-BR&q=' + encodeURIComponent(p))) break; }
+  if (c0 !== cancelado) return;                 // foi interrompida no meio
+  await d; await anim; balaoAte = Date.now() + 1800;
+  falando = false;
+  if (fila.length) return processar();
+  liberar();
+}
+let ultimoId = 0, iniciado = false;
+async function buscar(){
+  try {
+    const base = `${SB_URL}/rest/v1/iris_voz?select=id,estado,texto&sala=eq.${encodeURIComponent(SALA)}`, h = { apikey: SB_PUB };
+    if (!iniciado) { const j = await (await fetch(base + '&order=id.desc&limit=1', { headers: h })).json(); ultimoId = (j[0] && j[0].id) || 0; iniciado = true; return; }
+    const lista = await (await fetch(base + `&id=gt.${ultimoId}&order=id.asc&limit=20`, { headers: h })).json();
+    for (const ev of lista) {
+      ultimoId = Math.max(ultimoId, ev.id);
+      if (ev.estado === 'hud') { aplicarHud(ev.texto); continue; }
+      if (ev.estado === 'ctrl') { let c = {}; try { c = JSON.parse(ev.texto || '{}'); } catch (_) {} if (c.cmd === 'parar' || c.cmd === 'pausar' || c.cmd === 'mudo') pararTudo(); aplicarAvatar(c); continue; }
+      if ((ev.estado === 'fala' || ev.estado === 'voz') && ev.texto) { fila.push({ id: ev.id, t: ev.texto }); processar(); }
+      else if (!falando && ev.estado === 'pensando' && ev.texto && !/^\d+$/.test(ev.texto)) {       // reação natural enquanto pensa
+        setEstado('pensando');
+        mostrarBalao(`<b>${NOME.toUpperCase()}</b>${ev.texto.replace(/</g, '&lt;')} <span class="pts"><span></span><span></span><span></span></span>`);
+        if (!SEM_SOM && !DEMO && !MUDO) tocarSom('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=pt-BR&q=' + encodeURIComponent(ev.texto));
+      }
+      else if (!falando && ['ouvindo', 'pensando', 'parado'].includes(ev.estado)) setEstado(ev.estado);
+    }
+    document.getElementById('aviso').style.display = 'none';
+  } catch (e) { const a = document.getElementById('aviso'); a.textContent = NOME + ' sem conexão: ' + e.message; a.style.display = 'block'; }
+}
+setInterval(() => { if (!falando && ocupada && elAura.className && performance.now() - estadoDesde > 15000) setEstado('parado'); }, 1000);
+
+// ---------- início ----------
+(async () => {
+  px = sortearX(); aplicar();
+  await tocar('parada'); await aparece();
+  if (DEMO) {
+    if (P.get('hudteste') === '1') { hudMortes(7, true); hudDesafio({ autor: 'Pedro', texto: 'Jogar 10 minutos sem usar o mapa', status: 'mostrando' }); hudEnquete({ titulo: 'Qual jogo amanhã?', opcoes: ['FS25', 'ETS2'], segundos: 60 }); }
+    setTimeout(async () => { setEstado('ouvindo'); await esperar(1800); setEstado('pensando'); await esperar(1600); fila.push('Oi, chat! Eu sou a ' + NOME + ', a assistente da live. Bora que hoje promete! 🔥'); processar(); }, 14000);
+  } else {
+    setInterval(buscar, 900); buscar(); hudInicial();
+    const a = document.getElementById('aviso'); a.textContent = NOME + ' conectada · sala: ' + SALA; a.style.display = 'block'; setTimeout(() => a.style.display = 'none', 6000);
+  }
+  rotina();
+})();
+</script>
+</body>
+</html>
