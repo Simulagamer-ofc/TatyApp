@@ -443,10 +443,12 @@ body.emerg #faixa{display:flex}
         </div>
         <div>
           <h3 class="h3a">Microfone</h3>
-          <p class="muted" id="micNome" style="margin:4px 0">A escuta usa o microfone padrão do navegador.</p>
+          <label for="aMic">Microfone que a Taty escuta</label>
+          <select id="aMic"><option value="">Padrão do sistema</option></select>
+          <p class="muted" id="micNome" style="margin:4px 0"></p>
           <div class="meter"><i id="micNivel"></i></div>
           <div class="row"><button id="btnTesteMic">🎙 Testar microfone</button><span class="muted" id="resMic"></span></div>
-          <p class="muted">Para trocar o microfone: no Chrome ou Edge, clique no ícone ao lado do endereço do site &gt; Configurações do site &gt; Microfone. Ou mude o microfone padrão do Windows.</p>
+          <p class="muted">Funciona no Chrome e no Edge do computador. No celular, ela usa sempre o microfone padrão.</p>
           <h3 class="h3a">Ouvir a Taty</h3>
           <div class="sw"><div><b>Tocar a voz neste aparelho</b><div class="muted">Use fone de ouvido: em caixa de som, o microfone da live capta a voz de novo.</div></div><input type="checkbox" id="aAqui" aria-label="Tocar a voz neste aparelho"></div>
           <label for="aSaida">Saída de som</label>
@@ -953,7 +955,7 @@ $('autoList').addEventListener('input', (e) => { const i = e.target.dataset.ai; 
 $('autoList').addEventListener('click', (e) => { const i = e.target.dataset.ra; if (i === undefined) return; P.mensagens.automaticas.splice(+i, 1); listaAuto(); sujo(); });
 $('btnAddAuto').onclick = () => { P.mensagens.automaticas.push({ texto: '', min: 20 }); listaAuto(); sujo(); [...$('autoList').querySelectorAll('.auto input')].at(-2)?.focus(); };
 // ---------- áudio deste aparelho (salvo só aqui) ----------
-const AUD_PAD = { escuta: false, auto: true, bipe: true, eco: true, chamar: 'taty, tati, tatiana, tate', fim: 'era só isso\né só isso\nsó isso por enquanto\npor enquanto é isso\ntchau\nvaleu taty\nfalou taty\naté mais\npode descansar', espera: 60, aqui: false, saida: '', vol: 100 };
+const AUD_PAD = { mic: '', escuta: false, auto: true, bipe: true, eco: true, chamar: 'taty, tati, tatiana, tate', fim: 'era só isso\né só isso\nsó isso por enquanto\npor enquanto é isso\ntchau\nvaleu taty\nfalou taty\naté mais\npode descansar', espera: 60, aqui: false, saida: '', vol: 100 };
 let AUD = { ...AUD_PAD };
 try { AUD = { ...AUD_PAD, ...JSON.parse(localStorage.getItem('taty_audio') || '{}') }; } catch (_) {}
 function salvarAud() { try { localStorage.setItem('taty_audio', JSON.stringify(AUD)); } catch (_) {} }
@@ -1089,21 +1091,44 @@ function ouviu(t) {
   if (ehFim(resto)) { fecharConversa(); return; }
   if (resto.length > 2) conversar(resto);
 }
-function iniciarRec() {
-  if (!SR || ouvindo) return;
+// microfone escolhido: o reconhecimento recebe a trilha dele (Chrome/Edge 135+ no computador)
+let trilha = null, iniciando = false;
+function soltarTrilha() { if (trilha) { try { trilha.stop(); } catch (_) {} trilha = null; } }
+async function pegarTrilha() {
+  if (!AUD.mic || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { soltarTrilha(); return null; }
+  if (trilha && trilha.readyState === 'live' && trilha.__mic === AUD.mic) return trilha;
+  soltarTrilha();
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: AUD.mic }, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    trilha = st.getAudioTracks()[0]; trilha.__mic = AUD.mic; return trilha;
+  } catch (_) { toast('Não consegui abrir o microfone escolhido. Usando o padrão.'); return null; }
+}
+function comecar() {
+  if (trilha && trilha.readyState === 'live') {
+    try { rec.start(trilha); return; } catch (_) { /* navegador sem suporte: usa o microfone padrão */ }
+  }
+  rec.start();
+}
+async function iniciarRec() {
+  if (!SR || ouvindo || iniciando) return;
   if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
-  rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = false; rec.continuous = maos; rec.maxAlternatives = 1;
-  rec.onresult = (e) => { const r = e.results[e.results.length - 1]; if (!r.isFinal) return; const t = (r[0].transcript || '').trim(); if (t) ouviu(t); };
+  iniciando = true; await pegarTrilha(); iniciando = false;
+  if (ouvindo) return;
+  const eu = rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = false; rec.continuous = maos; rec.maxAlternatives = 1;
+  rec.onresult = (e) => { if (eu !== rec) return; const r = e.results[e.results.length - 1]; if (!r.isFinal) return; const t = (r[0].transcript || '').trim(); if (t) ouviu(t); };
   rec.onerror = (e) => {
+    if (eu !== rec) return;
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { ouvindo = false; conversando = false; micVisual(); toast('Libere o microfone para este site e toque no botão do microfone.'); }
   };
   rec.onend = () => {
-    if (maos && ouvindo) { setTimeout(() => { if (maos && ouvindo) { try { rec.start(); } catch (_) {} } }, 250); return; }
-    ouvindo = false; conversando = false; if (!ocupada) { local = ''; estadoVoz(); } micVisual();
+    if (eu !== rec) return;   // escuta antiga (trocou de microfone): ignora
+    rec.__rodando = false;
+    if (maos && ouvindo) { setTimeout(() => { if (maos && ouvindo) { try { comecar(); rec.__rodando = true; } catch (_) {} } }, 250); return; }
+    soltarTrilha(); ouvindo = false; conversando = false; if (!ocupada) { local = ''; estadoVoz(); } micVisual();
   };
-  try { rec.start(); ouvindo = true; micVisual(); if (!maos) { local = 'ouvindo'; estadoVoz(); estado('ouvindo'); } } catch (_) {}
+  try { comecar(); rec.__rodando = true; ouvindo = true; micVisual(); if (!maos) { local = 'ouvindo'; estadoVoz(); estado('ouvindo'); } } catch (_) {}
 }
-function pararRec() { conversando = false; ouvindo = false; if (rec) { try { rec.stop(); } catch (_) {} } micVisual(''); }
+function pararRec() { conversando = false; ouvindo = false; if (rec) { try { rec.stop(); } catch (_) {} } soltarTrilha(); micVisual(''); }
 function setEscuta(on) {
   AUD.escuta = maos = !!on; salvarAud();
   $('maos').checked = maos; $('aEscuta').checked = maos;
@@ -1134,12 +1159,19 @@ $('aFim').oninput = () => { AUD.fim = $('aFim').value; salvarAud(); };
 $('aFim').onblur = () => { if (!listaFim().length) { AUD.fim = AUD_PAD.fim; preencherAud(); salvarAud(); } };
 $('aEspera').oninput = () => { AUD.espera = Number($('aEspera').value); $('lEspera').textContent = fmtSeg(AUD.espera); salvarAud(); };
 $('aVol').oninput = () => { AUD.vol = Number($('aVol').value); $('aVolN').textContent = AUD.vol; if (audio) audio.volume = AUD.vol / 100; salvarAud(); };
+$('aMic').onchange = () => { AUD.mic = $('aMic').value; salvarAud(); listarDisp(); if (ouvindo) { pararRec(); iniciarRec(); } };
 $('aSaida').onchange = () => { AUD.saida = $('aSaida').value; salvarAud(); if (audio && audio.setSinkId) audio.setSinkId(AUD.saida).catch(() => {}); };
 async function listarDisp() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) { $('micNome').textContent = 'Este navegador não mostra os dispositivos de áudio.'; return; }
   const d = await navigator.mediaDevices.enumerateDevices().catch(() => []);
-  const mics = d.filter((x) => x.kind === 'audioinput'), mic = mics.find((x) => x.deviceId === 'default') || mics[0];
-  $('micNome').textContent = !mic ? 'Nenhum microfone encontrado.' : mic.label ? 'Microfone em uso: ' + mic.label.replace(/^(Padrão|Default) - /, '') : 'Toque em “Testar microfone” para ver qual microfone está em uso.';
+  const mics = d.filter((x) => x.kind === 'audioinput'), padrao = mics.find((x) => x.deviceId === 'default') || mics[0];
+  const lista = mics.filter((x) => x.deviceId && x.deviceId !== 'default' && x.deviceId !== 'communications');
+  const sm = $('aMic'), semNome = lista.length && !lista[0].label;
+  sm.innerHTML = `<option value="">Padrão do sistema${padrao && padrao.label ? ' (' + esc(padrao.label.replace(/^(Padrão|Default) - /, '')) + ')' : ''}</option>`
+    + lista.map((o, i) => `<option value="${esc(o.deviceId)}">${esc(o.label || 'Microfone ' + (i + 1))}</option>`).join('');
+  if (AUD.mic && !lista.some((o) => o.deviceId === AUD.mic)) sm.insertAdjacentHTML('beforeend', `<option value="${esc(AUD.mic)}">Microfone escolhido (desconectado)</option>`);
+  sm.value = AUD.mic || '';
+  $('micNome').textContent = !mics.length ? 'Nenhum microfone encontrado.' : semNome || !mics.length ? 'Toque em “Testar microfone” uma vez para aparecerem os nomes dos microfones.' : AUD.mic && !lista.some((o) => o.deviceId === AUD.mic) ? 'O microfone escolhido não está conectado: ela usa o padrão até ele voltar.' : '';
   const sel = $('aSaida');
   if (!('setSinkId' in HTMLMediaElement.prototype)) { sel.innerHTML = '<option value="">Padrão do sistema</option>'; sel.disabled = true; $('saidaInfo').textContent = 'Este navegador não deixa escolher a saída: o som sai pela saída padrão.'; return; }
   const outs = d.filter((x) => x.kind === 'audiooutput' && x.deviceId !== 'default' && x.deviceId !== 'communications');
@@ -1151,9 +1183,11 @@ let medidor = null;
 $('btnTesteMic').onclick = async () => {
   if (medidor) return;
   let st;
-  try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) { $('resMic').textContent = 'Sem permissão para o microfone.'; return; }
+  try { st = await navigator.mediaDevices.getUserMedia({ audio: AUD.mic ? { deviceId: { exact: AUD.mic } } : true }); }
+  catch (_) { try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) { $('resMic').textContent = 'Sem permissão para o microfone.'; return; } }
   actx = actx || new AudioContext(); if (actx.state === 'suspended') actx.resume().catch(() => {});
-  const an = actx.createAnalyser(); an.fftSize = 512; actx.createMediaStreamSource(st).connect(an);
+  const an = actx.createAnalyser(); an.fftSize = 512;
+  try { actx.createMediaStreamSource(st).connect(an); } catch (_) { st.getTracks().forEach((t) => t.stop()); $('resMic').textContent = 'Não consegui ler esse microfone.'; return; }
   const buf = new Uint8Array(an.fftSize), fim = Date.now() + 6000; let max = 0;
   $('resMic').textContent = 'Fale alguma coisa…';
   medidor = setInterval(() => {
