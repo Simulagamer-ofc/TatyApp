@@ -189,7 +189,7 @@ body.emerg #faixa{display:flex}
     </div>
     <input id="busca" type="search" placeholder="Buscar mensagem ou nome" aria-label="Buscar no chat">
     <div id="lista" aria-live="off"></div>
-    <div id="selbar"><span class="t" id="selTxt"></span><button class="p s" id="btnResp">Taty responde</button><button class="g s" id="btnDesel" aria-label="Cancelar seleção">✕</button></div>
+    <div id="selbar"><span class="t" id="selTxt"></span><button class="p s" id="btnResp">Taty responde</button><button class="g s" id="btnApagar" title="Apaga essa mensagem do chat">🗑 Apagar</button><button class="g s" id="btnTimeout" title="Apaga e dá 10 minutos de castigo">⏱ Timeout 10 min</button><button class="g s" id="btnDesel" aria-label="Cancelar seleção">✕</button></div>
   </div>
 </section>
 
@@ -735,6 +735,16 @@ async function responderSel() {
   if (j.ok) { toast('Resposta na fila. Aprove para enviar.'); selecionar(selId); ciclo(); irFila(); }
   else toast('A Taty não conseguiu responder essa. Tenta outra.');
 }
+async function moderarSel(castigo) {
+  const m = CHAT.find((x) => x.id === selId); if (!m) return;
+  if (castigo && !confirm(`Dar 10 minutos de timeout em ${m.autor}?`)) return;
+  const b = castigo ? $('btnTimeout') : $('btnApagar'); b.disabled = true;
+  const j = await api({ acao: 'apagar_msg', id: m.id, castigo: castigo ? '600' : '' }).catch(() => ({}));
+  b.disabled = false;
+  toast(j.texto || (j.ok ? 'Feito.' : 'Não consegui agora.'));
+  if (j.ok) { m.marcas = (m.marcas ? m.marcas + ',' : '') + 'ofensa'; m.moderada = castigo ? 'manual/timeout:600' : 'manual/apagar'; selecionar(selId); desenharChat(); }
+}
+$('btnApagar').onclick = () => moderarSel(false); $('btnTimeout').onclick = () => moderarSel(true);
 $('btnResp').onclick = responderSel; $('btnRespSel').onclick = responderSel;
 
 // ---------- fila de aprovação ----------
