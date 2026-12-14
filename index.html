@@ -916,7 +916,7 @@ function platCfgHTML() {
       <p class="muted" style="margin:8px 0 0;font-size:13px">${!real ? '' : c.modo === 'assistido' ? 'Tudo que ela quer dizer vai para a fila de aprovação.' : c.modo === 'auto' ? 'Responde quem chama e também entra sozinha na conversa quando tiver algo útil ou engraçado.' : 'Responde sozinha só quando alguém chama por ela.'}</p>
       ${real && c.modo === 'auto' ? `<div class="autoCfg">
         <label for="ai_${p}">No máximo 1 comentário espontâneo a cada <b>${fmtSeg(c.intervalo || 60)}</b></label>
-        <input type="range" id="ai_${p}" data-aint="${p}" min="20" max="600" step="10" value="${c.intervalo || 60}">
+        <input type="range" id="ai_${p}" data-aint="${p}" min="20" max="1800" step="10" value="${c.intervalo || 60}">
         <div class="sw" style="border:0;padding:6px 0 0"><div><b>Só entrar em perguntas</b><div class="muted">Ignora comentários soltos e só ajuda quem pergunta algo</div></div><input type="checkbox" data-aperg="${p}" ${c.soPerguntas ? 'checked' : ''} aria-label="Só entrar em perguntas"></div>
         ${CONTAS[p + '_bot'] ? '' : '<p class="av" style="margin:6px 0 0;font-size:13px">Para falar sozinha ela precisa da conta da Taty conectada nesta plataforma (Ajustes > Contas).</p>'}
       </div>` : ''}</div>`;
