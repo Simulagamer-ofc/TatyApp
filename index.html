@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taty · Central</title>
+<meta name="theme-color" content="#0f1113">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1113;--pn:#181b1f;--pn2:#20242a;--ln:#2c3138;--ink:#eef1f4;--mut:#9aa3ad;--red:#e8251a;--red2:#ff4a3d;--ok:#3ecf7a;--warn:#f5b13d}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+input[type=range]{accent-color:var(--red);padding:0;border:0;background:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;background:var(--pn2);padding:10px 14px;min-height:44px;font-weight:600}
+button:hover{background:#2a2f36}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--red2);outline-offset:2px}
+button.p{background:var(--red);color:#fff}button.p:hover{background:var(--red2)}button.g{background:transparent;border:1px solid var(--ln)}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{width:100%;background:#0c0e10;border:1px solid var(--ln);border-radius:10px;padding:10px 12px;font-size:16px}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 5px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:16px;padding:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--mut);font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:var(--pn2);font-size:13px;color:var(--mut)}
+.pill.on{color:#fff;background:#3a1311}.pill.ok{color:var(--ok)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}.on .dot{background:var(--red2);box-shadow:0 0 8px var(--red2)}.ok .dot{background:var(--ok)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{flex:1 1 auto;background:var(--pn2)}.seg button[aria-pressed=true]{background:var(--red);color:#fff}
+.sw{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--ln)}
+.sw:first-child{border-top:0}.sw input{width:22px;height:22px;accent-color:var(--red);flex:none}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#login{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 30%,#3a1311 0,var(--bg) 60%)}
+#login .card{width:min(420px,100%);text-align:center}
+#login h1{font-size:40px}#login .logo{width:96px;height:96px;margin:0 auto 14px;border-radius:24px;background:var(--red);display:grid;place-items:center;font:700 52px "Inter Tight",Inter,system-ui,sans-serif;color:#fff;box-shadow:0 0 40px #e8251a66}
+</style>
+<section id="login" hidden>
+  <form class="card" id="fLogin">
+    <div class="logo">T</div>
+    <h1>Central da Taty</h1>
+    <p class="muted">Controle e configure a Taty de qualquer lugar.</p>
+    <label for="senhaIn" style="text-align:left">Senha da Taty</label>
+    <input id="senhaIn" type="password" autocomplete="current-password" required>
+    <p id="loginErro" class="muted" style="color:var(--red2);min-height:20px"></p>
+    <button class="p" style="width:100%">Entrar</button>
+    <p class="muted">É a mesma senha que está no widget do StreamElements (campo “senha”). Ela fica salva só neste aparelho.</p>
+  </form>
+</section>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:#0f1113ee;backdrop-filter:blur(8px);border-bottom:1px solid var(--ln)}
+.hd{max-width:1240px;margin:auto;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.hd h1{font-size:20px}.hd .sp{flex:1}
+@media(max-width:520px){.hd{gap:8px}.hd .pill{font-size:12px;padding:3px 8px}#btnSair{min-height:36px;padding:6px 10px}}
+nav{max-width:1240px;margin:auto;padding:0 16px;display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:var(--mut);text-decoration:none;padding:10px 14px;border-bottom:3px solid transparent;white-space:nowrap;font-weight:600}
+nav a.at{color:#fff;border-color:var(--red)}
+main{max-width:1240px;margin:auto;padding:18px 16px 110px}
+.tab{display:none}.tab.at{display:block}
+</style>
+<div id="app" hidden>
+<header>
+  <div class="hd">
+    <h1>Taty</h1>
+    <span class="pill" id="pLive"><span class="dot"></span><span>live…</span></span>
+    <span class="pill" id="pMod"><span class="dot"></span><span>moderação…</span></span>
+    <span class="sp"></span>
+    <button class="g" id="btnSair">Sair</button>
+  </div>
+  <nav>
+    <a href="#aovivo">Ao vivo</a><a href="#personalidade">Personalidade e voz</a><a href="#moderacao">Moderação</a><a href="#comandos">Comandos e mensagens</a>
+  </nav>
+</header>
+<main>
+
+<!-- ================= AO VIVO ================= -->
+<style>
+.talk{display:grid;gap:18px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+@media(max-width:860px){.talk{grid-template-columns:minmax(0,1fr)}}
+.mic{width:100%;min-height:150px;border-radius:20px;background:linear-gradient(160deg,#2a0e0c,#170807);border:1px solid #5b1a15;display:grid;place-items:center;gap:6px;font:700 22px "Inter Tight",Inter,system-ui,sans-serif}
+.mic .ic{width:72px;height:72px;border-radius:50%;background:var(--red);display:grid;place-items:center;box-shadow:0 0 0 0 #e8251a88}
+.mic.ouv .ic{animation:pulso 1.2s infinite}.mic.pen .ic{background:var(--warn)}
+@keyframes pulso{70%{box-shadow:0 0 0 22px #e8251a00}}
+#conv{max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.b{padding:9px 12px;border-radius:12px;max-width:88%;background:var(--pn2)}.b.eu{align-self:flex-end;background:#3a1311}.b.err{color:var(--red2)}
+.b small{display:block;color:var(--mut);font-size:12px}
+.big{font:700 44px "Inter Tight",Inter,system-ui,sans-serif;line-height:1}
+.feed{max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.msg{padding:6px 0;border-bottom:1px solid var(--ln);font-size:14px;overflow-wrap:anywhere}.msg b{color:#fff}.msg.t b{color:var(--red2)}
+.mod{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--ln);font-size:14px}
+.mod .tx{flex:1;overflow-wrap:anywhere}.mod .tag{font-size:12px;padding:2px 8px;border-radius:99px;background:#3a1311;color:#ffb3ad;white-space:nowrap}
+.mod button{min-height:36px;padding:6px 10px;font-size:13px}
+.desafio{padding:14px;border-radius:12px;background:#0c0e10;border:1px dashed var(--ln);margin:10px 0;min-height:56px}
+</style>
+<section class="tab" id="t-aovivo">
+  <div class="talk">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2>Falar com a Taty</h2><span class="muted" id="micInfo"></span></div>
+      <p class="muted">Toque e fale. A resposta sai na voz dela no OBS.</p>
+      <button class="mic" id="btnMic"><span class="ic"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2Z"/></svg></span><span id="micTxt">Toque para falar</span></button>
+      <div class="row" style="margin-top:12px">
+        <input id="txtFala" placeholder="Ou escreva aqui… (ex.: manda exclamação aoba no chat)" style="flex:1 1 220px">
+        <button class="p" id="btnEnviar">Enviar</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label class="row" style="margin:0;color:var(--ink)"><input type="checkbox" id="maos" style="width:20px;height:20px;accent-color:var(--red)"> Mãos livres (fala “Taty” antes)</label>
+        <label class="row" style="margin:0;color:var(--ink)"><input type="checkbox" id="ouvirAqui" style="width:20px;height:20px;accent-color:var(--red)"> Ouvir a voz aqui também</label>
+      </div>
+      <div id="conv"></div>
+    </div>
+    <div style="display:grid;gap:18px;align-content:start">
+      <div class="card">
+        <h2>Ações rápidas</h2>
+        <div class="row" style="margin-top:12px">
+          <button data-cmd="clipa isso">🎬 Clipar</button>
+          <button data-cmd="marca esse momento">📍 Marcar</button>
+          <button data-cmd="manda um resumo da live no chat">📝 Resumo no chat</button>
+        </div>
+        <div class="row" style="margin-top:16px;justify-content:space-between">
+          <div><div class="muted">Mortes</div><div class="big" id="vMortes">–</div></div>
+          <div class="row"><button data-cmd="tira uma morte">−1</button><button class="p" data-cmd="mais uma morte">+1</button><button class="g" data-cmd="zera o contador de mortes">Zerar</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between"><h2>Desafio</h2><span class="muted" id="vFila"></span></div>
+        <div class="desafio" id="vDesafio">Nenhum desafio na tela.</div>
+        <div class="row"><button data-cmd="próximo desafio">Mostrar próximo</button><button class="p" data-cmd="aceito o desafio">Aceitar</button><button data-cmd="recuso o desafio">Recusar</button><button data-cmd="desafio cumprido">Cumprido</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid" style="margin-top:18px">
+    <div class="card">
+      <h2>Enquete (Twitch)</h2>
+      <label for="eqP">Pergunta</label><input id="eqP" placeholder="Qual jogo agora?">
+      <label for="eqO">Opções (separe por vírgula)</label><input id="eqO" placeholder="FS25, ETS2">
+      <div class="row" style="margin-top:12px"><select id="eqT" style="width:auto"><option value="1">1 min</option><option value="2" selected>2 min</option><option value="5">5 min</option></select>
+        <button class="p" id="btnEnquete">Abrir enquete</button><button class="g" data-cmd="encerra a enquete">Encerrar</button></div>
+      <h3 style="margin-top:20px;font-size:17px">Palpite com pontos</h3>
+      <label for="paP">Pergunta</label><input id="paP" placeholder="Será que eu termino a colheita hoje?">
+      <div class="row" style="margin-top:12px"><button class="p" id="btnPalpite">Abrir palpite</button><button class="g" data-cmd="trava os palpites">Travar</button><button class="g" data-cmd="cancela o palpite">Cancelar</button></div>
+      <div class="row" style="margin-top:8px"><input id="paR" placeholder="Quem ganhou? (ex.: Sim)" style="flex:1 1 160px"><button id="btnPalpiteRes">Dar resultado</button></div>
+    </div>
+    <div class="card">
+      <h2>Escrever no chat como Taty</h2>
+      <label for="dzMsg">Mensagem</label><textarea id="dzMsg" style="min-height:70px" placeholder="Bora, galera! Hoje tem colheita."></textarea>
+      <div class="row" style="margin-top:10px"><select id="dzP" style="width:auto"><option value="twitch">Twitch</option><option value="youtube">YouTube</option><option value="ambos">As duas</option></select><button class="p" id="btnDizer">Enviar no chat</button></div>
+      <p class="muted" id="dzRes"></p>
+      <h2 style="margin-top:14px">Contas</h2>
+      <div id="contas" class="muted">carregando…</div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2>Chat recente</h2><span class="muted">memória da Taty</span></div>
+      <div class="feed" id="feed" style="margin-top:10px"><span class="muted">carregando…</span></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2>Moderação agora</h2><span class="muted" id="modResumo"></span></div>
+      <div id="modFeed" style="margin-top:6px"><span class="muted">carregando…</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PERSONALIDADE ================= -->
+<section class="tab" id="t-personalidade">
+  <div class="grid">
+    <div class="card">
+      <h2>Jeito dela</h2>
+      <label>Tom padrão (ela ainda se adapta ao clima do chat)</label>
+      <div class="seg" id="segJeito" data-k="personalidade.jeito">
+        <button data-v="auto">Casual</button><button data-v="zoeira">Zoeira</button><button data-v="fofa">Fofa</button><button data-v="sarcastica">Sarcástica</button><button data-v="seria">Séria</button>
+      </div>
+      <label>Tamanho das respostas</label>
+      <div class="seg" data-k="personalidade.tamanho"><button data-v="curta">Curtas</button><button data-v="media">Normais</button><button data-v="longa">Mais longas</button></div>
+      <label for="fApelido">Como ela te chama</label>
+      <input id="fApelido" data-k="personalidade.apelido" maxlength="20" placeholder="chefe">
+    </div>
+    <div class="card">
+      <h2>O que ela sabe e evita</h2>
+      <label for="fSobre">Sobre ela e o canal (gostos, bordões, piadas internas, horários)</label>
+      <textarea id="fSobre" data-k="personalidade.sobre" maxlength="600" placeholder="Ex.: Adora trator vermelho, fala 'bah' às vezes. Lives de segunda a sexta às 20h. O mascote do canal é o Tonhão."></textarea>
+      <div class="muted"><span id="cSobre">0</span>/600</div>
+      <label for="fEvitar">Assuntos que ela deve evitar</label>
+      <textarea id="fEvitar" data-k="personalidade.evitar" maxlength="300" style="min-height:60px" placeholder="Ex.: futebol, spoiler de jogo novo"></textarea>
+    </div>
+    <div class="card">
+      <h2>Voz</h2>
+      <label for="fVoz">Voz natural</label>
+      <select id="fVoz" data-k="voz.voz"></select>
+      <label for="fVel">Velocidade <span id="lVel"></span></label>
+      <input id="fVel" type="range" min="-30" max="40" step="1" data-k="voz.vel" data-n>
+      <label for="fTom">Tom <span id="lTom"></span></label>
+      <input id="fTom" type="range" min="-20" max="20" step="1" data-k="voz.tom" data-n>
+      <div class="row" style="margin-top:14px"><button id="btnOuvir">▶ Ouvir</button><span class="muted" id="resVoz"></span></div>
+      <p class="muted">Vale para a voz dela no OBS e neste app.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= MODERAÇÃO ================= -->
+<section class="tab" id="t-moderacao">
+  <div class="grid">
+    <div class="card">
+      <div class="sw"><div><b>Moderação automática</b><div class="muted">Apaga spam, golpe, links e mensagens impróprias</div></div><input type="checkbox" data-k="moderacao.ligada"></div>
+      <label>Rigor</label>
+      <div class="seg" data-k="moderacao.modo"><button data-v="leve">Leve</button><button data-v="normal">Normal</button><button data-v="rigido">Rígido</button></div>
+      <p class="muted" id="modoDesc"></p>
+      <div class="sw"><div><b>Usar IA</b><div class="muted">Pega ofensa disfarçada que escapa das palavras</div></div><input type="checkbox" data-k="moderacao.ia"></div>
+      <div class="sw"><div><b>Avisar no chat</b><div class="muted">A Taty explica rapidinho quando modera</div></div><input type="checkbox" data-k="moderacao.avisar"></div>
+    </div>
+    <div class="card">
+      <h2>Links</h2>
+      <div class="seg" data-k="moderacao.links" style="margin-top:12px"><button data-v="bloquear">Só mods e VIPs</button><button data-v="subs">Subs e membros também</button><button data-v="liberar">Todo mundo</button></div>
+      <label for="fLinksok">Sites sempre liberados (vírgula)</label>
+      <input id="fLinksok" data-k="moderacao.linksok">
+      <p class="muted">Mods podem liberar alguém com <b>!permitir @nome</b> (vale 3 minutos).</p>
+    </div>
+    <div class="card">
+      <h2>Palavras</h2>
+      <label for="fBloq">Bloquear também (uma por linha)</label>
+      <textarea id="fBloq" data-k="moderacao.bloquear" data-l placeholder="palavra ou frase"></textarea>
+      <label for="fLib">Sempre liberar (uma por linha)</label>
+      <textarea id="fLib" data-k="moderacao.liberar" data-l style="min-height:60px" placeholder="ex.: noob"></textarea>
+    </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <div class="row" style="justify-content:space-between"><h2>Histórico</h2><button class="g" id="btnHist">Atualizar</button></div>
+    <p class="muted">Punição errada? Toque em <b>Desfazer</b>: tira o timeout/ban na Twitch e limpa as advertências da pessoa.</p>
+    <div id="histMod"></div>
+  </div>
+</section>
+
+<!-- ================= COMANDOS ================= -->
+<style>
+.cmdl{display:grid;gap:8px;margin-top:10px}.cmdi{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 44px;gap:8px}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:4px 6px 4px 10px;border-radius:99px;background:var(--pn2);font-size:13px;margin:3px}
+.chip button{min-height:28px;padding:2px 8px;font-size:12px}
+.auto{display:grid;grid-template-columns:minmax(0,1fr) 90px 44px;gap:8px}
+</style>
+<section class="tab" id="t-comandos">
+  <div class="grid">
+    <div class="card">
+      <h2>Comandos do canal</h2>
+      <p class="muted">A Taty conhece esses comandos: indica no chat quando alguém pergunta e manda por voz quando você pede.</p>
+      <div class="cmdl" id="cmdList"></div>
+      <button class="g" id="btnAddCmd" style="margin-top:10px">+ Comando</button>
+      <h3 style="margin-top:18px;font-size:15px">Vistos no chat</h3>
+      <div id="vistos" class="muted"></div>
+    </div>
+    <div class="card">
+      <h2>Mensagens</h2>
+      <div class="sw"><div><b>Boas-vindas</b><div class="muted">Na 1ª mensagem do dia de cada pessoa</div></div><input type="checkbox" data-k="mensagens.boasVindas"></div>
+      <label for="fBV">Textos de boas-vindas (um por linha, use {nome})</label>
+      <textarea id="fBV" data-k="mensagens.textosBoasVindas" data-l placeholder="Bem-vindo(a), @{nome}! Chega mais 🔴"></textarea>
+      <div class="sw"><div><b>Agradecer follows, subs, bits, raids</b></div><input type="checkbox" data-k="mensagens.agradecer"></div>
+      <div class="sw"><div><b>Puxar assunto</b><div class="muted">Quando o chat fica parado</div></div><input type="checkbox" data-k="mensagens.puxar"></div>
+      <label for="fPuxar">Depois de quantos minutos parado</label>
+      <input id="fPuxar" type="number" min="3" max="60" data-k="mensagens.puxarMin" data-n style="width:120px">
+    </div>
+    <div class="card">
+      <h2>Mensagens automáticas</h2>
+      <p class="muted">Ela manda no chat de tempos em tempos, só com a live no ar.</p>
+      <div class="cmdl" id="autoList"></div>
+      <button class="g" id="btnAddAuto" style="margin-top:10px">+ Mensagem</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<style>
+#barra{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#1a0a09f2;border-top:1px solid #5b1a15;transform:translateY(110%);transition:transform .2s}
+#barra.on{transform:none}#barra .in{max-width:1240px;margin:auto;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:#111;padding:10px 16px;border-radius:10px;font-weight:600;display:none;z-index:9;max-width:90vw}
+</style>
+<div id="barra"><div class="in"><b style="flex:1">Alterações não salvas</b><button class="g" id="btnDesc">Descartar</button><button class="p" id="btnSalvar">Salvar</button></div></div>
+<div id="toast"></div>
+</div>
+
+<script>
+{
+const FUNC = 'https://gfvtudfdhooavcchdpnm.supabase.co/functions/v1/sg-ia';
+const FRASE_TESTE = 'Oi! Essa é a minha voz. Ficou boa assim?';
+const VOZES = [['pt-BR-FranciscaNeural','Francisca (padrão)'],['pt-BR-ThalitaMultilingualNeural','Thalita (mais natural)'],['pt-BR-BrendaNeural','Brenda'],['pt-BR-ElzaNeural','Elza'],['pt-BR-GiovannaNeural','Giovanna'],['pt-BR-LeilaNeural','Leila'],['pt-BR-LeticiaNeural','Letícia'],['pt-BR-ManuelaNeural','Manuela'],['pt-BR-YaraNeural','Yara'],['pt-PT-RaquelNeural','Raquel (Portugal)']];
+const MODOS = { leve: 'Só o grave: ódio, assédio, conteúdo sexual e golpe. Spam leve passa.', normal: 'Recomendado. Ofensa direta, links, flood e repetição. Caps lock só ganha aviso.', rigido: 'Também apaga caps lock e palavrão, e a punição sobe mais rápido.' };
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let SENHA = '', P = null, SALVO = '', SALA = '', DONO = 'streamer', vistos = [];
+try { SENHA = localStorage.getItem('taty_senha') || ''; } catch (_) {}
+
+async function api(d) {
+  const r = await fetch(FUNC, { method: 'POST', body: JSON.stringify({ ...d, senha: SENHA }) });
+  const j = await r.json().catch(() => ({}));
+  if (j && j.erro === 'senha') { sair(); throw new Error('senha'); }
+  return j;
+}
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 3200); }
+
+// ---------- login ----------
+async function entrar() {
+  try {
+    const j = await api({ acao: 'config' });
+    if (!j.ok) throw 0;
+    P = j.painel; SALVO = JSON.stringify(P); vistos = j.comandosVistos || []; SALA = j.sala || '';
+    $('login').hidden = true; $('app').hidden = false;
+    preencher(); rota(); status(); feed();
+    return true;
+  } catch (e) { return false; }
+}
+function sair() { try { localStorage.removeItem('taty_senha'); } catch (_) {} SENHA = ''; $('app').hidden = true; $('login').hidden = false; }
+$('fLogin').onsubmit = async (e) => {
+  e.preventDefault(); SENHA = $('senhaIn').value.trim(); $('loginErro').textContent = 'entrando…';
+  if (await entrar()) { try { localStorage.setItem('taty_senha', SENHA); } catch (_) {} $('loginErro').textContent = ''; }
+  else { $('loginErro').textContent = 'Senha errada ou servidor fora do ar.'; SENHA = ''; }
+};
+$('btnSair').onclick = sair;
+
+// ---------- abas ----------
+function rota() {
+  const h = (location.hash || '#aovivo').slice(1), id = ['aovivo', 'personalidade', 'moderacao', 'comandos'].includes(h) ? h : 'aovivo';
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('at', t.id === 't-' + id));
+  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('at', a.hash === '#' + id));
+  if (id === 'moderacao') historico();
+}
+addEventListener('hashchange', rota);
+
+// ---------- formulário de configuração ----------
+const pega = (k) => k.split('.').reduce((o, x) => (o || {})[x], P);
+const poe = (k, v) => { const ks = k.split('.'), u = ks.pop(); let o = P; for (const x of ks) o = o[x] = o[x] || {}; o[u] = v; sujo(); };
+function sujo() { $('barra').classList.toggle('on', JSON.stringify(P) !== SALVO); }
+function preencher() {
+  $('fVoz').innerHTML = VOZES.map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('');
+  document.querySelectorAll('[data-k]').forEach((el) => {
+    const v = pega(el.dataset.k);
+    if (el.classList.contains('seg')) el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+    else if (el.type === 'checkbox') el.checked = v !== false;
+    else if (el.dataset.l !== undefined) el.value = (v || []).join('\n');
+    else el.value = v ?? '';
+  });
+  rotulos(); listaCmds(); listaAuto(); listaVistos();
+}
+function rotulos() {
+  const sg = (n) => (n > 0 ? '+' : '') + n + '%';
+  $('lVel').textContent = sg(+$('fVel').value); $('lTom').textContent = sg(+$('fTom').value);
+  $('modoDesc').textContent = MODOS[pega('moderacao.modo')] || ''; $('cSobre').textContent = $('fSobre').value.length;
+}
+document.querySelectorAll('[data-k]').forEach((el) => {
+  if (el.classList.contains('seg')) el.querySelectorAll('button').forEach((b) => b.onclick = () => { el.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); poe(el.dataset.k, b.dataset.v); rotulos(); });
+  else el.addEventListener('input', () => {
+    const v = el.type === 'checkbox' ? el.checked : el.dataset.l !== undefined ? el.value.split('\n').map((s) => s.trim()).filter(Boolean) : el.dataset.n !== undefined ? Number(el.value) : el.value;
+    poe(el.dataset.k, v); rotulos();
+  });
+});
+$('btnSalvar').onclick = async () => {
+  $('btnSalvar').disabled = true;
+  try { const j = await api({ acao: 'config_salvar', painel: JSON.stringify(P) }); if (!j.ok) throw new Error(j.erro || 'erro'); P = j.painel; SALVO = JSON.stringify(P); preencher(); sujo(); toast('✔ Salvo. A Taty já está usando.'); status(); }
+  catch (e) { toast('Não salvou: ' + e.message); }
+  $('btnSalvar').disabled = false;
+};
+$('btnDesc').onclick = () => { P = JSON.parse(SALVO); preencher(); sujo(); };
+addEventListener('beforeunload', (e) => { if (P && JSON.stringify(P) !== SALVO) e.preventDefault(); });
+
+// comandos do canal
+function listaCmds() {
+  const l = P.comandos = P.comandos || [];
+  $('cmdList').innerHTML = l.length ? l.map((c, i) => `<div class="cmdi"><input data-ci="${i}" data-f="nome" value="${esc(c.nome)}" aria-label="Comando"><input data-ci="${i}" data-f="desc" value="${esc(c.desc)}" placeholder="o que faz" aria-label="Descrição"><button class="g" data-rc="${i}" aria-label="Remover">✕</button></div>`).join('') : '<span class="muted">Nenhum comando ainda.</span>';
+}
+$('cmdList').addEventListener('input', (e) => { const i = e.target.dataset.ci; if (i === undefined) return; P.comandos[i][e.target.dataset.f] = e.target.value; sujo(); });
+$('cmdList').addEventListener('click', (e) => { const i = e.target.dataset.rc; if (i === undefined) return; P.comandos.splice(+i, 1); listaCmds(); listaVistos(); sujo(); });
+$('btnAddCmd').onclick = () => { P.comandos.push({ nome: '!', desc: '' }); listaCmds(); sujo(); $('cmdList').querySelector('.cmdi:last-child input').focus(); };
+function listaVistos() {
+  const tem = new Set((P.comandos || []).map((c) => c.nome.replace(/^!/, '').toLowerCase()));
+  const l = vistos.filter((v) => !tem.has(v));
+  $('vistos').innerHTML = l.length ? l.map((v) => `<span class="chip">!${esc(v)}<button data-av="${esc(v)}">+ adicionar</button></span>`).join('') : 'Nada novo. Comandos que aparecerem no chat surgem aqui.';
+}
+$('vistos').addEventListener('click', (e) => { const v = e.target.dataset.av; if (!v) return; P.comandos.push({ nome: '!' + v, desc: '' }); listaCmds(); listaVistos(); sujo(); });
+// mensagens automáticas
+function listaAuto() {
+  const l = P.mensagens.automaticas = P.mensagens.automaticas || [];
+  $('autoList').innerHTML = l.length ? l.map((a, i) => `<div class="auto"><input data-ai="${i}" data-f="texto" value="${esc(a.texto)}" aria-label="Mensagem"><input data-ai="${i}" data-f="min" type="number" min="5" max="240" value="${a.min}" aria-label="A cada minutos"><button class="g" data-ra="${i}" aria-label="Remover">✕</button></div>`).join('') + '<div class="muted">texto · a cada N minutos</div>' : '<span class="muted">Nenhuma. Ex.: “Segue o canal pra não perder a próxima live! 🔔” a cada 20 min.</span>';
+}
+$('autoList').addEventListener('input', (e) => { const i = e.target.dataset.ai; if (i === undefined) return; P.mensagens.automaticas[i][e.target.dataset.f] = e.target.dataset.f === 'min' ? Number(e.target.value) : e.target.value; sujo(); });
+$('autoList').addEventListener('click', (e) => { const i = e.target.dataset.ra; if (i === undefined) return; P.mensagens.automaticas.splice(+i, 1); listaAuto(); sujo(); });
+$('btnAddAuto').onclick = () => { P.mensagens.automaticas.push({ texto: '', min: 20 }); listaAuto(); sujo(); [...$('autoList').querySelectorAll('.auto input')].at(-2)?.focus(); };
+
+// voz
+let audio = null;
+function tocar(src) { try { if (audio) audio.pause(); audio = new Audio(src); return audio.play(); } catch (e) { return Promise.reject(e); } }
+$('btnOuvir').onclick = () => {
+  $('resVoz').textContent = 'tocando…';
+  tocar(`${FUNC}?acao=tts&previa=1&t=${encodeURIComponent(FRASE_TESTE)}&voz=${encodeURIComponent($('fVoz').value)}&vel=${$('fVel').value}&tom=${$('fTom').value}`)
+    .then(() => $('resVoz').textContent = '').catch(() => $('resVoz').textContent = 'não tocou (confira o volume)');
+};
+
+// ---------- ao vivo: status, chat e moderação ----------
+async function status() {
+  try {
+    const j = await api({ acao: 'status', sala: SALA });
+    const pl = $('pLive'); pl.className = 'pill' + (j.live ? ' on' : ''); pl.lastChild.textContent = j.live ? 'AO VIVO' : 'live off';
+    const pm = $('pMod'); const off = j.automod.off || (P && P.moderacao.ligada === false); pm.className = 'pill' + (off ? '' : ' ok'); pm.lastChild.textContent = off ? 'moderação pausada' : 'moderação ' + (j.automod.modo || P.moderacao.modo);
+    $('vMortes').textContent = j.mortes ?? 0; $('vFila').textContent = j.fila ? j.fila + ' na fila' : 'fila vazia';
+    $('vDesafio').innerHTML = j.desafio ? `<b>${esc(j.desafio.autor)}</b>: ${esc(j.desafio.texto)} <span class="muted">(${j.desafio.status === 'aceito' ? 'aceito' : 'na tela'})</span>` : 'Nenhum desafio na tela.';
+    $('modResumo').textContent = j.moderacao3h ? '' : 'nada nas últimas 3h';
+    const c = j.contas || {}; DONO = c.twitch_dono || DONO;
+    const lin = [['twitch', 'bot', 'Twitch · conta da Taty'], ['twitch', 'dono', 'Twitch · sua conta'], ['youtube', 'bot', 'YouTube · conta da Taty'], ['youtube', 'dono', 'YouTube · sua conta']];
+    $('contas').innerHTML = lin.map(([p, pa, n]) => `<div class="sw"><div><b>${n}</b><div class="${c[p + '_' + pa] ? '' : 'muted'}">${c[p + '_' + pa] ? '✔ ' + esc(c[p + '_' + pa]) : 'não conectada'}</div></div><button class="g" data-con="${p}:${pa}">${c[p + '_' + pa] ? 'Reconectar' : 'Conectar'}</button></div>`).join('') + (c.faltam && c.faltam.length ? `<p class="muted">Falta no Supabase: ${esc(c.faltam.join(', '))}</p>` : '');
+  } catch (_) {}
+}
+$('contas').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-con]'); if (!b) return;
+  const [p, papel] = b.dataset.con.split(':'); const w = window.open('', '_blank');
+  const j = await api({ acao: 'conectar', p, papel }).catch(() => ({}));
+  if (j.ok && w) w.location = j.url; else { if (w) w.close(); toast(j.erro || 'Não consegui gerar o link.'); }
+});
+addEventListener('focus', () => { if (SENHA && P) status(); });
+async function feed() {
+  try {
+    const j = await api({ acao: 'chatlog', canal: 'sg' });
+    $('feed').innerHTML = (j.msgs || []).slice(-40).reverse().map((m) => `<div class="msg ${m.papel === 'assistant' ? 't' : ''}"><b>${esc(m.autor)}</b> ${esc(m.texto)}</div>`).join('') || '<span class="muted">Sem mensagens nas últimas 3 horas.</span>';
+    $('modFeed').innerHTML = linhasMod((j.mod || []).slice(0, 8)) || '<span class="muted">Ninguém precisou ser moderado.</span>';
+    if (location.hash === '#moderacao') $('histMod').innerHTML = linhasMod(j.mod || []) || '<span class="muted">Nada no histórico.</span>';
+  } catch (_) {}
+}
+const NM = { golpe: 'golpe', link: 'link', flood: 'flood', repetida: 'repetida', caps: 'caps', simbolos: 'emoji', mencoes: 'marcação', palavrao: 'palavrão', ofensa: 'ofensa', grave: 'grave' };
+function linhasMod(l) {
+  return l.map((r) => {
+    const a = r.acao.startsWith('timeout') ? 'timeout ' + Math.round((+r.acao.split(':')[1] || 0) / 60) + ' min' : r.acao;
+    const hora = new Date(r.criado).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return `<div class="mod"><span class="tag">${esc(NM[r.motivo] || r.motivo)}</span><div class="tx"><b>${esc(r.nome)}</b> <span class="muted">${hora} · ${esc(r.plataforma)} · ${esc(a)}</span><div class="muted">${esc(r.texto)}</div></div>${r.acao === 'desfeito' ? '<span class="muted">desfeito</span>' : `<button class="g" data-des="${r.id}">Desfazer</button>`}</div>`;
+  }).join('');
+}
+async function historico() { $('histMod').innerHTML = '<span class="muted">carregando…</span>'; await feed(); }
+$('btnHist').onclick = historico;
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-des]'); if (!b) return;
+  b.disabled = true; const j = await api({ acao: 'desfazer', id: b.dataset.des }).catch(() => ({}));
+  toast(j.texto || 'Não deu certo.'); feed();
+});
+setInterval(() => { if (SENHA && !$('app').hidden && !document.hidden) feed(); }, 7000);
+setInterval(() => { if (SENHA && !$('app').hidden && !document.hidden) status(); }, 15000);
+setInterval(() => { if (SENHA && !$('app').hidden) api({ acao: 'monitor', sala: SALA }).catch(() => {}); }, 180000);
+
+// ---------- falar com a Taty ----------
+function bolha(cls, t, sub) { const d = document.createElement('div'); d.className = 'b ' + cls; d.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; d.append(s); } $('conv').prepend(d); }
+const estado = (e) => fetch(`${FUNC}?acao=estado&estado=${e}&sala=${encodeURIComponent(SALA)}`).catch(() => {});
+let ocupada = false;
+async function falar(q) {
+  q = q.trim(); if (!q || ocupada) return; ocupada = true;
+  bolha('eu', q); micVisual('pen'); estado('pensando');
+  try {
+    const j = await api({ modo: 'voz', nome: 'Taty', user: DONO, q, sala: SALA });
+    if (j && j.texto) {
+      bolha('', j.texto, j.chat ? 'no chat: ' + j.chat : '');
+      if ($('ouvirAqui').checked) tocar(`${FUNC}?acao=tts&t=${encodeURIComponent(j.texto)}&s=${j.s}`).catch(() => {});
+      if (j.enquete) setTimeout(async () => { const r = await api({ acao: 'resultado', sala: SALA }).catch(() => ({})); if (r.texto) bolha('', r.texto); }, (j.enquete + 4) * 1000);
+    } else { bolha('err', 'Ela não respondeu. Tenta de novo.'); estado('parado'); }
+  } catch (e) { if (e.message !== 'senha') bolha('err', 'Sem conexão com o servidor.'); estado('parado'); }
+  ocupada = false; micVisual(maos ? 'ouv' : ''); status();
+}
+$('btnEnviar').onclick = () => { falar($('txtFala').value); $('txtFala').value = ''; };
+$('txtFala').onkeydown = (e) => { if (e.key === 'Enter') $('btnEnviar').click(); };
+document.querySelectorAll('[data-cmd]').forEach((b) => b.onclick = () => falar(b.dataset.cmd));
+$('btnEnquete').onclick = () => {
+  const p = $('eqP').value.trim(), o = $('eqO').value.split(',').map((s) => s.trim()).filter(Boolean);
+  if (!p || o.length < 2) return toast('Escreva a pergunta e pelo menos 2 opções.');
+  falar(`abre uma enquete: ${p}. Opções: ${o.join(' ou ')}. ${$('eqT').value} minutos`);
+};
+$('btnPalpite').onclick = () => { const p = $('paP').value.trim(); if (!p) return toast('Escreva a pergunta do palpite.'); falar(`abre um palpite: ${p}`); };
+$('btnPalpiteRes').onclick = () => { const r = $('paR').value.trim(); if (!r) return toast('Diga qual opção ganhou.'); falar(`o resultado do palpite deu ${r}`); };
+$('btnDizer').onclick = async () => {
+  const msg = $('dzMsg').value.trim(); if (!msg) return;
+  const ps = $('dzP').value === 'ambos' ? ['twitch', 'youtube'] : [$('dzP').value];
+  $('dzRes').textContent = 'enviando…';
+  const res = [];
+  for (const p of ps) { const j = await api({ acao: 'dizer', p, msg }).catch(() => ({})); res.push(`${p === 'twitch' ? 'Twitch' : 'YouTube'}: ${j.ok ? 'enviado' : 'não foi (' + (j.motivo || 'erro') + ')'}`); }
+  $('dzRes').textContent = res.join(' · '); if (res.some((r) => r.includes('enviado'))) $('dzMsg').value = '';
+};
+
+// microfone (reconhecimento de voz do navegador)
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, ouvindo = false, maos = false, esperandoPedido = false;
+function micVisual(m) { $('btnMic').className = 'mic' + (m ? ' ' + m : ''); $('micTxt').textContent = m === 'ouv' ? (maos ? (esperandoPedido ? 'Pode falar…' : 'Diga “Taty…”') : 'Ouvindo…') : m === 'pen' ? 'Pensando…' : 'Toque para falar'; }
+const sem = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+if (!SR) { $('btnMic').disabled = true; $('micTxt').textContent = 'Use o Chrome ou o Edge para falar'; $('maos').disabled = true; }
+function iniciarRec() {
+  rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = maos;
+  rec.onresult = (e) => {
+    const r = e.results[e.results.length - 1]; const t = r[0].transcript.trim();
+    $('micInfo').textContent = t.slice(-60);
+    if (!r.isFinal) return;
+    if (!maos) { falar(t); return; }
+    const pal = t.split(/\s+/), iw = pal.findIndex((w) => /^(taty|tati|tatiana|tate)[,.!?]*$/.test(sem(w)));
+    if (esperandoPedido) { esperandoPedido = false; falar(t); }
+    else if (iw >= 0) { const resto = pal.slice(iw + 1).join(' ').replace(/^[,.\s]+/, ''); if (resto.length > 2) falar(resto); else { esperandoPedido = true; micVisual('ouv'); estado('ouvindo'); setTimeout(() => { esperandoPedido = false; micVisual(maos ? 'ouv' : ''); }, 8000); } }
+  };
+  rec.onerror = (e) => { if (e.error === 'not-allowed') { toast('Permita o microfone para este site.'); pararRec(); } };
+  rec.onend = () => { if (maos && ouvindo) { try { rec.start(); } catch (_) {} } else { ouvindo = false; if (!ocupada) micVisual(''); } };
+  try { rec.start(); ouvindo = true; micVisual('ouv'); if (!maos) estado('ouvindo'); } catch (_) {}
+}
+function pararRec() { ouvindo = false; try { rec && rec.stop(); } catch (_) {} micVisual(''); }
+$('btnMic').onclick = () => { if (ocupada) return; if (ouvindo) { pararRec(); estado('parado'); } else iniciarRec(); };
+$('maos').onchange = () => { maos = $('maos').checked; pararRec(); if (maos) iniciarRec(); };
+
+// ---------- início ----------
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (SENHA) entrar().then((ok) => { if (!ok) $('login').hidden = false; }); else $('login').hidden = false;
+}
+</script>
+</body>
+</html>

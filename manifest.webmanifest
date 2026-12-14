@@ -1,0 +1,3 @@
+{ "name": "Central da Taty", "short_name": "Taty", "start_url": "./#aovivo", "scope": "./", "display": "standalone",
+  "background_color": "#0f1113", "theme_color": "#0f1113", "lang": "pt-BR",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }] }
