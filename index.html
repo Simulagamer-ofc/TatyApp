@@ -391,6 +391,7 @@ body.emerg #faixa{display:flex}
 .h3a{font:700 14px var(--hud);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:14px 0 4px}
 .meter{height:10px;background:#16171b;border:1px solid #2a2a31;margin:8px 0}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1f9a55,#8dffbd);transition:width .08s}
 .dicaA{margin-top:12px;padding:10px 12px;border:1px solid #2a2a31;border-left:3px solid #8ac2ff;background:#0e1014;font-size:13px;color:var(--mut)}.dicaA b{color:var(--ink)}
+.vst{margin-top:10px;padding:9px 12px;border:1px solid #2a2a31;font-size:13px;color:var(--mut)}.vst.ok{border-color:#1f6a40;color:#8dffbd}.vst.erro{border-color:#6a211b;background:#1a0c0b;color:#ffb3ad}.vst b{color:#fff}.vst code{color:#fff}
 .plt{border:1px solid #2a2a30;padding:12px;background:#0c0d10}
 .plt+.plt{margin-top:10px}
 .plt .hd2{margin-bottom:6px}
@@ -457,6 +458,7 @@ body.emerg #faixa{display:flex}
           <div class="sl"><span>Volume</span><input type="range" id="aVol" min="0" max="100" step="5" aria-label="Volume da voz neste aparelho"><span id="aVolN">100</span></div>
           <div class="row" style="margin-top:12px"><button id="btnTesteAqui">▶ Testar aqui</button><button id="btnTesteObs">▶ Testar na live (OBS)</button></div>
           <p class="muted" id="resAud" style="margin:6px 0 0"></p>
+          <div class="vst" id="vozStatus">Conferindo a voz natural…</div>
           <div class="dicaA"><b>Quer ouvir exatamente o que sai na live?</b> No OBS, no Mixer de áudio, clique na engrenagem &gt; Propriedades avançadas de áudio. Na linha da fonte <b>TATY</b>, em Monitoramento de áudio, escolha <b>Monitorar e enviar</b>. Aí você não precisa tocar a voz aqui.</div>
         </div>
       </div>
@@ -602,7 +604,7 @@ $('plats').onclick = (e) => { if (e.target.closest('[data-pl]')) { location.hash
 
 let audio = null;
 async function emergencia() {
-  try { if (audio) audio.pause(); } catch (_) {}
+  pararVozAqui();
   pararRec();
   document.body.classList.add('emerg'); FILA = []; filaSig = ''; desenharFila(); $('filaInfo').textContent = ''; $('bdFila').hidden = true; altura();
   try { const j = await api({ acao: 'emergencia', on: 1 }); if (j.estado) EST = j.estado; toast('Parada de emergência: voz cortada e fila cancelada.'); }
@@ -803,7 +805,7 @@ async function avatar(cmd, v) {
   const j = await api({ acao: 'avatar', cmd, v }).catch(() => ({}));
   if (j.estado) { EST = j.estado; topo(); estadoVoz(); } else toast('Não consegui falar com o servidor.');
 }
-$('avParar').onclick = () => { try { if (audio) audio.pause(); } catch (_) {} avatar('parar'); toast('Fala interrompida.'); };
+$('avParar').onclick = () => { pararVozAqui(); avatar('parar'); toast('Fala interrompida.'); };
 $('avMudo').onclick = () => avatar(EST && EST.avatar.mudo ? 'som' : 'mudo');
 $('avPausa').onclick = () => avatar(EST && EST.avatar.pausado ? 'retomar' : 'pausar');
 $('avOculto').onclick = () => avatar(EST && EST.avatar.oculto ? 'mostrar' : 'ocultar');
@@ -972,6 +974,42 @@ async function tocar(src) {
   if (AUD.saida && a.setSinkId) await a.setSinkId(AUD.saida).catch(() => {});
   return a.play();
 }
+// toca e espera terminar (para tocar em pedaços)
+function tocarAte(src) {
+  return new Promise((ok, no) => {
+    tocar(src).then(() => {
+      const a = audio;
+      a.onended = () => { calaAte = Date.now() + 900; ok(); };
+      a.onpause = () => { calaAte = Date.now() + 900; if (!a.ended) no(new Error('parou')); };
+      a.onerror = () => no(new Error('erro'));
+    }).catch(no);
+  });
+}
+const pedacos = (t) => (String(t).match(/[^.!?]+[.!?]*/g) || [String(t)]).reduce((a, f) => { f = f.trim(); if (!f) return a; if (a.length && (a[a.length - 1] + ' ' + f).length <= 190) a[a.length - 1] += ' ' + f; else a.push(f.slice(0, 190)); return a; }, []);
+let vozNatural = null;   // null = não sei; true/false = a chave do Azure está (ou não) no servidor
+// voz neste aparelho: natural (Azure) → reserva do Google → voz do próprio navegador
+async function falarAqui(texto, s) {
+  if (vozNatural !== false && s) {
+    try { await tocar(`${FUNC}?acao=tts&t=${encodeURIComponent(texto)}&s=${s}`); return 'natural'; }
+    catch (e) { if (e && e.name === 'NotAllowedError') throw e; }
+  }
+  try { for (const p of pedacos(texto)) await tocarAte('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=pt-BR&q=' + encodeURIComponent(p)); return 'google'; }
+  catch (e) { if (e && e.message === 'parou') return 'parou'; if (e && e.name === 'NotAllowedError') throw e; }
+  if (!('speechSynthesis' in window)) throw new Error('sem voz');
+  const u = new SpeechSynthesisUtterance(texto); u.lang = 'pt-BR'; u.volume = Math.max(0, Math.min(1, (Number(AUD.vol) || 0) / 100));
+  const v = speechSynthesis.getVoices().find((x) => /pt[-_]BR/i.test(x.lang)); if (v) u.voice = v;
+  u.onend = u.onerror = () => { calaAte = Date.now() + 900; };
+  speechSynthesis.cancel(); speechSynthesis.speak(u); return 'navegador';
+}
+function pararVozAqui() { try { if (audio) audio.pause(); } catch (_) {} try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (_) {} }
+async function checarVozNatural() {
+  try { const j = await (await fetch(`${FUNC}?acao=tts&check=1`)).json(); vozNatural = !!j.ok; } catch (_) { vozNatural = null; }
+  const el = $('vozStatus'); if (!el) return;
+  el.className = 'vst ' + (vozNatural ? 'ok' : vozNatural === false ? 'erro' : '');
+  el.innerHTML = vozNatural ? '✔ Voz natural (Azure) funcionando no servidor.' : vozNatural === false
+    ? '✖ <b>A voz natural (Azure) está desligada:</b> falta a chave <code>AZURE_SPEECH_KEY</code> nos Secrets da função no Supabase. Enquanto isso, o OBS e este aparelho usam a voz reserva do Google, que é mais robótica.'
+    : 'Não consegui conferir a voz natural agora.';
+}
 function bipe(f) {
   if (!AUD.bipe) return;
   try {
@@ -1005,7 +1043,7 @@ async function conversar(q, encerrar) {
     if (j && j.texto) {
       bolha(j.parada ? 'err' : '', j.texto, j.chat ? 'no chat: ' + j.chat : '');
       if (!j.parada) falaObsAte = Date.now() + String(j.texto).length * 70 + 2500;   // tempo aproximado da fala no OBS
-      if (AUD.aqui && j.s && !j.parada) tocar(`${FUNC}?acao=tts&t=${encodeURIComponent(j.texto)}&s=${j.s}`).catch(() => { $('resAud').textContent = 'O navegador bloqueou o som: toque em qualquer lugar da página uma vez.'; });
+      if (AUD.aqui && !j.parada) falarAqui(j.texto, j.s).catch(() => toast('O navegador bloqueou o som: toque em qualquer lugar da página uma vez.'));
       if (j.enquete) setTimeout(async () => { const r = await api({ acao: 'resultado' }).catch(() => ({})); if (r.texto) bolha('', r.texto); }, (j.enquete + 4) * 1000);
     } else { bolha('err', 'Ela não respondeu. Tenta de novo.'); estado('parado'); }
   } catch (e) { if (e.message !== 'senha') bolha('err', 'Sem conexão com o servidor.'); estado('parado'); }
@@ -1043,6 +1081,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, ouvindo = false, maos = !!AUD.escuta, conversando = false, ultimaAtiv = 0, falaObsAte = 0;
 function falandoAgora() {
   if (audio && !audio.paused && !audio.ended) return true;
+  if ('speechSynthesis' in window && speechSynthesis.speaking) return true;
   if (Date.now() < calaAte) return true;
   return !AUD.aqui && Date.now() < falaObsAte;
 }
@@ -1067,7 +1106,7 @@ function fecharConversa(aviso) {
   if (aviso) toast(aviso);
 }
 function interromper() {
-  try { if (audio) audio.pause(); } catch (_) {}
+  pararVozAqui();
   calaAte = Date.now() + 700;
   api({ acao: 'avatar', cmd: 'parar' }).catch(() => {});
   toast('Ok, parei.');
@@ -1199,17 +1238,20 @@ $('btnTesteMic').onclick = async () => {
     }
   }, 60);
 };
-$('btnTesteAqui').onclick = () => {
+$('btnTesteAqui').onclick = async () => {
   $('resAud').textContent = 'tocando…';
-  tocar(`${FUNC}?acao=tts&previa=1&t=${encodeURIComponent(FRASE_TESTE)}&voz=${encodeURIComponent((P.voz && P.voz.voz) || '')}&vel=${(P.voz && P.voz.vel) || 0}&tom=${(P.voz && P.voz.tom) || 0}`)
-    .then(() => $('resAud').textContent = 'Se não ouviu, confira a saída e o volume acima.').catch(() => $('resAud').textContent = 'Não tocou. Confira a saída de som.');
+  try { await tocar(`${FUNC}?acao=tts&previa=1&t=${encodeURIComponent(FRASE_TESTE)}&voz=${encodeURIComponent((P.voz && P.voz.voz) || '')}&vel=${(P.voz && P.voz.vel) || 0}&tom=${(P.voz && P.voz.tom) || 0}`); $('resAud').textContent = 'Tocou a voz natural. Se não ouviu, confira a saída e o volume acima.'; return; }
+  catch (e) { if (e && e.name === 'NotAllowedError') { $('resAud').textContent = 'O navegador bloqueou o som. Toque de novo.'; return; } }
+  try { const m = await falarAqui(FRASE_TESTE, ''); $('resAud').textContent = `A voz natural não respondeu, então tocou a voz reserva (${m === 'google' ? 'Google' : 'do navegador'}). Se não ouviu, confira a saída e o volume acima.`; }
+  catch (_) { $('resAud').textContent = 'Não tocou nenhuma voz. Confira a saída de som e o volume do Windows.'; }
+  checarVozNatural();
 };
 $('btnTesteObs').onclick = async () => {
   if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
   const j = await api({ acao: 'falar', texto: FRASE_TESTE }).catch(() => ({}));
   $('resAud').textContent = j.ok ? 'Mandei a frase de teste pro OBS. Ela sai na live: se você não ouviu, ative o monitoramento da fonte TATY no OBS.' : (j.erro || 'Não foi.');
 };
-preencherAud();
+preencherAud(); checarVozNatural();
 addEventListener('pointerdown', () => { if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); });
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', listarDisp);
 listarDisp();
