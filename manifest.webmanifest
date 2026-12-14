@@ -1,3 +1,3 @@
-{ "name": "Central da Taty", "short_name": "Taty", "start_url": "./#aovivo", "scope": "./", "display": "standalone",
-  "background_color": "#0f1113", "theme_color": "#0f1113", "lang": "pt-BR",
+{ "name": "Comando Live · Taty", "short_name": "Comando Live", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#07080a", "theme_color": "#07080a", "lang": "pt-BR",
   "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }] }
