@@ -219,6 +219,15 @@ body.emerg #faixa{display:flex}
 .mic.ouv .bo{animation:pulso 1.2s infinite;background:radial-gradient(circle at 40% 35%,#8ac2ff,#2a6fc9)}.mic.ouv.conv .bo{background:radial-gradient(circle at 40% 35%,#8dffbd,#1f9a55)}.mic.conv{border-color:#1f6a40}.mic.pen .bo{background:radial-gradient(circle at 40% 35%,#ffc75a,#c98410)}
 @keyframes pulso{70%{box-shadow:0 0 0 18px #5aa7ff00,0 0 20px #5aa7ff66}}
 .modo{display:flex;gap:4px;margin:12px 0 8px}.modo button{flex:1;min-height:38px;font-size:13px;padding:4px 6px}.modo button[aria-selected=true]{background:#3a0f0b;border-color:var(--red);color:#fff}
+#liveBox{border:1px solid #5b1a15;background:linear-gradient(180deg,#1a0806,#0e0e12);padding:10px;margin-top:8px}
+#btnLive{flex:1 1 220px;min-height:60px;font:700 17px var(--hud);letter-spacing:.06em;background:linear-gradient(180deg,#ff3b2e,#c41a10);border-color:#ff5a4d;color:#fff}
+#btnLive.on{background:#1b1b20;border-color:#ff5a4d;color:#ffb3ad}
+.liveSt{flex:1 1 160px;font-size:14px;color:var(--mut)}.liveSt.ok{color:#5fe39a}.liveSt.ruim{color:#ff8a80;font-weight:700}.liveSt.aviso{color:#ffd27a}
+#liveNivel{height:5px;background:#222;margin-top:8px}#liveNivel i{display:block;height:100%;width:0;background:#5fe39a;transition:width .06s}
+#liveLog{max-height:170px;overflow:auto;display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:14px}
+#liveLog:empty{display:none}
+#liveLog .ll b{font:700 11px var(--hud);letter-spacing:.06em;text-transform:uppercase;margin-right:6px;color:var(--mut)}
+#liveLog .ll.taty b{color:#ffb3ad}#liveLog .ll.eu b{color:#8ac2ff}#liveLog .ll.chat{color:#c8d6ff;font-size:13px}
 #conv{max-height:150px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .b{padding:7px 11px;max-width:92%;background:#17181c;border-left:3px solid var(--red);font-size:14px}.b.eu{align-self:flex-end;background:#2a0d0a;border-left:0;border-right:3px solid #8a2018}.b.err{color:var(--red2)}
 .b small{display:block;color:var(--mut);font-size:12px}
@@ -266,6 +275,14 @@ body.emerg #faixa{display:flex}
       <input id="txtIn" placeholder="Fale com a Taty… (ex.: o que você acha desse trator?)" style="flex:1 1 220px">
       <select id="dzP" hidden style="width:auto"><option value="ambos">Twitch e YouTube</option><option value="twitch">Só Twitch</option><option value="youtube">Só YouTube</option></select>
       <button class="p" id="btnEnviar">Enviar</button>
+    </div>
+    <div id="liveBox">
+      <div class="row" style="align-items:center">
+        <button id="btnLive" type="button">🎙 Ligar Taty ao vivo</button>
+        <span id="liveSt" class="liveSt">Desligada</span>
+      </div>
+      <div id="liveNivel" title="Nível do microfone"><i></i></div>
+      <div id="liveLog"></div>
     </div>
     <div class="row" style="margin-top:8px">
       <button class="mic" id="btnMic" style="flex:1 1 220px"><span class="bo"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2Z"/></svg></span><span id="micTxt">Toque para falar</span></button>
@@ -633,15 +650,19 @@ $('retOk').onclick = async () => {
 // ---------- ciclo: chat, fila, estado ----------
 async function ciclo() {
   clearTimeout(ciclo.t);
-  if (SENHA && !$('app').hidden && !document.hidden) {
+  const live = !!(window.TatyLive && TatyLive.ativo);
+  if (SENHA && !$('app').hidden && (!document.hidden || live) && !ciclo.rodando) {
+    ciclo.rodando = true;
     try {
-      const j = await api({ acao: 'feed', desde: ultimoChat });
+      const j = await api({ acao: 'feed', desde: ultimoChat, ...(live ? { vozpc: '1' } : {}) });
       if (j.ok) {
         agoraSrv = j.agora || Date.now(); difRel = agoraSrv - Date.now();
         EST = j.estado; WID = j.widgets || {}; ACOES = j.acoes || []; MOD = j.mod || []; VOZROW = j.voz;
+        if (window.TatyLive) TatyLive.aoFeed(j);
         novasMsgs(j.chat || []); receberFila(j.fila || []); historico(); topo(); estadoVoz(); vozPcUI();
       }
     } catch (_) { }
+    ciclo.rodando = false;
   }
   ciclo.t = setTimeout(ciclo, 2000);
 }
@@ -1050,6 +1071,7 @@ function bolha(cls, t, sub) { const d = document.createElement('div'); d.classNa
 const estado = (e) => fetch(`${FUNC}?acao=estado&estado=${e}&sala=${encodeURIComponent(SALA)}`).catch(() => {});
 let ocupada = false;
 async function conversar(q, encerrar) {
+  if (window.TatyLive && TatyLive.ativo) { if (!TatyLive.texto(q)) toast('A Taty ao vivo ainda está conectando.'); return; }
   q = q.trim(); if (!q || ocupada) return;
   if (EST && EST.emergencia) return toast('Parada de emergência ligada. Retome para conversar.');
   ocupada = true; bolha('eu', q); local = 'pensando'; micVisual('pen'); estadoVoz(); estado('pensando');
@@ -1101,7 +1123,7 @@ function falandoAgora() {
   return !AUD.aqui && Date.now() < falaObsAte;
 }
 function micVisual(m) {
-  if (EST && EST.vozPc) { $('btnMic').className = 'mic'; $('micTxt').textContent = 'Taty Live ligada no PC · fale por lá'; return; }
+  if (EST && EST.vozPc) { $('btnMic').className = 'mic'; $('micTxt').textContent = window.TatyLive && TatyLive.ativo ? 'Taty ao vivo ligada · é só falar' : 'Taty ao vivo ligada em outro lugar'; return; }
   if (m === undefined) m = ocupada ? 'pen' : ouvindo ? 'ouv' : '';
   $('btnMic').className = 'mic' + (m ? ' ' + m : '') + (conversando && m ? ' conv' : '');
   $('micTxt').textContent = m === 'pen' ? 'Pensando…' : !ouvindo ? (maos ? 'Escuta parada · toque para voltar' : 'Toque para falar')
@@ -1166,7 +1188,7 @@ function comecar() {
 }
 async function iniciarRec() {
   if (!SR || ouvindo || iniciando) return;
-  if (EST && EST.vozPc) return toast('A Taty Live está ligada no PC: fale com ela por lá.');
+  if (EST && EST.vozPc) return toast(window.TatyLive && TatyLive.ativo ? 'A Taty ao vivo já está te escutando: é só falar.' : 'A Taty ao vivo está ligada em outro lugar.');
   if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
   iniciando = true; await pegarTrilha(); iniciando = false;
   if (ouvindo) return;
@@ -1197,7 +1219,8 @@ function vozPcUI() {
   const on = !!(EST && EST.vozPc);
   if (on === vozPcAntes) return;
   vozPcAntes = on;
-  if (on) { if (ouvindo) pararRec(); $('btnMic').disabled = true; $('maos').disabled = true; $('micTxt').textContent = 'Taty Live ligada no PC · fale por lá'; toast('Taty Live ligada no PC: a escuta do app foi desligada.'); }
+  const aqui = !!(window.TatyLive && TatyLive.ativo);
+  if (on) { if (ouvindo) pararRec(); $('btnMic').disabled = true; $('maos').disabled = true; micVisual(); if (!aqui) toast('A Taty ao vivo está ligada em outro lugar: a escuta daqui foi desligada.'); }
   else { $('btnMic').disabled = !SR; $('maos').disabled = !SR; micVisual(); autoEscuta(); }
 }
 $('btnMic').onclick = () => {
@@ -1284,8 +1307,12 @@ listarDisp();
 
 // ---------- início ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// ponte para a Taty ao vivo (live/taty-live.js)
+window.TatyApp = { api, toast, ciclo: () => ciclo(), pararRec, ouvindo: () => ouvindo, est: () => EST, aud: () => AUD, ultimoChat: () => ultimoChat,
+  apelido: () => (P && P.personalidade && P.personalidade.apelido) || 'chefe', beacon: () => ({ url: FUNC, senha: SENHA, sala: SALA }) };
 if (SENHA) entrar().then((ok) => { if (!ok) $('login').hidden = false; else autoEscuta(); }); else $('login').hidden = false;
 }
 </script>
+<script src="live/taty-live.js"></script>
 </body>
 </html>

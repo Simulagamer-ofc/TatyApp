@@ -430,6 +430,40 @@ async function processar(){
   if (fila.length) return processar();
   liberar();
 }
+// ---------- Taty ao vivo (voz em tempo real no Comando Live) ----------
+// A voz sai pelo Chrome (o OBS captura); aqui só aparecem o balão com o que ela fala e as expressões.
+let liveFalando = false, liveUltimo = 0;
+const EXPR_LIVE = { rindo: 'feliz', feliz: 'feliz', piscando: 'feliz', surpreso: 'surpresa', bravo: 'brava', triste: 'triste' };
+function liveFim(ms){
+  if (!liveFalando) return;
+  liveFalando = false; falando = false; balaoAte = Date.now() + ms; liberar();
+  if (fila.length) processar();
+}
+function liveEvento(txt){
+  let e; try { e = JSON.parse(txt || '{}'); } catch (_) { return; }
+  liveUltimo = Date.now();
+  if (e.tipo === 'fala' || e.tipo === 'fim') {
+    const t = String(e.texto || '').trim();
+    if (!t) { if (e.tipo === 'fim') liveFim(1500); return; }
+    if (!liveFalando) {
+      liveFalando = true; falando = true; cancelado++;
+      if (!ocupada) chamada();
+      elAura.className = '';
+      mostrarBalao(`<b>${NOME.toUpperCase()}</b><span id="txLive"></span>`);
+    }
+    const el = document.getElementById('txLive');
+    if (el) { el.textContent = t.length > 170 ? '…' + t.slice(-170) : t; posExtras(); }
+    if (e.tipo === 'fim') liveFim(2600);
+  } else if (e.tipo === 'interrompida') {
+    if (liveFalando) { liveFalando = false; falando = false; esconderBalao(); liberar(); }
+  } else if (e.tipo === 'ouvindo') {
+    if (!liveFalando) { if (!ocupada) chamada(); elAura.className = 'ouvindo'; estadoDesde = performance.now(); }
+  } else if (e.tipo === 'expr') {
+    const clipe = EXPR_LIVE[e.expressao];
+    if (clipe && pose === 'pe') tocar(clipe, 0, 0, 200).then(() => { if (pose === 'pe') return tocar('parada', 0, 0, 240); });
+  }
+}
+setInterval(() => { if (liveFalando && Date.now() - liveUltimo > 15000) liveFim(500); }, 1000);   // segurança: nunca fica preso
 let ultimoId = 0, iniciado = false;
 async function buscar(){
   try {
@@ -439,6 +473,7 @@ async function buscar(){
     for (const ev of lista) {
       ultimoId = Math.max(ultimoId, ev.id);
       if (ev.estado === 'hud') { aplicarHud(ev.texto); continue; }
+      if (ev.estado === 'live') { liveEvento(ev.texto); continue; }
       if (ev.estado === 'ctrl') { let c = {}; try { c = JSON.parse(ev.texto || '{}'); } catch (_) {} if (c.cmd === 'parar' || c.cmd === 'pausar' || c.cmd === 'mudo') pararTudo(); aplicarAvatar(c); continue; }
       if ((ev.estado === 'fala' || ev.estado === 'voz') && ev.texto) { fila.push({ id: ev.id, t: ev.texto }); processar(); }
       else if (!falando && ev.estado === 'pensando' && ev.texto && !/^\d+$/.test(ev.texto)) {       // reação natural enquanto pensa
