@@ -650,7 +650,7 @@ $('retOk').onclick = async () => {
 // ---------- ciclo: chat, fila, estado ----------
 async function ciclo() {
   clearTimeout(ciclo.t);
-  const live = !!(window.TatyLive && TatyLive.ativo);
+  const live = !!(window.TatyLive && (TatyLive.ativo || (TatyLive.pausada && TatyLive.pausada())));
   if (SENHA && !$('app').hidden && (!document.hidden || live) && !ciclo.rodando) {
     ciclo.rodando = true;
     try {

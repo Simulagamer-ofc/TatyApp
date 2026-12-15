@@ -271,6 +271,8 @@
     return '';
   }
   function aoFeed(j) {
+    discordServidor = !!(j && j.estado && j.estado.discord);
+    if (L.ativo || pausadaDiscord) decidirDiscord();
     if (!L.ativo) return;
     const b = bloqueado(j.estado);
     if (b && !bloqueio) { limparAudio(); fecharTurno(false); filaChat.length = 0; evento({ tipo: 'interrompida' }); if (ws && ws.readyState === 1) ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); }
@@ -348,28 +350,31 @@
   }
 
   // ---------- Taty no Discord: as duas nunca falam ao mesmo tempo ----------
-  // O programa da Taty no Discord avisa (só neste computador) se ela está numa call.
-  let pausadaDiscord = false, olhando = false;
-  async function olharDiscord() {
-    if (olhando || (!L.ativo && !pausadaDiscord)) return;
-    olhando = true;
-    let naCall = false;
-    try {
-      const r = await fetch('http://127.0.0.1:18788/estado', { cache: 'no-store', signal: AbortSignal.timeout(1500) });
-      naCall = !!(await r.json()).naCall;
-    } catch (_) { naCall = false; }          // programa do Discord fechado
+  // O programa da Taty no Discord avisa o servidor (e este computador) quando está numa call.
+  let pausadaDiscord = false, discordServidor = false, discordLocal = false, mudando = false;
+  L.pausada = () => pausadaDiscord;
+  async function decidirDiscord() {
+    if (mudando) return;
+    const naCall = discordServidor || discordLocal;
     if (naCall && L.ativo) {
-      desligar(); pausadaDiscord = true;
+      mudando = true; desligar(); pausadaDiscord = true;
       status('Pausada: a Taty está na call do Discord');
       toast('A Taty entrou na call do Discord. A Taty ao vivo daqui foi pausada para não falar duas vezes.');
+      mudando = false;
     } else if (!naCall && pausadaDiscord) {
-      pausadaDiscord = false;
+      mudando = true; pausadaDiscord = false;
       toast('A Taty saiu da call do Discord. Religando a Taty ao vivo.');
-      await ligar();
+      try { await ligar(); } finally { mudando = false; }
     }
-    olhando = false;
   }
-  setInterval(olharDiscord, 4000);
+  setInterval(async () => {
+    if (!L.ativo && !pausadaDiscord) return;
+    try {
+      const r = await fetch('http://127.0.0.1:18788/estado', { cache: 'no-store', signal: AbortSignal.timeout(1500) });
+      discordLocal = !!(await r.json()).naCall;
+    } catch (_) { discordLocal = false; }
+    decidirDiscord();
+  }, 4000);
 
   // ---------- botão ----------
   document.addEventListener('DOMContentLoaded', init);
