@@ -119,7 +119,7 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
    ou camX/camY/camW/camH, alt (altura da Taty em px, padrão 380), nome (Taty), vel (1), demo (1), ver (1 = mostra a webcam),
    cadeira (0 desliga), sentarcam (0 desliga), encostar (0 desliga),
    mov (calma = padrão: fica em cima da webcam, às vezes sentada, às vezes de pé | agitada = anda pela tela como antes),
-   lugar (esq | meio | dir: em que parte da webcam ela senta; padrão dir) */
+   lugar (esq | meio | dir: em que parte da webcam ela fica; padrão esq) */
 const P = new URLSearchParams(location.search);
 const SB_URL = 'https://gfvtudfdhooavcchdpnm.supabase.co', SB_PUB = 'sb_publishable_BxbOeMIvyAlyTkCMy3sUWg__PpRKnYK';
 const SALA = (P.get('sala') || 'sg').replace(/[^a-z0-9_-]/gi, '');
@@ -144,8 +144,8 @@ const CHAO = H - 26;                                                   // linha 
 const TOPO_CHAO = CHAO - 0.962 * VH;
 const MARGEM = 10;
 const CALMA = P.get('mov') !== 'agitada';                              // menos movimento = menos travadas
-const LUGAR = P.get('lugar') === 'esq' ? .15 : P.get('lugar') === 'meio' ? .5 : .82;   // onde ela senta (longe do seu rosto)
-const LUGARES_PE = [.35, .5, .65];
+const LUGAR = P.get('lugar') === 'dir' ? .82 : P.get('lugar') === 'meio' ? .5 : .15;   // onde ela senta (padrão: lado esquerdo)
+const LUGARES_PE = P.get('lugar') === 'dir' ? [.55, .68, .8] : P.get('lugar') === 'meio' ? [.35, .5, .65] : [.18, .3, .42];   // de pé, perto de onde senta
 const AJUSTE = Math.max(-80, Math.min(80, Number(P.get('ajuste')) || 0));    // + desce, - sobe (sentada e de pé em cima da webcam)                                    // onde ela fica de pé em cima da webcam
 if (P.get('cor')) document.documentElement.style.setProperty('--cor', '#' + P.get('cor').replace(/[^0-9a-f]/gi, ''));
 document.getElementById('tagNome').textContent = NOME.toUpperCase();
