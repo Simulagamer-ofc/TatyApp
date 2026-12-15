@@ -15,8 +15,38 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
 #corpo video.ativo { opacity: 1; }
 
 /* holograma: aparecer / sumir */
-#taty.entra #corpo { animation: mat .9s ease-out both; }
-#taty.sai #corpo { animation: desmat .7s ease-in both; }
+#fx { position: absolute; inset: 0; transform-origin: 50% 92%; }
+#taty.entra #fx { animation: tpEntra .95s cubic-bezier(.2,.8,.3,1) both; }
+#taty.sai #fx { animation: tpSai .7s cubic-bezier(.55,0,.9,.45) both; }
+/* teleporte: tremida com cores separadas, vira um risco de luz e some (e o contrário pra chegar) */
+@keyframes tpSai { 0% { transform: none; filter: none; opacity: 1; }
+  12% { transform: translateX(-7px) skewX(9deg); filter: brightness(1.6) drop-shadow(7px 0 0 rgba(0,255,255,.75)) drop-shadow(-7px 0 0 rgba(255,0,60,.85)); }
+  22% { transform: translateX(6px) skewX(-7deg); filter: brightness(1.8) drop-shadow(-6px 0 0 rgba(0,255,255,.75)) drop-shadow(6px 0 0 rgba(255,0,60,.85)); }
+  34% { transform: none; filter: brightness(2.3) drop-shadow(0 0 18px var(--cor)); opacity: 1; }
+  100% { transform: scaleX(.03) scaleY(1.3); filter: brightness(4) saturate(0) drop-shadow(0 0 26px #fff); opacity: 0; } }
+@keyframes tpEntra { 0% { transform: scaleX(.03) scaleY(1.35); filter: brightness(4) saturate(0) drop-shadow(0 0 26px #fff); opacity: 0; }
+  32% { transform: scaleX(1.14) scaleY(.93); filter: brightness(2.4) drop-shadow(0 0 20px var(--cor)); opacity: 1; }
+  46% { transform: scaleX(.97) scaleY(1.03) translateX(-6px) skewX(7deg); filter: brightness(1.6) drop-shadow(6px 0 0 rgba(0,255,255,.65)) drop-shadow(-6px 0 0 rgba(255,0,60,.75)); }
+  58% { transform: translateX(5px) skewX(-5deg); filter: brightness(1.4) drop-shadow(-5px 0 0 rgba(0,255,255,.6)) drop-shadow(5px 0 0 rgba(255,0,60,.7)); }
+  72% { transform: none; filter: brightness(1.25) drop-shadow(0 0 10px var(--cor)); }
+  100% { transform: none; filter: none; opacity: 1; } }
+.tp { position: absolute; width: 0; height: 0; z-index: 5; pointer-events: none; }
+.tp i { position: absolute; display: block; }
+.tp .feixe { left: calc(var(--larg) / -2); bottom: 0; width: var(--larg); height: var(--alt); transform-origin: 50% 100%; mix-blend-mode: screen; filter: blur(1.5px);
+  background: linear-gradient(90deg, transparent, rgba(255,42,58,.5) 22%, rgba(255,190,195,.95) 44%, #fff 50%, rgba(255,190,195,.95) 56%, rgba(255,42,58,.5) 78%, transparent); animation: feixe .95s ease-out both; }
+.tp.sai .feixe { animation-delay: .22s; }
+@keyframes feixe { 0% { transform: scaleX(0) scaleY(0); opacity: 0; } 18% { transform: scaleX(.22) scaleY(1); opacity: 1; } 42% { transform: scaleX(1) scaleY(1); opacity: .95; } 100% { transform: scaleX(0) scaleY(1); opacity: 0; } }
+.tp .anel { left: calc(var(--larg) * -.8); top: calc(var(--larg) * -.17); width: calc(var(--larg) * 1.6); height: calc(var(--larg) * .34); border-radius: 50%;
+  border: 3px solid var(--cor); box-shadow: 0 0 18px var(--cor), inset 0 0 12px var(--cor); animation: anel .85s ease-out both; }
+.tp .anel.a2 { border-color: #fff; animation-delay: .14s; }
+.tp.sai .anel { animation-delay: .3s; } .tp.sai .anel.a2 { animation-delay: .42s; }
+@keyframes anel { 0% { transform: scale(.08); opacity: 1; } 100% { transform: scale(1.7); opacity: 0; } }
+.tp .flash { left: calc(var(--larg) * -1.1); top: calc(var(--alt) * -.62 - var(--larg) * 1.1); width: calc(var(--larg) * 2.2); height: calc(var(--larg) * 2.2); border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.95), rgba(255,42,58,.55) 35%, transparent 70%); mix-blend-mode: screen; animation: flash .5s ease-out both; }
+.tp.chega .flash { animation-delay: .1s; } .tp.sai .flash { animation-delay: .5s; }
+@keyframes flash { 0% { opacity: 0; transform: scale(.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.2); } }
+.tp .fa { left: -2px; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 2px var(--cor); opacity: 0; animation: fa var(--d) ease-out var(--atr) both; }
+@keyframes fa { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.3); } }
 @keyframes mat { 0% { clip-path: inset(100% 0 0 0); filter: brightness(2.6) saturate(0) drop-shadow(0 0 14px var(--cor)); opacity: .3; }
   60% { clip-path: inset(0 0 0 0); filter: brightness(1.7) drop-shadow(0 0 10px var(--cor)); opacity: .9; } 100% { clip-path: inset(0 0 0 0); filter: none; opacity: 1; } }
 @keyframes desmat { 0% { clip-path: inset(0 0 0 0); filter: none; opacity: 1; } 40% { filter: brightness(1.8) drop-shadow(0 0 12px var(--cor)); }
@@ -70,7 +100,7 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
 </style>
 </head>
 <body>
-<div id="taty"><div id="corpo"></div><div id="scan"></div></div>
+<div id="taty"><div id="fx"><div id="corpo"></div></div><div id="scan"></div></div>
 <div id="aura"></div>
 <div id="tag"><i>◆</i> <span id="tagNome">TATY</span></div>
 <div id="balao"></div>
@@ -84,8 +114,8 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
 /* Parâmetros: sala, som (0 = só animação; a voz sai pelo painel), cena (gameplay|batepapo|react|gameplayV|batepapoV|reactV)
    ou camX/camY/camW/camH, alt (altura da Taty em px, padrão 380), nome (Taty), vel (1), demo (1), ver (1 = mostra a webcam),
    cadeira (0 desliga), sentarcam (0 desliga), encostar (0 desliga),
-   mov (calma = padrão: fica sentada na webcam quase o tempo todo | agitada = anda pela tela como antes),
-   lugar (esq | dir: em que parte da webcam ela senta; padrão dir) */
+   mov (calma = padrão: fica em cima da webcam, às vezes sentada, às vezes de pé | agitada = anda pela tela como antes),
+   lugar (esq | meio | dir: em que parte da webcam ela senta; padrão dir) */
 const P = new URLSearchParams(location.search);
 const SB_URL = 'https://gfvtudfdhooavcchdpnm.supabase.co', SB_PUB = 'sb_publishable_BxbOeMIvyAlyTkCMy3sUWg__PpRKnYK';
 const SALA = (P.get('sala') || 'sg').replace(/[^a-z0-9_-]/gi, '');
@@ -110,12 +140,13 @@ const CHAO = H - 26;                                                   // linha 
 const TOPO_CHAO = CHAO - 0.962 * VH;
 const MARGEM = 10;
 const CALMA = P.get('mov') !== 'agitada';                              // menos movimento = menos travadas
-const LUGAR = P.get('lugar') === 'esq' ? .2 : .65;
+const LUGAR = P.get('lugar') === 'esq' ? .15 : P.get('lugar') === 'meio' ? .5 : .82;   // onde ela senta (longe do seu rosto)
+const LUGARES_PE = [.35, .5, .65];                                    // onde ela fica de pé em cima da webcam
 if (P.get('cor')) document.documentElement.style.setProperty('--cor', '#' + P.get('cor').replace(/[^0-9a-f]/gi, ''));
 document.getElementById('tagNome').textContent = NOME.toUpperCase();
 const esperar = (ms) => new Promise(r => setTimeout(r, ms));
 
-const CENAS = { gameplay: [44, 677, 520, 293], batepapo: [60, 150, 1260, 709], react: [1370, 570, 490, 289],
+const CENAS = { gameplay: [5, 818, 457, 254], batepapo: [60, 150, 1260, 709], react: [1370, 570, 490, 289],
   gameplayV: [40, 60, 1000, 563], batepapoV: [60, 230, 960, 540], reactV: [60, 880, 960, 420] };
 const c = CENAS[P.get('cena') || 'gameplay'];
 const cam = c ? { x: c[0], y: c[1], w: c[2], h: c[3] } : { x: +P.get('camX') || 44, y: +P.get('camY') || 677, w: +P.get('camW') || 520, h: +P.get('camH') || 293 };
@@ -181,7 +212,7 @@ const elAura = document.getElementById('aura'), elTag = document.getElementById(
 function posExtras(){
   const h = cabeca(), r = ALT * .085;
   Object.assign(elAura.style, { left: (h.x - r) + 'px', top: (h.y + ALT * .005) + 'px', width: 2 * r + 'px', height: 2 * r + 'px' });
-  const pe = pose === 'pe' || pose === 'andando';
+  const pe = (pose === 'pe' || pose === 'andando') && Math.abs(py - TOPO_CHAO) < 2;   // em cima da webcam: sem a plaquinha do nome
   elTag.style.left = (px + VW / 2) + 'px'; elTag.style.top = (py + VH * .965) + 'px'; elTag.style.opacity = pe ? 1 : 0;
   if (balao.classList.contains('on')) {
     const bw = balao.offsetWidth, bh = balao.offsetHeight;
@@ -208,8 +239,20 @@ function sortearX(longeDe){
 }
 
 // ---------- holograma ----------
-async function some(){ elT.classList.remove('entra'); elT.classList.add('sai'); await esperar(720); }
-async function aparece(){ elT.classList.remove('sai'); void elT.offsetWidth; elT.classList.add('entra'); await esperar(950); elT.classList.remove('entra'); }
+function efeitoTp(chegando){
+  const pes = pose === 'sentadacam' ? .53 : pose === 'cadeira' ? .9 : .962;
+  const fx = document.createElement('div'); fx.className = 'tp ' + (chegando ? 'chega' : 'sai');
+  fx.style.left = (px + VW * .51) + 'px'; fx.style.top = (py + VH * pes) + 'px';
+  fx.style.setProperty('--larg', Math.round(VW * .46) + 'px'); fx.style.setProperty('--alt', Math.round(VH * pes + ALT * .35) + 'px');
+  let h = '<i class="feixe"></i><i class="anel"></i><i class="anel a2"></i><i class="flash"></i>';
+  for (let i = 0; i < 18; i++) {
+    const y = -Math.random() * VH * pes, dx = (Math.random() - .5) * VW * 1.1, dy = -(40 + Math.random() * ALT * .45);
+    h += `<i class="fa" style="top:${y.toFixed(0)}px;--dx:${dx.toFixed(0)}px;--dy:${dy.toFixed(0)}px;--d:${(.5 + Math.random() * .6).toFixed(2)}s;--atr:${((chegando ? .15 : .3) + Math.random() * .35).toFixed(2)}s"></i>`;
+  }
+  fx.innerHTML = h; document.body.appendChild(fx); setTimeout(() => fx.remove(), 1900);
+}
+async function some(){ efeitoTp(false); elT.classList.remove('entra'); elT.classList.add('sai'); await esperar(760); }
+async function aparece(){ efeitoTp(true); await esperar(120); elT.classList.remove('sai'); void elT.offsetWidth; elT.classList.add('entra'); await esperar(980); elT.classList.remove('entra'); }
 
 // ---------- ações ----------
 let tok = 0;                                  // muda quando algo interrompe (ela foi chamada)
@@ -306,6 +349,14 @@ async function sentarNaCam(t, lugar){             // aparece sentada em cima da 
   pose = 'sentadacam'; const p = tocar('sentarcam', 0, 3.6); await esperar(60); aparece(); await p;
   await tocar('sentarcam_loop'); return vivo(t);
 }
+async function emPeNaCam(t, frac){              // de pé em cima da webcam
+  const nx = Math.max(xMin, Math.min(xMax, cam.x + cam.w * frac - VW * .51)), ny = cam.y - .962 * VH + 3;
+  if (pose === 'pe' && Math.abs(px - nx) < 2 && Math.abs(py - ny) < 2) return true;
+  await some(); if (!vivo(t)) { await aparece(); return false; }
+  px = nx; py = ny; olhar = 1; pose = 'pe'; aplicar();
+  await tocar('parada', 0, 0, 0); await aparece();
+  return vivo(t);
+}
 async function acaoSentarNaCam(t){
   if (!podeSentarNaCam()) return;
   if (!await sentarNaCam(t)) return;
@@ -323,22 +374,21 @@ async function acaoCadeira(t){
   while (vivo(t) && Date.now() < fim) await esperar(250);
   if (vivo(t)) await ficarEmPe();
 }
-// modo calma: fica sentada na webcam; de vez em quando senta um tempo na cadeira ao lado e volta (sem andar pela tela)
+// modo calma: fica em cima da webcam; às vezes sentada, às vezes de pé, trocando com teleporte (sem andar pela tela)
 async function rotinaCalma(){
   if (!podeSentarNaCam()) return rotinaChao();
+  let sentada = true, lugarPe = LUGARES_PE[1];
   while (true) {
     if (ocupada) { await esperar(400); continue; }          // falando/ouvindo: fica exatamente onde está
     const t = tok;
-    if (pose !== 'sentadacam') { if (!await sentarNaCam(t, LUGAR)) continue; }
-    const fim = Date.now() + 150000 + Math.random() * 150000;   // 2,5 a 5 minutos sentada
+    const pronta = sentada ? await sentarNaCam(t, LUGAR) : await emPeNaCam(t, lugarPe);
+    if (!pronta) continue;
+    const fim = Date.now() + (sentada ? 90000 + Math.random() * 120000 : 45000 + Math.random() * 75000);
     while (vivo(t) && Date.now() < fim && !ocupada) await esperar(500);
-    if (!vivo(t) || ocupada || P.get('cadeira') === '0' || Math.random() < .6) continue;   // na maioria das vezes continua sentada
-    await some(); if (!vivo(t)) { await aparece(); continue; }
-    px = sortearX(); py = TOPO_CHAO; olhar = 1; aplicar(); pose = 'cadeira';
-    const p = tocar('cadeira', 0, 5.4); await esperar(60); aparece(); await p;
-    await tocar('cadeira_loop');
-    const fim2 = Date.now() + 40000 + Math.random() * 40000;
-    while (vivo(t) && Date.now() < fim2 && !ocupada) await esperar(500);
+    if (!vivo(t) || ocupada) continue;
+    if (!sentada && Math.random() < .35) { lugarPe = LUGARES_PE.filter((x) => x !== lugarPe)[Math.floor(Math.random() * 2)]; continue; }   // de pé: às vezes só muda de lugar
+    sentada = !sentada;
+    if (!sentada) lugarPe = LUGARES_PE[Math.floor(Math.random() * LUGARES_PE.length)];
   }
 }
 async function rotinaChao(){                     // sem lugar na webcam: fica parada num canto, sem andar
