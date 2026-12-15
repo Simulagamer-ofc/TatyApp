@@ -388,16 +388,19 @@ async function acaoCadeira(t){
 // modo calma: fica em cima da webcam; às vezes sentada, às vezes de pé, trocando com teleporte (sem andar pela tela)
 async function rotinaCalma(){
   if (!podeSentarNaCam()) return rotinaChao();
-  let sentada = true, lugarPe = LUGARES_PE[1];
+  const TROCA = Math.max(15, Math.min(600, Number(P.get('troca')) || 45));   // segundos médios em cada posição
+  let sentada = true, lugarPe = LUGARES_PE[1], prazo = 0;
   while (true) {
     if (ocupada) { await esperar(400); continue; }          // falando/ouvindo: fica exatamente onde está
     const t = tok;
     const pronta = sentada ? await sentarNaCam(t, LUGAR) : await emPeNaCam(t, lugarPe);
     if (!pronta) continue;
-    const fim = Date.now() + (sentada ? 90000 + Math.random() * 120000 : 45000 + Math.random() * 75000);
-    while (vivo(t) && Date.now() < fim && !ocupada) await esperar(500);
-    if (!vivo(t) || ocupada) continue;
-    if (!sentada && Math.random() < .35) { lugarPe = LUGARES_PE.filter((x) => x !== lugarPe)[Math.floor(Math.random() * 2)]; continue; }   // de pé: às vezes só muda de lugar
+    if (!prazo) prazo = Date.now() + (sentada ? TROCA * 1.2 : TROCA * .8) * (0.75 + Math.random() * .5) * 1000;
+    while (vivo(t) && Date.now() < prazo && !ocupada) await esperar(500);
+    if (!vivo(t) || ocupada) continue;                    // o prazo continua valendo: troca assim que ela terminar de falar
+    await esperar(1500);
+    prazo = 0;
+    if (!sentada && Math.random() < .3) { lugarPe = LUGARES_PE.filter((x) => x !== lugarPe)[Math.floor(Math.random() * 2)]; continue; }   // de pé: às vezes só muda de lugar
     sentada = !sentada;
     if (!sentada) lugarPe = LUGARES_PE[Math.floor(Math.random() * LUGARES_PE.length)];
   }
