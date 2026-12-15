@@ -159,12 +159,14 @@ if (P.get('ver') === '1') Object.assign(document.getElementById('dbgcam').style,
 
 // ---------- vídeos ----------
 const CLIPES = { parada: 1, andar: 1, virar: 0, desvirar: 0, apontar: 0, encostar: 0, encostar_loop: 1, desencostar: 0,
-  sentarcam: 0, sentarcam_loop: 1, cadeira: 0, cadeira_loop: 1, feliz: 0, brava: 0, surpresa: 0, triste: 0 };
+  sentarcam: 0, sentarcam_loop: 1, sentarcam_quieta: 1, cadeira: 0, cadeira_loop: 1, feliz: 0, brava: 0, surpresa: 0, triste: 0 };
 const V = {}, elT = document.getElementById('taty'), elCorpo = document.getElementById('corpo');
 elT.style.width = VW + 'px'; elT.style.height = VH + 'px';
-const SO_CALMA = ['parada', 'sentarcam', 'sentarcam_loop', 'cadeira', 'cadeira_loop', 'feliz', 'brava', 'surpresa', 'triste'];
+const SENTADA = P.get('aceno') === '1' ? 'sentarcam_loop' : 'sentarcam_quieta';   // sentada parada, sem acenar (aceno=1 volta o aceno)
+const SO_CALMA = ['parada', 'sentarcam', SENTADA, 'cadeira', 'cadeira_loop', 'feliz', 'brava', 'surpresa', 'triste'];
 for (const [nome, loop] of Object.entries(CLIPES)) {
-  if (CALMA && !SO_CALMA.includes(nome)) continue;          // no modo calma nem carrega os vídeos de andar: o OBS fica mais leve
+  if (CALMA && !SO_CALMA.includes(nome)) continue;
+  if (!CALMA && nome === 'sentarcam_quieta' && SENTADA !== nome) continue;          // no modo calma nem carrega os vídeos de andar: o OBS fica mais leve
   const v = document.createElement('video');
   v.src = 'taty/' + nome + '.webm'; v.muted = true; v.playsInline = true; v.preload = 'auto'; v.loop = !!loop;
   elCorpo.appendChild(v); V[nome] = v;
@@ -193,7 +195,7 @@ async function tocar(nome, inicio = 0, fim = 0, fade = 200){
 
 // vigia: se um clipe sem loop terminou e ninguém puxou o próximo, volta para o loop da pose
 let ultimaTroca = performance.now();
-const LOOP_DA_POSE = { pe: 'parada', andando: 'andar', encostada: 'encostar_loop', sentadacam: 'sentarcam_loop', cadeira: 'cadeira_loop' };
+const LOOP_DA_POSE = { pe: 'parada', andando: 'andar', encostada: 'encostar_loop', sentadacam: SENTADA, cadeira: 'cadeira_loop' };
 setInterval(() => {
   if (!atual || CLIPES[clipeAtual]) return;
   if ((atual.paused || atual.ended) && performance.now() - ultimaTroca > 1200) tocar(LOOP_DA_POSE[pose] || 'parada', 0, 0, 250);
@@ -356,7 +358,7 @@ async function sentarNaCam(t, lugar){             // aparece sentada em cima da 
   else return true;
   px = Math.max(xMin, Math.min(xMax, x)); py = cam.y - 0.53 * VH + 16 + AJUSTE; olhar = 1; aplicar();
   pose = 'sentadacam'; const p = tocar('sentarcam', 0, 3.6); await esperar(60); aparece(); await p;
-  await tocar('sentarcam_loop'); return vivo(t);
+  await tocar(SENTADA); return vivo(t);
 }
 async function emPeNaCam(t, frac){              // de pé em cima da webcam
   const nx = Math.max(xMin, Math.min(xMax, cam.x + cam.w * frac - VW * .51)), ny = cam.y - .962 * VH + 3 + AJUSTE;
