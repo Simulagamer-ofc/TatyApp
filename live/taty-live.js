@@ -347,12 +347,36 @@
     const n = el('liveNivel'); if (n) n.firstElementChild.style.width = '0';
   }
 
+  // ---------- Taty no Discord: as duas nunca falam ao mesmo tempo ----------
+  // O programa da Taty no Discord avisa (só neste computador) se ela está numa call.
+  let pausadaDiscord = false, olhando = false;
+  async function olharDiscord() {
+    if (olhando || (!L.ativo && !pausadaDiscord)) return;
+    olhando = true;
+    let naCall = false;
+    try {
+      const r = await fetch('http://127.0.0.1:18788/estado', { cache: 'no-store', signal: AbortSignal.timeout(1500) });
+      naCall = !!(await r.json()).naCall;
+    } catch (_) { naCall = false; }          // programa do Discord fechado
+    if (naCall && L.ativo) {
+      desligar(); pausadaDiscord = true;
+      status('Pausada: a Taty está na call do Discord');
+      toast('A Taty entrou na call do Discord. A Taty ao vivo daqui foi pausada para não falar duas vezes.');
+    } else if (!naCall && pausadaDiscord) {
+      pausadaDiscord = false;
+      toast('A Taty saiu da call do Discord. Religando a Taty ao vivo.');
+      await ligar();
+    }
+    olhando = false;
+  }
+  setInterval(olharDiscord, 4000);
+
   // ---------- botão ----------
   document.addEventListener('DOMContentLoaded', init);
   if (document.readyState !== 'loading') init();
   function init() {
     const b = el('btnLive'); if (!b || b.dataset.ok) return; b.dataset.ok = '1';
-    b.onclick = () => (L.ativo ? desligar() : ligar());
+    b.onclick = () => { pausadaDiscord = false; return L.ativo ? desligar() : ligar(); };
     botao();
   }
   window.addEventListener('beforeunload', () => { if (!L.ativo || !navigator.sendBeacon) return; const b = A.beacon(); navigator.sendBeacon(b.url, new Blob([JSON.stringify({ acao: 'feed', vozpc: '0', senha: b.senha, sala: b.sala })], { type: 'text/plain' })); });
