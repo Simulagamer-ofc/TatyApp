@@ -749,7 +749,7 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const sem = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 let SENHA = '', P = null, SALVO = '', SALA = 'sg', DONO = 'streamer', vistos = [];
-let EST = null, CONTAS = {}, WID = {}, LIVE = null, CHAT = [], ultimoChat = 0, FILA = [], filaSig = '', ACOES = [], MOD = [], VOZROW = null, agoraSrv = Date.now(), difRel = 0;
+let EST = null, CONTAS = (function () { try { return JSON.parse(localStorage.getItem('taty_contas_cache') || '{}'); } catch (_) { return {}; } })(), WID = {}, LIVE = null, CHAT = [], ultimoChat = 0, FILA = [], filaSig = '', ACOES = [], MOD = [], VOZROW = null, agoraSrv = Date.now(), difRel = 0;
 let filtro = 'todas', busca = '', selId = null, editando = {}, local = '';
 // SESSÃO: a senha validada fica guardada neste aparelho (localStorage) e o painel entra sozinho ao abrir.
 // Sem "Manter conectado", fica só até fechar o navegador (sessionStorage).
@@ -769,7 +769,7 @@ function salvarSessao(senha, manter) {
   } catch (_) {}
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (_) {}   // pede pro Chrome não apagar sozinho
 }
-function apagarSessao() { try { localStorage.removeItem('taty_sessao'); localStorage.removeItem('taty_senha'); sessionStorage.removeItem('taty_senha_temp'); } catch (_) {} }
+function apagarSessao() { try { localStorage.removeItem('taty_contas_cache'); localStorage.removeItem('taty_sessao'); localStorage.removeItem('taty_senha'); sessionStorage.removeItem('taty_senha_temp'); } catch (_) {} }
 SENHA = lerSessao();
 
 async function api(d) {
@@ -1138,7 +1138,7 @@ document.addEventListener('click', async (e) => {
 async function status() {
   try {
     const j = await api({ acao: 'status' });
-    LIVE = j.live; CONTAS = j.contas || {}; DONO = CONTAS.twitch_dono || DONO;
+    LIVE = j.live; CONTAS = j.contas || {}; try { localStorage.setItem('taty_contas_cache', JSON.stringify(CONTAS)); } catch (_) {} DONO = CONTAS.twitch_dono || DONO;
     const pl = $('pLive'); pl.className = 'pill' + (LIVE ? ' on' : '');
     if (LIVE && !isNaN(new Date(LIVE.inicio).getTime())) { const m = Math.max(0, Math.round((Date.now() - new Date(LIVE.inicio).getTime()) / 60000)); pl.lastChild.textContent = `AO VIVO ${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; }
     else pl.lastChild.textContent = LIVE ? 'AO VIVO' : 'live off';
