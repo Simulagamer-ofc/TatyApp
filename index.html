@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Comando Live · Taty</title>
-<meta name="theme-color" content="#07080a">
+<meta name="theme-color" content="#0B0E14">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
@@ -119,7 +119,9 @@ body.emerg #faixa{display:flex}
     <div class="logo"><span class="av" aria-hidden="true"></span><h1>COMANDO <b>LIVE</b></h1></div>
     <span class="pill" id="pLive"><span class="dot"></span><span>live…</span></span>
     <div class="plats" id="plats" aria-label="Plataformas"></div>
+    <button class="pc" id="pDisc" title="Taty do Discord"><span class="pf discord">D</span><span class="st">Discord<small id="pDiscTx">…</small></span><span class="ld" id="pDiscLd"></span></button>
     <span class="sp"></span>
+    <button class="g" id="btnGaveta" title="Abrir o chat para moderar à mão" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Moderação manual</span><span class="bdg" id="bdGav" hidden></span></button>
     <button class="g ic" id="btnAjustes" aria-label="Ajustes" title="Ajustes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
     <button id="btnEmerg" title="Parada de emergência (Shift + Esc)"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><rect x="7" y="10.5" width="10" height="3" fill="#b0120a"/></svg>PARAR TUDO</button>
   </div>
@@ -178,7 +180,8 @@ body.emerg #faixa{display:flex}
 </style>
 <section class="col" id="cChat" aria-label="Chat unificado">
   <div class="card chatcard">
-    <div class="hd2"><h2>Chat</h2><span class="muted" id="chatInfo">carregando…</span></div>
+    <div class="hd2"><h2>Moderação manual</h2><span class="muted" id="chatInfo">carregando…</span><button class="g s" id="btnGavetaX" aria-label="Fechar">✕</button></div>
+    <p class="muted gavdica">Toque numa mensagem para Apagar, dar Timeout ou pedir uma resposta da Taty. A moderação automática continua funcionando com isto fechado.</p>
     <div class="filt" id="filt">
       <button data-f="todas" aria-pressed="true">Todas</button>
       <button data-f="twitch" aria-pressed="false"><span class="pf twitch">T</span><span class="n" id="n-twitch">0</span></button>
@@ -290,7 +293,7 @@ body.emerg #faixa{display:flex}
     <div class="row" style="margin-top:8px">
       <label class="chk"><input type="checkbox" id="maos"> Escutar o tempo todo (chame “Taty”)</label>
       <label class="chk"><input type="checkbox" id="ouvirAqui"> Tocar a voz aqui</label>
-      <a href="#ajustes" id="lnkAudio" style="margin-left:auto;font-size:13px;color:#ffb3ad">Ajustar áudio →</a>
+      <a href="#ajustes" id="lnkAudio" style="margin-left:auto;font-size:13px;color:var(--cy)">Ajustar áudio →</a>
     </div>
     <div id="conv"></div>
   </div>
@@ -298,6 +301,21 @@ body.emerg #faixa{display:flex}
   <div class="card" style="scroll-margin-top:calc(var(--hh) + 10px)">
     <div class="hd2"><h2>Fila de aprovação</h2><span class="muted" id="filaInfo"></span></div>
     <div id="fila"><div class="vazio">Nenhuma fala esperando aprovação.</div></div>
+  </div>
+
+  <div class="card" id="cardMem">
+    <div class="hd2"><h2>Memórias</h2><span class="muted" id="memInfo"></span></div>
+    <div class="sw"><div><b>Memória contínua</b><div class="muted">Ela lembra de piadas internas, gente do chat e acontecimentos de lives anteriores</div></div><input type="checkbox" data-k="memoria.ligada" aria-label="Memória contínua"></div>
+    <div class="sw"><div><b>Aprender sozinha</b><div class="muted">A cada 15 min ela lê o chat e guarda só o que vale lembrar</div></div><input type="checkbox" data-k="memoria.aprender" aria-label="Aprender sozinha"></div>
+    <div class="row" style="margin-top:10px">
+      <input id="memIn" maxlength="300" placeholder="Ensinar algo (ex.: o João é o rei da colheita no chat)" style="flex:1 1 240px">
+      <button class="p" id="memAdd">Guardar</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input id="memBusca" type="search" placeholder="Procurar nas memórias" style="flex:1 1 180px">
+      <button class="g s" id="memAprender" title="Lê o chat agora e guarda o que valer a pena">Aprender agora</button>
+    </div>
+    <div id="memLista"><div class="vazio">carregando…</div></div>
   </div>
 </section>
 
@@ -333,6 +351,17 @@ body.emerg #faixa{display:flex}
     <p class="muted" style="margin:8px 0 0">As falas criadas aqui vão para a fila. Você aprova antes de sair.</p>
   </div>
 
+  <div class="card" id="cardDisc">
+    <div class="hd2"><h2>Discord</h2><span class="chipst" id="dcChip">…</span></div>
+    <label for="dcCanal">Canal de voz</label>
+    <select id="dcCanal"><option value="">Abra o programa da Taty do Discord</option></select>
+    <div class="row" style="margin-top:10px">
+      <button class="ok" id="dcEntrar" style="flex:1">Entrar na call</button>
+      <button class="g" id="dcSair" style="flex:1">Sair da call</button>
+    </div>
+    <p class="muted" id="dcSt" style="margin:8px 0 0"></p>
+  </div>
+
   <div class="card">
     <h2>Personalidade</h2>
     <div class="perf seg" data-k="personalidade.jeito" style="margin-top:10px">
@@ -365,7 +394,7 @@ body.emerg #faixa{display:flex}
       <div class="sw"><div><b>Agradecer apoios</b><div class="muted">Follow, sub, bits, raid</div></div><input type="checkbox" data-k="mensagens.agradecer" aria-label="Agradecer apoios"></div>
       <div class="sw"><div><b>Puxar assunto</b><div class="muted">Quando o chat fica parado</div></div><input type="checkbox" data-k="mensagens.puxar" aria-label="Puxar assunto"></div>
     </div>
-    <p class="muted" style="margin:6px 0 0">Limite fixo: cada pessoa só recebe resposta da Taty a cada 20 s. Mais regras em <a href="#ajustes" style="color:var(--red2)">Ajustes</a>.</p>
+    <p class="muted" style="margin:6px 0 0">Limite fixo: cada pessoa só recebe resposta da Taty a cada 20 s. Mais regras em <a href="#ajustes" style="color:var(--cy)">Ajustes</a>.</p>
   </div>
 
   <div class="card">
@@ -396,7 +425,7 @@ body.emerg #faixa{display:flex}
 </main>
 
 <nav id="mtabs" role="tablist" aria-label="Seções">
-  <button role="tab" data-col="cChat" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat<span class="bd" id="bdChat" hidden></span></button>
+  <button role="tab" data-col="cChat" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>Moderar<span class="bd" id="bdChat" hidden></span></button>
   <button role="tab" data-col="cTaty" aria-selected="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Taty e fila<span class="bd" id="bdFila" hidden></span></button>
   <button role="tab" data-col="cCtl" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Controles</button>
 </nav>
@@ -533,6 +562,159 @@ body.emerg #faixa{display:flex}
 </dialog>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
+<style id="temaNovo">
+/* ===== Tema novo: dark UI moderno. Vermelho só para parar/interromper/silenciar ===== */
+:root{--bg:#0B0E14;--pn:#131722;--pn2:#1A1F2C;--pn3:#0F131C;--ln:rgba(255,255,255,.06);--ln2:rgba(255,255,255,.1);--ink:#E8EAF0;--mut:#8B93A7;
+ --cy:#22D3EE;--pu:#A78BFA;--ok:#10B981;--warn:#F59E0B;--red:#EF4444;--red2:#F87171;--glow:rgba(239,68,68,.35);--blue:#22D3EE;--hud:Inter,system-ui,sans-serif;--rd:12px}
+body{background:radial-gradient(1100px 600px at 100% -10%,rgba(139,92,246,.10),transparent 60%),radial-gradient(900px 600px at -10% 110%,rgba(34,211,238,.07),transparent 60%),var(--bg)}
+h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:.01em}
+h2{font-size:13px;font-weight:700;letter-spacing:.09em;color:#C9CEDA}
+h2::before{width:8px;height:8px;border-radius:50%;transform:none;background:var(--cy);box-shadow:0 0 10px rgba(34,211,238,.6)}
+button{border-radius:10px;clip-path:none;border:1px solid var(--ln2);background:var(--pn2);font:600 14px Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;transition:background .15s,border-color .15s,box-shadow .15s,transform .05s}
+button:hover{background:#222838;border-color:rgba(34,211,238,.35)}
+button:active{transform:translateY(1px)}
+button.p{background:linear-gradient(135deg,#06B6D4,#8B5CF6);border-color:transparent;color:#fff;box-shadow:0 6px 20px rgba(99,102,241,.25)}
+button.p:hover{background:linear-gradient(135deg,#22D3EE,#A78BFA)}
+button.ok{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.45);color:#6EE7B7}button.ok:hover{background:rgba(16,185,129,.26)}
+button.g{background:transparent}
+button.dg,button.rd{background:rgba(239,68,68,.10);border-color:rgba(239,68,68,.4);color:#FCA5A5}button.dg:hover,button.rd:hover{background:rgba(239,68,68,.2);border-color:var(--red)}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+input,select,textarea{border-radius:10px;background:var(--pn3);border:1px solid var(--ln2);border-left:1px solid var(--ln2)}
+input:focus,select:focus,textarea:focus{border-color:var(--cy);border-left-color:var(--cy);box-shadow:0 0 0 3px rgba(34,211,238,.15)}
+input[type=range]{accent-color:var(--cy)}
+label{font-size:11px;letter-spacing:.08em}
+.card{border-radius:var(--rd);clip-path:none;background:var(--pn);border:1px solid var(--ln);box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px rgba(0,0,0,.25);padding:18px}
+.card::before{display:none}
+.pill{border-radius:999px;clip-path:none;background:var(--pn2);border:1px solid var(--ln2);font:600 12px Inter,sans-serif;letter-spacing:.04em}
+.pill.on{color:#D1FAE5;background:rgba(16,185,129,.14);border-color:rgba(16,185,129,.45)}
+.on .dot{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.seg button[aria-pressed=true],.modo button[aria-selected=true],.filt button[aria-pressed=true],.ctl button[aria-pressed=true]{background:rgba(34,211,238,.14);border-color:rgba(34,211,238,.6);color:#fff;box-shadow:none}
+.perf button[aria-pressed=true]{background:linear-gradient(135deg,#06B6D4,#8B5CF6);border-color:transparent;color:#fff}
+.sw{border-top:1px solid var(--ln)}
+.sw input{border-radius:999px;clip-path:none;background:#262C3B;border:1px solid var(--ln2)}
+.sw input::after{border-radius:50%;background:#8B93A7}
+.sw input:checked{background:rgba(16,185,129,.35);border-color:var(--ok)}.sw input:checked::after{background:#fff;box-shadow:0 0 10px rgba(16,185,129,.8)}
+.chk input{border-radius:6px;background:var(--pn3);border-color:var(--ln2)}.chk input:checked{background:var(--cy);border-color:var(--cy)}.chk input:checked::after{color:#06202A}
+details>summary{font:600 13px Inter,sans-serif;letter-spacing:.04em}details>summary::before{color:var(--cy)}
+.pf{border-radius:5px}.pf.discord{background:#5865F2}
+/* topo */
+header{background:rgba(11,14,20,.82);border-bottom:1px solid var(--ln);box-shadow:none}
+.logo .av{border-radius:10px;clip-path:none;border:1px solid var(--ln2);background-color:#161B27}
+.logo h1{font-family:Rajdhani,Inter,sans-serif;font-size:22px}.logo h1 b{color:var(--cy);text-shadow:0 0 14px rgba(34,211,238,.45)}
+.pc{border-radius:10px;background:var(--pn);border:1px solid var(--ln)}
+.pc .ld.v{background:var(--ok);box-shadow:0 0 8px var(--ok)}.pc .ld.a{background:var(--warn)}
+#btnEmerg{border-radius:10px;background:#DC2626;border:1px solid #F87171;box-shadow:0 0 0 3px rgba(239,68,68,.18),0 8px 24px rgba(239,68,68,.35);font:700 15px Inter,sans-serif;letter-spacing:.06em}
+#btnEmerg:hover{background:#EF4444}
+#btnGaveta{display:inline-flex;align-items:center;gap:8px;position:relative;flex:none}
+#btnGaveta[aria-expanded=true]{background:rgba(34,211,238,.14);border-color:rgba(34,211,238,.6)}
+.bdg{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--cy);color:#06202A;font:700 11px/20px Inter,sans-serif}
+#faixa{border-top:1px solid var(--red)}
+/* layout: 2 colunas, chat vira gaveta */
+.cl{grid-template-columns:minmax(0,1fr) minmax(330px,410px);gap:18px;padding:18px;max-width:1500px;margin:0 auto}
+.col{scrollbar-color:#2A3142 transparent}
+#btnGavetaX,.gavdica{display:none}
+@media(min-width:1180px){
+ #cChat{position:fixed;left:0;top:var(--hh);bottom:0;width:min(430px,92vw);z-index:30;padding:12px;background:rgba(11,14,20,.97);border-right:1px solid var(--ln);box-shadow:20px 0 60px rgba(0,0,0,.5);transform:translateX(-105%);transition:transform .22s ease;visibility:hidden}
+ body.gaveta #cChat{transform:none;visibility:visible}
+ #btnGavetaX,.gavdica{display:block}.gavdica{margin:-4px 0 10px;font-size:12px}
+ #cChat .hd2 #chatInfo{margin-left:auto}
+}
+@media(max-width:1179px){#btnGaveta{display:none}}
+@media(max-width:760px){#pDisc{order:6;flex:none}}
+/* palco */
+@media(min-width:621px){.palco{grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px}.ret{height:360px}}
+@media(max-width:620px){.palco{grid-template-columns:minmax(0,120px) minmax(0,1fr);gap:10px}.ret{height:190px}.estado{font-size:18px}}
+.ret{border-radius:16px;background:radial-gradient(120% 80% at 50% 100%,#161B27,transparent 70%)}
+.ret::before{inset:14% 4% 0;background:radial-gradient(closest-side,rgba(139,147,167,.22),transparent 72%)}
+.ret::after{height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--mut),transparent);box-shadow:none;transition:background .3s,box-shadow .3s}
+.ret img{filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))}
+.est-ouvindo .ret::before{background:radial-gradient(closest-side,rgba(34,211,238,.45),rgba(34,211,238,.06) 70%,transparent)}
+.est-ouvindo .ret::after{background:linear-gradient(90deg,transparent,var(--cy),transparent);box-shadow:0 0 16px var(--cy)}
+.est-pensando .ret::before{background:radial-gradient(closest-side,rgba(245,158,11,.4),rgba(245,158,11,.05) 70%,transparent)}
+.est-pensando .ret::after{background:linear-gradient(90deg,transparent,var(--warn),transparent);box-shadow:0 0 16px var(--warn)}
+.est-falando .ret::before{background:radial-gradient(closest-side,rgba(167,139,250,.55),rgba(167,139,250,.08) 70%,transparent)}
+.est-falando .ret::after{background:linear-gradient(90deg,transparent,var(--pu),transparent);box-shadow:0 0 18px var(--pu)}
+.estado{font:700 24px Inter,sans-serif;letter-spacing:.02em;text-transform:none;padding:6px 14px 6px 10px;border-radius:999px;background:var(--pn2);border:1px solid var(--ln2)}
+.estado i{background:#5B6275}
+.est-ouvindo .estado{border-color:rgba(34,211,238,.5)}.est-ouvindo .estado i{background:var(--cy);box-shadow:0 0 12px var(--cy);animation:pisca 1.2s infinite}
+.est-pensando .estado{border-color:rgba(245,158,11,.5)}.est-pensando .estado i{background:var(--warn);box-shadow:0 0 12px var(--warn)}
+.est-falando .estado{border-color:rgba(167,139,250,.6)}.est-falando .estado i{background:var(--pu);box-shadow:0 0 14px var(--pu)}
+#estSub{margin-top:6px}
+.ctl button{border-radius:10px}
+#avParar,#avMudo{background:rgba(239,68,68,.10);border-color:rgba(239,68,68,.4);color:#FCA5A5}
+#avParar:hover,#avMudo:hover{background:rgba(239,68,68,.2);border-color:var(--red)}
+#avMudo[aria-pressed=true]{background:rgba(239,68,68,.28);border-color:var(--red);color:#fff}
+#btnSil{background:rgba(239,68,68,.10);border-color:rgba(239,68,68,.4);color:#FCA5A5}
+.mic{border-radius:14px;background:radial-gradient(circle at 50% 30%,#1C2232,var(--pn3) 70%);border:1px solid var(--ln2);font:700 16px Inter,sans-serif;letter-spacing:.04em}
+.mic .bo{background:linear-gradient(135deg,#06B6D4,#8B5CF6);box-shadow:0 0 22px rgba(99,102,241,.35)}
+.mic.conv{border-color:rgba(16,185,129,.5)}
+#liveBox{border-radius:12px;border:1px solid rgba(167,139,250,.28);background:linear-gradient(180deg,rgba(139,92,246,.10),rgba(15,19,28,.6));padding:12px}
+#btnLive{border-radius:12px;background:linear-gradient(135deg,#06B6D4,#8B5CF6);border-color:transparent;font:700 16px Inter,sans-serif;letter-spacing:.02em}
+#btnLive.on{background:var(--pn2);border-color:var(--pu);color:#DDD6FE}
+.liveSt.ok{color:#6EE7B7}
+#liveNivel{border-radius:3px;background:#1F2533}#liveNivel i{border-radius:3px;background:linear-gradient(90deg,var(--cy),var(--pu))}
+#liveLog .ll.taty b{color:#C4B5FD}#liveLog .ll.eu b{color:#67E8F9}
+.b{border-radius:10px;background:var(--pn2);border-left:3px solid var(--pu)}.b.eu{background:rgba(34,211,238,.10);border-right:3px solid var(--cy)}
+/* fila */
+.sug{border-radius:12px;background:var(--pn3);border:1px solid var(--ln)}
+.sug.alvo{border-color:var(--cy);box-shadow:0 0 0 1px var(--cy)}
+.sug .tx{border-radius:8px;background:#161B27;border-left:3px solid var(--cy)}
+.sug .ord button{border-radius:8px}
+.vazio{border-radius:10px;border:1px dashed var(--ln2)}
+/* controles */
+.cmds button{border-radius:10px}
+.mini{border-bottom:1px solid var(--ln)}
+.mini .who{border-radius:6px}.mini .who.ia{color:#C4B5FD;border-color:rgba(167,139,250,.4)}.mini .who.eu{color:#67E8F9;border-color:rgba(34,211,238,.4)}
+.big{font-family:Rajdhani,Inter,sans-serif;text-shadow:0 0 20px rgba(34,211,238,.35)}
+.desafio{border-radius:10px;background:var(--pn3);border:1px solid var(--ln);border-left:3px solid var(--pu)}
+/* chat (gaveta) */
+.chatcard{border-radius:12px}
+.m{border-bottom:1px solid rgba(255,255,255,.04);border-radius:6px}
+.m:hover{background:#161B27}
+.m.sel{background:rgba(34,211,238,.10)!important;outline:1px solid var(--cy)}
+.m.ia{background:rgba(139,92,246,.08)}.m.ia .bar{background:var(--pu);box-shadow:0 0 8px var(--pu)}.m.ia .h b{color:#C4B5FD}
+.m.q{background:rgba(245,158,11,.06)}.m.me{background:rgba(34,211,238,.06)}
+.tg{border-radius:6px}
+#selbar{border-radius:12px;background:var(--pn2);border:1px solid rgba(34,211,238,.35)}
+#btnApagar,#btnTimeout{background:rgba(239,68,68,.10);border-color:rgba(239,68,68,.4);color:#FCA5A5}
+#novas{border-radius:999px}
+/* mobile */
+#mtabs{background:rgba(11,14,20,.95);border-top:1px solid var(--ln)}
+#mtabs button{border-radius:0}
+#mtabs button[aria-selected=true]{text-shadow:none}
+#mtabs button[aria-selected=true]::before{background:var(--cy);box-shadow:0 0 8px var(--cy);border-radius:2px}
+#mtabs .bd{background:var(--cy);color:#06202A}
+/* ajustes, barra, avisos */
+.plt{border-radius:12px;background:var(--pn3);border:1px solid var(--ln)}
+.chip{border-radius:999px;background:var(--pn2);border:1px solid var(--ln2)}.chip button{border-radius:999px}
+.dicaA,.autoCfg,.vst{border-radius:10px;background:var(--pn3);border:1px solid var(--ln)}
+.dicaA{border-left:3px solid var(--cy)}.autoCfg{border-left:3px solid var(--ok)}
+.vst.ok{border-color:rgba(16,185,129,.45);color:#6EE7B7}.vst.erro{border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.08);color:#FCA5A5}
+.meter{border-radius:5px;background:#1F2533;border:1px solid var(--ln)}.meter i{border-radius:5px;background:linear-gradient(90deg,var(--ok),#6EE7B7)}
+#barra{background:rgba(19,23,34,.96);border-top:1px solid rgba(34,211,238,.5);box-shadow:0 -10px 30px rgba(0,0,0,.4)}
+#toast{border-radius:12px;background:var(--pn2);border:1px solid rgba(34,211,238,.45);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#dlgRet{border-radius:16px;background:var(--pn);border:1px solid var(--ln2)}
+#dlgRet h2::before{background:var(--red);box-shadow:0 0 10px var(--red)}
+/* login */
+.lg .foto::before{background:radial-gradient(closest-side,rgba(139,92,246,.45),rgba(34,211,238,.15) 60%,transparent)}
+.lg .foto img{filter:drop-shadow(0 12px 30px rgba(0,0,0,.55))}
+.lg h1 span{color:var(--cy);text-shadow:0 0 18px rgba(34,211,238,.45)}
+#fLogin>div:first-child{color:var(--cy)!important}
+#loginErro{color:var(--red2)!important}
+/* novos cartões */
+.chipst{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font:600 12px Inter,sans-serif;background:var(--pn2);border:1px solid var(--ln2);color:var(--mut);white-space:nowrap}
+.chipst::before{content:"";width:7px;height:7px;border-radius:50%;background:#5B6275}
+.chipst.on{color:#6EE7B7;border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.1)}.chipst.on::before{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.chipst.pr{color:#67E8F9;border-color:rgba(34,211,238,.4)}.chipst.pr::before{background:var(--cy)}
+#memLista{margin-top:10px;max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin;scrollbar-color:#2A3142 transparent}
+.memi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 10px;border-radius:10px;background:var(--pn3);border:1px solid var(--ln)}
+.memi .tx{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.memi .mt{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:11px;color:var(--mut)}
+.memi .mt span{padding:1px 7px;border-radius:999px;background:var(--pn2);border:1px solid var(--ln)}
+.memi .mt .auto{color:#C4B5FD;border-color:rgba(167,139,250,.35)}.memi .mt .manual,.memi .mt .voz{color:#67E8F9;border-color:rgba(34,211,238,.35)}
+.memi button{min-height:32px;width:32px;padding:0;border-radius:8px}
+#cardMem.off #memLista{opacity:.5}
+</style>
 
 <script>
 {
@@ -659,7 +841,7 @@ async function ciclo() {
         agoraSrv = j.agora || Date.now(); difRel = agoraSrv - Date.now();
         EST = j.estado; WID = j.widgets || {}; ACOES = j.acoes || []; MOD = j.mod || []; VOZROW = j.voz;
         if (window.TatyLive) TatyLive.aoFeed(j);
-        novasMsgs(j.chat || []); receberFila(j.fila || []); historico(); topo(); estadoVoz(); vozPcUI();
+        novasMsgs(j.chat || []); receberFila(j.fila || []); historico(); topo(); estadoVoz(); vozPcUI(); extrasFeed(j);
       }
     } catch (_) { }
     ciclo.rodando = false;
@@ -1314,6 +1496,107 @@ preencherAud(); checarVozNatural();
 addEventListener('pointerdown', () => { if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); });
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', listarDisp);
 listarDisp();
+
+// ---------- layout novo: chat como gaveta (moderação manual), Discord e memórias ----------
+let DISC = null, lidoGaveta = 0, MEMS = null, memSig = '', discSig = '';
+const largo = () => matchMedia('(min-width:1180px)').matches;
+function gaveta(abrir) {
+  const on = abrir ?? !document.body.classList.contains('gaveta');
+  document.body.classList.toggle('gaveta', on);
+  $('btnGaveta').setAttribute('aria-expanded', String(on));
+  if (on) { lidoGaveta = CHAT.length; $('bdGav').hidden = true; setTimeout(rolarFim, 30); }
+}
+$('btnGaveta').onclick = () => gaveta();
+$('btnGavetaX').onclick = () => gaveta(false);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.shiftKey && document.body.classList.contains('gaveta')) gaveta(false); });
+function badgeGaveta() {
+  if (document.body.classList.contains('gaveta')) { lidoGaveta = CHAT.length; return; }
+  const n = Math.max(0, CHAT.length - lidoGaveta);
+  $('bdGav').hidden = !n; $('bdGav').textContent = n > 99 ? '99+' : n;
+}
+// ---- Discord ----
+function discordUI() {
+  const d = DISC || {}, ch = $('dcChip'), tx = $('pDiscTx'), ld = $('pDiscLd');
+  const [cls, curto, longo] = d.naCall ? ['on', 'na call', 'Na call' + (d.call ? ': ' + d.call : '')] : d.bot ? ['pr', 'pronta', 'Programa aberto, fora da call'] : ['', 'desligada', 'Programa fechado no PC'];
+  ch.className = 'chipst ' + cls; ch.textContent = longo;
+  tx.textContent = curto; ld.className = 'ld ' + (d.naCall ? 'v' : d.bot ? 'a' : '');
+  $('pDisc').title = 'Taty do Discord: ' + longo;
+  const canais = Array.isArray(d.canais) ? d.canais : [];
+  const sig = JSON.stringify(canais) + '|' + (d.canal || '');
+  const sel = $('dcCanal');
+  if (sig !== discSig && document.activeElement !== sel) {
+    discSig = sig;
+    const atual = sel.value || d.canal || '';
+    sel.innerHTML = canais.length
+      ? '<option value="">Escolha o canal de voz</option>' + canais.map((c) => `<option value="${esc(c.id)}">${esc(c.servidor ? c.servidor + ' · ' : '')}${esc(c.nome)}</option>`).join('')
+      : '<option value="">Abra o programa da Taty do Discord no PC</option>';
+    if (canais.some((c) => c.id === atual)) sel.value = atual;
+  }
+  $('dcEntrar').disabled = !d.bot; $('dcSair').disabled = !d.bot || !d.naCall;
+  $('dcSt').textContent = !d.bot ? 'Abra o “Iniciar Taty Discord.bat” no PC. Ele aparece aqui sozinho em alguns segundos.' : d.naCall ? 'Enquanto ela estiver na call, a Taty ao vivo daqui fica pausada pra não falar em dobro.' : 'Escolha o canal e toque em Entrar na call.';
+}
+async function discordCmd(cmd) {
+  const canal = $('dcCanal').value;
+  if (cmd === 'entrar' && !canal) return toast('Escolha o canal de voz primeiro.');
+  const b = $(cmd === 'entrar' ? 'dcEntrar' : 'dcSair'); b.disabled = true;
+  try {
+    const j = await api({ acao: 'discord', op: 'cmd', cmd, canal });
+    toast(j.ok ? j.texto : (j.erro || 'Não foi.'));
+    if (j.ok && canal && P) { P.discord = { canal }; const s = JSON.parse(SALVO || '{}'); s.discord = { canal }; SALVO = JSON.stringify(s); sujo(); }
+  } catch (_) { toast('Sem conexão. Tenta de novo.'); }
+  setTimeout(discordUI, 300);
+}
+$('dcEntrar').onclick = () => discordCmd('entrar');
+$('dcSair').onclick = () => discordCmd('sair');
+$('pDisc').onclick = () => { if (!largo()) aba('cCtl'); setTimeout(() => $('cardDisc').scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); };
+// ---- memórias ----
+const CAT = { piada_interna: 'piada interna', preferencia: 'preferência', acontecimento: 'acontecimento', inscrito: 'espectador', streamer: 'você', canal: 'canal', outro: 'outro', projeto: 'projeto', pessoal: 'você', rotina: 'rotina' };
+const ORIG = { auto: 'aprendeu sozinha', manual: 'você ensinou', voz: 'pela voz' };
+function memoriasUI() {
+  $('cardMem').classList.toggle('off', !!(P && P.memoria && P.memoria.ligada === false));
+  if (!MEMS) return;
+  const q = sem($('memBusca').value.trim());
+  const l = q ? MEMS.filter((m) => sem(m.conteudo + ' ' + (m.autor_relacionado || '')).includes(q)) : MEMS;
+  const sig = q + '|' + l.map((m) => m.id).join(',');
+  $('memInfo').textContent = MEMS.length ? `${MEMS.length} lembrança${MEMS.length > 1 ? 's' : ''}` : '';
+  if (sig === memSig) return; memSig = sig;
+  $('memLista').innerHTML = l.length ? l.map((m) => `<div class="memi"><div><div class="tx">${esc(m.conteudo)}</div><div class="mt"><span>${esc(CAT[m.categoria] || m.categoria || 'outro')}</span>${m.autor_relacionado ? `<span>${esc(m.autor_relacionado)}</span>` : ''}<span class="${esc(m.origem || '')}">${esc(ORIG[m.origem] || '')}</span><span>${new Date(m.criado_em).toLocaleDateString('pt-BR')}</span></div></div><button class="g" data-memdel="${m.id}" title="Apagar esta memória" aria-label="Apagar">✕</button></div>`).join('')
+    : `<div class="vazio">${q ? 'Nada encontrado.' : 'Ela ainda não guardou nenhuma lembrança. Ensine algo acima ou deixe ela aprender sozinha durante a live.'}</div>`;
+}
+async function carregarMemorias() {
+  try { const j = await api({ acao: 'memorias' }); if (j.ok) { MEMS = j.memorias || []; memSig = ''; memoriasUI(); } }
+  catch (_) { }
+}
+$('memBusca').addEventListener('input', memoriasUI);
+$('memAdd').onclick = async () => {
+  const t = $('memIn').value.trim(); if (!t) return;
+  $('memAdd').disabled = true;
+  try { const j = await api({ acao: 'memorias', op: 'add', texto: t }); if (j.ok) { MEMS = j.memorias || MEMS; memSig = ''; memoriasUI(); $('memIn').value = ''; toast(j.novas ? 'Guardado. Ela vai lembrar disso.' : 'Ela já sabia disso.'); } else toast(j.erro || 'Não guardou.'); }
+  catch (_) { toast('Sem conexão. Tenta de novo.'); }
+  $('memAdd').disabled = false;
+};
+$('memIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('memAdd').click(); });
+$('memAprender').onclick = async () => {
+  $('memAprender').disabled = true; $('memAprender').textContent = 'Aprendendo…';
+  try { const j = await api({ acao: 'memorias', op: 'aprender' }); if (j.memorias) { MEMS = j.memorias; memSig = ''; memoriasUI(); } toast(j.texto || 'Pronto.'); }
+  catch (_) { toast('Sem conexão. Tenta de novo.'); }
+  $('memAprender').disabled = false; $('memAprender').textContent = 'Aprender agora';
+};
+$('memLista').onclick = async (e) => {
+  const b = e.target.closest('[data-memdel]'); if (!b) return;
+  if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = '?'; b.title = 'Toque de novo para apagar'; setTimeout(() => { b.dataset.conf = ''; b.textContent = '✕'; }, 3000); return; }
+  b.disabled = true;
+  try { const j = await api({ acao: 'memorias', op: 'del', id: b.dataset.memdel }); if (j.ok) { MEMS = j.memorias || []; memSig = ''; memoriasUI(); toast('Memória apagada.'); } }
+  catch (_) { toast('Sem conexão.'); }
+};
+document.querySelectorAll('[data-k^="memoria."]').forEach((el) => el.addEventListener('input', memoriasUI));
+let memCarregada = 0;
+function extrasFeed(j) {
+  if (j.discord) DISC = j.discord;
+  discordUI(); badgeGaveta();
+  if (Date.now() - memCarregada > 120000) { memCarregada = Date.now(); carregarMemorias(); }
+}
+discordUI();
 
 // ---------- início ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
