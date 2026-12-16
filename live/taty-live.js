@@ -237,6 +237,7 @@
       return { dia_da_semana: f({ weekday: 'long' }), data: f({ day: '2-digit', month: 'long', year: 'numeric' }), hora: f({ hour: '2-digit', minute: '2-digit' }), periodo: h < 5 ? 'madrugada' : h < 12 ? 'manhã' : h < 18 ? 'tarde' : 'noite' };
     }
     if (nome === 'save_user_fact') return api({ acao: 'memoria', op: 'add', texto: String(a.fact || ''), cat: String(a.category || '') });
+    if (nome === 'read_live_chat') return api({ acao: 'chat_recente', n: Math.round(Number(a.limit) || 15), p: String(a.platform || 'ambas') }).catch(() => ({ ok: false, error: 'Sem conexão com o servidor agora.' }));
     if (nome === 'send_chat_message') return escreverNoChat(String(a.platform || ''), String(a.text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 280));
     return { ok: false, error: 'Ferramenta desconhecida: ' + nome };
   }
