@@ -754,7 +754,7 @@ async function entrar() {
   try {
     const j = await api({ acao: 'config' });
     if (!j.ok) throw 0;
-    P = j.painel; SALVO = JSON.stringify(P); vistos = j.comandosVistos || []; SALA = j.sala || 'sg'; EST = j.estado || null;
+    P = j.painel; SALVO = JSON.stringify(P); vistos = j.comandosVistos || []; SALA = j.sala || 'sg'; EST = j.estado || null; sincEscuta();
     $('login').hidden = true; $('app').hidden = false;
     preencher(); SALVO = JSON.stringify(P); rota(); altura(); status(); ciclo(); topo();
     return true;
@@ -844,7 +844,7 @@ async function ciclo() {
       const j = await api({ acao: 'feed', desde: ultimoChat, ...(live ? { vozpc: '1' } : {}) });
       if (j.ok) {
         agoraSrv = j.agora || Date.now(); difRel = agoraSrv - Date.now();
-        EST = j.estado; WID = j.widgets || {}; ACOES = j.acoes || []; MOD = j.mod || []; VOZROW = j.voz;
+        EST = j.estado; sincEscuta(); WID = j.widgets || {}; ACOES = j.acoes || []; MOD = j.mod || []; VOZROW = j.voz;
         if (window.TatyLive) TatyLive.aoFeed(j);
         novasMsgs(j.chat || []); receberFila(j.fila || []); historico(); topo(); estadoVoz(); vozPcUI(); extrasFeed(j);
       }
@@ -1276,6 +1276,7 @@ async function conversar(q, encerrar) {
     const j = await api({ modo: 'voz', nome: 'Taty', user: DONO, q });
     if (j && j.texto) {
       bolha(j.parada ? 'err' : '', j.texto, j.chat ? 'no chat: ' + j.chat : '');
+      if (typeof j.soChamar === 'boolean') { if (EST) EST.soChamar = j.soChamar; escutaMexidaEm = 0; sincEscuta(); }
       if (!j.parada) falaObsAte = Date.now() + String(j.texto).length * 70 + 2500;   // tempo aproximado da fala no OBS
       if (AUD.aqui && !j.parada) falarAqui(j.texto, j.s).catch(() => toast('O navegador bloqueou o som: toque em qualquer lugar da página uma vez.'));
       if (j.enquete) setTimeout(async () => { const r = await api({ acao: 'resultado' }).catch(() => ({})); if (r.texto) bolha('', r.texto); }, (j.enquete + 4) * 1000);
@@ -1320,16 +1321,17 @@ function falandoAgora() {
   return !AUD.aqui && Date.now() < falaObsAte;
 }
 function micVisual(m) {
-  if (EST && EST.vozPc) { $('btnMic').className = 'mic'; $('micTxt').textContent = window.TatyLive && TatyLive.ativo ? 'Taty ao vivo ligada · é só falar' : 'Taty ao vivo ligada em outro lugar'; return; }
+  if (EST && EST.vozPc) { $('btnMic').className = 'mic'; $('micTxt').textContent = window.TatyLive && TatyLive.ativo ? (EST.soChamar ? 'Taty ao vivo ligada · chame “Taty”' : 'Taty ao vivo ligada · é só falar') : 'Taty ao vivo ligada em outro lugar'; return; }
   if (m === undefined) m = ocupada ? 'pen' : ouvindo ? 'ouv' : '';
   $('btnMic').className = 'mic' + (m ? ' ' + m : '') + (conversando && m ? ' conv' : '');
   $('micTxt').textContent = m === 'pen' ? 'Pensando…' : !ouvindo ? (maos ? 'Escuta parada · toque para voltar' : 'Toque para falar')
     : !maos ? 'Ouvindo…' : conversando ? 'Conversando · diga “tchau” para encerrar' : 'Escutando · chame “Taty”';
 }
 if (!SR) { $('btnMic').disabled = true; $('micTxt').textContent = 'Use o Chrome ou o Edge para falar'; $('maos').disabled = true; }
+const NOMES_TATY = ['taty', 'tati', 'tathy', 'tatie', 'tatty', 'tatti', 'tate', 'tathi', 'tadi', 'tatiana'];
 function idxChamar(pal) {
-  const ch = listaChamar();
-  for (let i = 0; i < pal.length; i++) { const w = palavra(pal[i]); if (w && (ch.includes(w) || (i + 1 < pal.length && ch.includes(w + ' ' + palavra(pal[i + 1]))))) return i; }
+  const ch = [...new Set([...listaChamar(), ...NOMES_TATY, ...String((EST && EST.palavras) || '').split(',').map((x) => limpo(x).trim()).filter(Boolean)])];
+  for (let i = 0; i < pal.length; i++) { const w = palavra(pal[i]); if (w && (ch.includes(w) || (i + 1 < pal.length && (ch.includes(w + ' ' + palavra(pal[i + 1])) || ch.includes(w + palavra(pal[i + 1])))))) return i; }
   return -1;
 }
 function ehFim(t) { const l = limpo(t); return l.trim().split(' ').length <= 8 && listaFim().some((f) => l.includes(' ' + f + ' ')); }
@@ -1358,12 +1360,9 @@ function ouviu(t) {
     if (iw >= 0 && /\b(para|pare|parar|chega|silencio|cala|quieta|espera)\b/.test(limpo(t))) interromper();
     return;
   }
-  if (conversando) { ultimaAtiv = Date.now(); conversar(t, ehFim(t)); return; }
-  if (iw < 0) return;
-  const resto = pal.slice(iw + 1).join(' ').replace(/^[,.!?\s]+/, '');
-  abrirConversa();
-  if (ehFim(resto)) { fecharConversa(); return; }
-  if (resto.length > 2) conversar(resto);
+  if (iw < 0) return;                         // sem o nome da Taty: descarta aqui, nada vai pro servidor
+  bipe(880);
+  if (t.replace(/[,.!?\s]+/g, ' ').trim().split(' ').length > 1) conversar(t);
 }
 // microfone escolhido: o reconhecimento recebe a trilha dele (Chrome/Edge 135+ no computador)
 let trilha = null, iniciando = false;
@@ -1404,11 +1403,28 @@ async function iniciarRec() {
   try { comecar(); rec.__rodando = true; ouvindo = true; micVisual(); if (!maos) { local = 'ouvindo'; estadoVoz(); estado('ouvindo'); } } catch (_) {}
 }
 function pararRec() { conversando = false; ouvindo = false; if (rec) { try { rec.stop(); } catch (_) {} } soltarTrilha(); micVisual(''); }
-function setEscuta(on) {
+// "Escutar o tempo todo (chame Taty)" = modo SÓ QUANDO CHAMAR, guardado no servidor (taty_config)
+// para o app, a Taty ao vivo e a Taty do Discord obedecerem juntas
+let escutaMexidaEm = 0;
+function setEscuta(on, doServidor) {
+  if (!doServidor) {
+    escutaMexidaEm = Date.now();
+    if (EST) EST.soChamar = !!on;
+    api({ acao: 'escuta', on: on ? 1 : 0 }).then((j) => { if (j && j.estado) { EST = j.estado; } else toast('Não consegui salvar no servidor.'); }).catch(() => toast('Não consegui salvar no servidor.'));
+  }
   AUD.escuta = maos = !!on; salvarAud();
   $('maos').checked = maos; $('aEscuta').checked = maos;
+  if (EST && EST.vozPc) { micVisual(); return; }      // a Taty ao vivo cuida do microfone (ela lê o modo do servidor)
   pararRec(); if (maos) iniciarRec();
 }
+function sincEscuta() {
+  if (!EST || typeof EST.soChamar !== 'boolean' || Date.now() - escutaMexidaEm < 6000) return;
+  if (EST.soChamar === !!AUD.escuta) return;
+  const ouvia = ouvindo; setEscuta(EST.soChamar, true);
+  if (!ouvia && ouvindo && !(AUD.auto)) pararRec();
+  toast(EST.soChamar ? 'Modo: a Taty só responde quando você chamar “Taty”.' : 'Modo: a Taty responde tudo que você falar.');
+}
+function aplicarEstado(e) { if (e) { EST = e; escutaMexidaEm = 0; sincEscuta(); } }
 function autoEscuta() { if (SR && AUD.escuta && AUD.auto && !ouvindo && !(EST && EST.vozPc)) iniciarRec(); }
 // Taty Live (voz em tempo real no PC) ligada: ela escuta você pelo programa do PC, então a escuta daqui desliga
 let vozPcAntes = false;
@@ -1417,7 +1433,7 @@ function vozPcUI() {
   if (on === vozPcAntes) return;
   vozPcAntes = on;
   const aqui = !!(window.TatyLive && TatyLive.ativo);
-  if (on) { if (ouvindo) pararRec(); $('btnMic').disabled = true; $('maos').disabled = true; micVisual(); if (!aqui) toast('A Taty ao vivo está ligada em outro lugar: a escuta daqui foi desligada.'); }
+  if (on) { if (ouvindo) pararRec(); $('btnMic').disabled = true; micVisual(); if (!aqui) toast('A Taty ao vivo está ligada em outro lugar: a escuta daqui foi desligada.'); }
   else { $('btnMic').disabled = !SR; $('maos').disabled = !SR; micVisual(); autoEscuta(); }
 }
 $('btnMic').onclick = () => {
@@ -1612,7 +1628,7 @@ discordUI();
 // ---------- início ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 // ponte para a Taty ao vivo (live/taty-live.js)
-window.TatyApp = { api, toast, ciclo: () => ciclo(), pararRec, ouvindo: () => ouvindo, est: () => EST, aud: () => AUD, ultimoChat: () => ultimoChat,
+window.TatyApp = { api, toast, aplicarEstado, ciclo: () => ciclo(), pararRec, ouvindo: () => ouvindo, est: () => EST, aud: () => AUD, ultimoChat: () => ultimoChat,
   apelido: () => (P && P.personalidade && P.personalidade.apelido) || 'chefe', beacon: () => ({ url: FUNC, senha: SENHA, sala: SALA }) };
 if (SENHA) entrar().then((ok) => { if (!ok) $('login').hidden = false; else autoEscuta(); }); else $('login').hidden = false;
 }

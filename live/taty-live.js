@@ -21,6 +21,93 @@
   let ultimoEnvioChat = 0;
   const canceladas = new Set();
 
+  // ---------- MODO "SÓ QUANDO CHAMAR" (trava real, antes do Gemini) ----------
+  // Ligado: o áudio do microfone NÃO vai pro Gemini. O reconhecimento de voz do Chrome escuta aqui no PC;
+  // só quando a frase tem o nome da Taty o áudio daquela frase é enviado. Frase sem o nome é descartada aqui.
+  const NOMES = ['taty', 'tati', 'tathy', 'tatie', 'tatty', 'tatti', 'tate', 'tathi', 'tadi', 'tatiana'];
+  const normaliza = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  function idxNome(texto) {
+    const e = A.est() || {}, extra = String(e.palavras || '').split(',').map(normaliza).filter(Boolean);
+    const lista = new Set([...NOMES, ...extra]), w = normaliza(texto).split(' ');
+    for (let i = 0; i < w.length; i++) if (lista.has(w[i]) || (i + 1 < w.length && lista.has(w[i] + w[i + 1])) || (i + 1 < w.length && lista.has(w[i] + ' ' + w[i + 1]))) return i;
+    return -1;
+  }
+  L.idxNome = idxNome;
+  function soChamar() { const e = A.est(); return e && typeof e.soChamar === 'boolean' ? e.soChamar : !!A.aud().escuta; }
+  let modoChamar = false;                      // modo com que a conexão atual foi aberta
+  const LIMIAR = 0.012, FIM_MS = 900;          // volume que conta como voz e silêncio que fecha a frase
+  const buffer = [];                           // últimos ~12 s do microfone: { t, pcm, alto }
+  let falandoDesde = 0, ultimoAlto = 0, porta = false, acionado = 0;
+  let sr = null, srLigado = false;
+  function guardar(pcm, rms) {
+    const agora = Date.now(), alto = rms > LIMIAR;
+    if (alto) { if (agora - ultimoAlto > 700) falandoDesde = agora; ultimoAlto = agora; }
+    buffer.push({ t: agora, pcm, alto });
+    while (buffer.length && agora - buffer[0].t > 12000) buffer.shift();
+  }
+  function enviarBloco(pcm) { ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(pcm), mimeType: 'audio/pcm;rate=16000' } } })); }
+  function abrirPorta(texto) {
+    if (!pronto || bloqueio || !ws || ws.readyState !== 1 || porta) return;
+    const agora = Date.now();
+    if (tocando && agora - ultimoAlto > 1200) return;           // ouviu a própria voz dela: ignora
+    const inicio = (agora - ultimoAlto < 3000 ? falandoDesde : agora) - 350;
+    if (inicio <= acionado) return;                             // essa frase já foi enviada
+    if (agora - ultimoAlto > 3000) return;                      // não tem frase recente pra enviar
+    acionado = agora; porta = true;
+    limparAudio();
+    ws.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
+    for (const b of buffer) if (b.t >= inicio) enviarBloco(b.pcm);
+    if (agora - ultimoAlto > FIM_MS) fecharPorta();
+  }
+  function fecharPorta() {
+    if (!porta) return;
+    porta = false; acionado = Date.now();
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
+  }
+  function pedidoEscuta(t) {
+    const x = normaliza(t);
+    if (/\bso\b.{0,30}\b(respond|fal|convers|escut)\w*\b.{0,30}\b(quando|se)\b.{0,20}\b(cham|falar? (o )?(seu|teu) nome)/.test(x) || /\bso (quando|se) (eu )?(te )?cham/.test(x)) return true;
+    if (/\b(pode|podes|volta a|libera(do)? pra)\b.{0,15}\b(fala|falar|responde|responder|conversa|conversar)\b.{0,20}\b(livre|livremente|a vontade|tudo|sempre|direto|sem eu (te )?chamar)\b/.test(x) || /\b(responde|escuta) tudo\b/.test(x)) return false;
+    return null;
+  }
+  function ligarSR() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { status('Só quando chamar precisa do Chrome ou Edge', 'ruim'); return; }
+    if (srLigado) return;
+    srLigado = true;
+    const eu = sr = new SR(); sr.lang = 'pt-BR'; sr.continuous = true; sr.interimResults = true; sr.maxAlternatives = 1;
+    sr.onresult = (e) => {
+      if (eu !== sr) return;
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i], t = (r[0].transcript || '').trim();
+        if (!t) continue;
+        if (idxNome(t) >= 0) {
+          if (r.isFinal) { const pe = pedidoEscuta(t); if (pe !== null) api({ acao: 'escuta', on: pe ? 1 : 0 }).then((j) => { if (j && j.estado) A.aplicarEstado && A.aplicarEstado(j.estado); }).catch(() => {}); }
+          abrirPorta(t);
+        } else if (r.isFinal && !porta) { log('eu', '🔇 ' + t + '  (sem "Taty": ignorado)', true); fecharLinha(); }
+      }
+    };
+    sr.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { srLigado = false; toast('Libere o microfone para o reconhecimento de voz.'); } };
+    sr.onend = () => { if (eu !== sr) return; if (srLigado && L.ativo && modoChamar) setTimeout(() => { if (eu === sr && srLigado) iniciarSR(eu); }, 250); else srLigado = false; };
+    iniciarSR(eu);
+  }
+  function iniciarSR(r) {
+    const tr = micStream && micStream.getAudioTracks()[0];
+    try { if (tr && A.aud().mic) { r.start(tr); return; } } catch (_) { /* navegador sem suporte: microfone padrão */ }
+    try { r.start(); } catch (_) {}
+  }
+  function desligarSR() { srLigado = false; const r = sr; sr = null; try { r && r.abort(); } catch (_) {} }
+  // trocou o modo (checkbox, voz ou outro aparelho): reabre a conexão com o jeito certo de ouvir
+  async function conferirModo() {
+    if (!L.ativo || !pronto) return;
+    const m = soChamar();
+    if (m === modoChamar) return;
+    fecharPorta();
+    toast(m ? 'Taty: só respondo quando você me chamar pelo nome.' : 'Taty: agora respondo tudo que você falar.');
+    const j = await api({ acao: 'live_token', so: 'token' }).catch(() => ({ ok: false }));
+    if (j.ok && L.ativo) conectar(j.token);
+  }
+
   // ---------- interface ----------
   const el = (id) => document.getElementById(id);
   function status(t, classe) { const s = el('liveSt'); if (!s) return; s.textContent = t; s.className = 'liveSt ' + (classe || ''); }
@@ -93,8 +180,15 @@
     const agora = Date.now();
     if (agora - ultimoPump > 300) { ultimoPump = agora; pump(); if (eventoFalaPendente && agora - ultimoEventoFala > 1500) enviarFala(); }
     if (L.ativo && agora - ultimoFeed > 2000) { ultimoFeed = agora; A.ciclo(); }
-    if (!pronto || bloqueio || !ws || ws.readyState !== 1) return;
-    ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(pcm), mimeType: 'audio/pcm;rate=16000' } } }));
+    if (modoChamar) {
+      guardar(pcm, rms);
+      if (!pronto || bloqueio || !ws || ws.readyState !== 1 || !porta) return;   // porta fechada: nada vai pro Gemini
+      enviarBloco(pcm);
+      if (agora - ultimoAlto > FIM_MS) fecharPorta();
+    } else {
+      if (!pronto || bloqueio || !ws || ws.readyState !== 1) return;
+      enviarBloco(pcm);
+    }
     if (tocando && rms > 0.045) { if (++blocosAltos >= 3) abaixar(); } else blocosAltos = 0;   // barge-in: abaixa a voz dela na hora
   }
 
@@ -120,6 +214,8 @@
 
   function conectar(token) {
     const modelo = setup.modelos[modeloIdx] || setup.modelos[0];
+    modoChamar = soChamar(); porta = false;
+    if (modoChamar) ligarSR(); else desligarSR();
     const meu = new WebSocket(WS_URL + token);
     const anterior = ws;
     ws = meu; pronto = false;
@@ -132,6 +228,7 @@
         inputAudioTranscription: {}, outputAudioTranscription: {},
         contextWindowCompression: { slidingWindow: {} },
         sessionResumption: handle ? { handle } : {},
+        ...(modoChamar ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } } : {}),
       } }));
     };
     meu.onmessage = async (e) => {
@@ -144,6 +241,7 @@
     meu.onclose = (e) => {
       if (meu !== ws || !L.ativo) return;
       const eraPronto = pronto; pronto = false;
+      if (!eraPronto && handle && tentativas >= 1) handle = null;   // a sessão antiga não aceitou o jeito novo de ouvir: começa uma nova
       console.warn('[Taty ao vivo] conexão fechada', e.code, e.reason);
       if (!eraPronto && /model|not found|not supported|unsupported/i.test(e.reason || '') && modeloIdx + 1 < setup.modelos.length) { modeloIdx++; reconectar(0); return; }
       reconectar(eraPronto ? 300 : 1500, e.reason);
@@ -166,7 +264,7 @@
     if (m.setupComplete) {
       pronto = true; tentativas = 0; renovando = false;
       if (anterior && anterior !== conexao) try { anterior.close(); } catch (_) {}
-      status('Ao vivo · te escutando', 'ok');
+      status(modoChamar ? 'Ao vivo · só quando chamar "Taty"' : 'Ao vivo · te escutando', 'ok');
       if (bloqueio) status(bloqueio, 'ruim');
     }
     const sc = m.serverContent;
@@ -238,6 +336,7 @@
     }
     if (nome === 'save_user_fact') return api({ acao: 'memoria', op: 'add', texto: String(a.fact || ''), cat: String(a.category || '') });
     if (nome === 'read_live_chat') return api({ acao: 'chat_recente', n: Math.round(Number(a.limit) || 15), p: String(a.platform || 'ambas') }).catch(() => ({ ok: false, error: 'Sem conexão com o servidor agora.' }));
+    if (nome === 'set_listen_mode') { const on = a.mode === 'only_when_called'; const j = await api({ acao: 'escuta', on: on ? 1 : 0, quem: 'voz' }).catch(() => ({ ok: false })); if (j && j.estado && A.aplicarEstado) A.aplicarEstado(j.estado); return { ok: !!j.ok, modo: on ? 'só quando chamar' : 'livre' }; }
     if (nome === 'send_chat_message') return escreverNoChat(String(a.platform || ''), String(a.text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 280));
     return { ok: false, error: 'Ferramenta desconhecida: ' + nome };
   }
@@ -277,7 +376,8 @@
     if (!L.ativo) return;
     const b = bloqueado(j.estado);
     if (b && !bloqueio) { limparAudio(); fecharTurno(false); filaChat.length = 0; evento({ tipo: 'interrompida' }); if (ws && ws.readyState === 1) ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); }
-    if (b !== bloqueio) { bloqueio = b; status(b || (pronto ? 'Ao vivo · te escutando' : 'Conectando…'), b ? 'ruim' : pronto ? 'ok' : ''); }
+    if (b !== bloqueio) { bloqueio = b; if (b) fecharPorta(); status(b || (pronto ? (modoChamar ? 'Ao vivo · só quando chamar "Taty"' : 'Ao vivo · te escutando') : 'Conectando…'), b ? 'ruim' : pronto ? 'ok' : ''); }
+    conferirModo();
     volume();
     const linhas = (j.chat || []).slice().sort((x, y) => x.id - y.id);
     for (const r of linhas) {
@@ -343,7 +443,7 @@
     if (!L.ativo) return;
     L.ativo = false; pronto = false; botao();
     const w = ws; ws = null; try { w && w.close(); } catch (_) {}
-    limparAudio(); soltarMic(); filaChat.length = 0; fecharTurno(false);
+    limparAudio(); desligarSR(); porta = false; buffer.length = 0; soltarMic(); filaChat.length = 0; fecharTurno(false);
     evento({ tipo: 'interrompida' });
     api({ acao: 'feed', desde: A.ultimoChat(), vozpc: '0' }).catch(() => {});
     status('Desligada');
