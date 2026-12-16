@@ -360,6 +360,11 @@ body.emerg #faixa{display:flex}
       <button class="g" id="dcSair" style="flex:1">Sair da call</button>
     </div>
     <p class="muted" id="dcSt" style="margin:8px 0 0"></p>
+    <div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--ln)">
+      <span class="muted" style="flex:1 1 120px">Programa no PC</span>
+      <button class="g s" id="dcReiniciar" title="Fecha e abre de novo a Taty do Discord">↻ Reiniciar</button>
+      <button class="rd s" id="dcDesligar" title="Desliga a Taty do Discord no PC">⏻ Desligar</button>
+    </div>
   </div>
 
   <div class="card">
@@ -1532,13 +1537,13 @@ function discordUI() {
       : '<option value="">Abra o programa da Taty do Discord no PC</option>';
     if (canais.some((c) => c.id === atual)) sel.value = atual;
   }
-  $('dcEntrar').disabled = !d.bot; $('dcSair').disabled = !d.bot || !d.naCall;
-  $('dcSt').textContent = !d.bot ? 'Abra o “Iniciar Taty Discord.bat” no PC. Ele aparece aqui sozinho em alguns segundos.' : d.naCall ? 'Enquanto ela estiver na call, a Taty ao vivo daqui fica pausada pra não falar em dobro.' : 'Escolha o canal e toque em Entrar na call.';
+  $('dcEntrar').disabled = !d.bot; $('dcSair').disabled = !d.bot || !d.naCall; $('dcReiniciar').disabled = !d.bot; $('dcDesligar').disabled = !d.bot;
+  $('dcSt').textContent = !d.bot ? 'Desligada. Para ligar: dois cliques no “Iniciar_Taty.vbs” no PC (ela roda escondida, sem janela).' : d.naCall ? 'Enquanto ela estiver na call, a Taty ao vivo daqui fica pausada pra não falar em dobro.' : 'Escolha o canal e toque em Entrar na call.';
 }
 async function discordCmd(cmd) {
   const canal = $('dcCanal').value;
   if (cmd === 'entrar' && !canal) return toast('Escolha o canal de voz primeiro.');
-  const b = $(cmd === 'entrar' ? 'dcEntrar' : 'dcSair'); b.disabled = true;
+  const b = $({ entrar: 'dcEntrar', sair: 'dcSair', reiniciar: 'dcReiniciar', desligar: 'dcDesligar' }[cmd]); b.disabled = true;
   try {
     const j = await api({ acao: 'discord', op: 'cmd', cmd, canal });
     toast(j.ok ? j.texto : (j.erro || 'Não foi.'));
@@ -1548,6 +1553,12 @@ async function discordCmd(cmd) {
 }
 $('dcEntrar').onclick = () => discordCmd('entrar');
 $('dcSair').onclick = () => discordCmd('sair');
+$('dcReiniciar').onclick = () => discordCmd('reiniciar');
+$('dcDesligar').onclick = () => {
+  const b = $('dcDesligar');
+  if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Toque de novo'; setTimeout(() => { b.dataset.conf = ''; b.textContent = '⏻ Desligar'; }, 3000); return; }
+  b.dataset.conf = ''; b.textContent = '⏻ Desligar'; discordCmd('desligar');
+};
 $('pDisc').onclick = () => { if (!largo()) aba('cCtl'); setTimeout(() => $('cardDisc').scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); };
 // ---- memórias ----
 const CAT = { piada_interna: 'piada interna', preferencia: 'preferência', acontecimento: 'acontecimento', inscrito: 'espectador', streamer: 'você', canal: 'canal', outro: 'outro', projeto: 'projeto', pessoal: 'você', rotina: 'rotina' };
