@@ -82,10 +82,19 @@ details>summary::before{content:"▸ ";color:var(--red2)}details[open]>summary::
       <p class="muted" style="margin:0">O painel de controle da Taty nas suas lives.</p>
       <label for="senhaIn">Senha da Taty</label>
       <input id="senhaIn" type="password" autocomplete="current-password" required>
+      <label class="chk" style="margin-top:10px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="manterIn" checked> Manter conectado neste aparelho</label>
       <p id="loginErro" style="color:var(--red2);min-height:20px;margin:8px 0;font-size:13px"></p>
       <button class="p" style="width:100%">Entrar</button>
       <p class="muted">É a mesma senha do widget do StreamElements. Fica salva só neste aparelho.</p>
     </form>
+  </div>
+</section>
+<section id="conectando" hidden style="min-height:100dvh;display:grid;place-items:center;padding:20px;text-align:center">
+  <div>
+    <div class="foto" style="margin:0 auto 14px;width:120px"><img src="taty-feliz.webp" alt="Taty" style="width:100%"></div>
+    <h2 style="margin:0 0 6px">Conectando ao Comando Live…</h2>
+    <p class="muted" id="conTx" style="margin:0 0 14px">Sua senha está salva neste aparelho. Só esperando o servidor responder.</p>
+    <button class="g s" id="conOutra">Entrar com outra senha</button>
   </div>
 </section>
 
@@ -548,6 +557,11 @@ body.emerg #faixa{display:flex}
       <h3 style="margin-top:16px">Vistos no chat</h3>
       <div id="vistos" class="muted"></div>
     </div>
+    <div class="card">
+      <h2>Este aparelho</h2>
+      <p class="muted" id="sessaoTx">Você fica conectado aqui mesmo fechando o painel.</p>
+      <button class="g s" id="btnSair">Sair (esquecer a senha neste aparelho)</button>
+    </div>
   </div>
 </section>
 
@@ -737,34 +751,94 @@ const sem = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-�
 let SENHA = '', P = null, SALVO = '', SALA = 'sg', DONO = 'streamer', vistos = [];
 let EST = null, CONTAS = {}, WID = {}, LIVE = null, CHAT = [], ultimoChat = 0, FILA = [], filaSig = '', ACOES = [], MOD = [], VOZROW = null, agoraSrv = Date.now(), difRel = 0;
 let filtro = 'todas', busca = '', selId = null, editando = {}, local = '';
-try { SENHA = localStorage.getItem('taty_senha') || ''; } catch (_) {}
+// SESSÃO: a senha validada fica guardada neste aparelho (localStorage) e o painel entra sozinho ao abrir.
+// Sem "Manter conectado", fica só até fechar o navegador (sessionStorage).
+function lerSessao() {
+  try {
+    const s = JSON.parse(localStorage.getItem('taty_sessao') || 'null');
+    if (s && s.senha) return s.senha;
+    const antiga = localStorage.getItem('taty_senha');      // versões antigas do app
+    if (antiga) return antiga;
+    return sessionStorage.getItem('taty_senha_temp') || '';
+  } catch (_) { return ''; }
+}
+function salvarSessao(senha, manter) {
+  try {
+    if (manter) { localStorage.setItem('taty_sessao', JSON.stringify({ senha, desde: Date.now() })); localStorage.setItem('taty_senha', senha); sessionStorage.removeItem('taty_senha_temp'); }
+    else { localStorage.removeItem('taty_sessao'); localStorage.removeItem('taty_senha'); sessionStorage.setItem('taty_senha_temp', senha); }
+  } catch (_) {}
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (_) {}   // pede pro Chrome não apagar sozinho
+}
+function apagarSessao() { try { localStorage.removeItem('taty_sessao'); localStorage.removeItem('taty_senha'); sessionStorage.removeItem('taty_senha_temp'); } catch (_) {} }
+SENHA = lerSessao();
 
 async function api(d) {
   const r = await fetch(FUNC, { method: 'POST', body: JSON.stringify({ sala: SALA, ...d, senha: SENHA }) });
   const j = await r.json().catch(() => ({}));
-  if (j && j.erro === 'senha') { sair(); throw new Error('senha'); }
+  if (j && j.erro === 'senha') {
+    if (!senhaJaValeu || await senhaRecusadaMesmo()) { sair(); throw new Error('senha'); }
+    throw new Error('rede');                     // falha passageira do servidor: continua conectado
+  }
   return j;
+}
+// o servidor pode recusar por um instante (ex.: acabou de acordar): confere de novo antes de esquecer a senha
+let conferindo = null, senhaJaValeu = false;   // senhaJaValeu: essa senha já entrou antes (salva ou desta sessão)
+function senhaRecusadaMesmo() {
+  if (!conferindo) conferindo = (async () => {
+    for (let i = 0; i < 2; i++) {
+      await new Promise((ok) => setTimeout(ok, 2500));
+      try {
+        const r = await fetch(FUNC, { method: 'POST', body: JSON.stringify({ acao: 'config', senha: SENHA }) });
+        const j = await r.json();
+        if (j && j.ok) return false;
+        if (!(j && j.erro === 'senha')) return false;
+      } catch (_) { return false; }               // sem internet: não é senha errada
+    }
+    return true;
+  })().finally(() => { setTimeout(() => { conferindo = null; }, 100); });
+  return conferindo;
 }
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 3400); }
 const altura = () => document.documentElement.style.setProperty('--hh', $('hdr').offsetHeight + 'px');
 addEventListener('resize', altura);
 
 // ---------- login ----------
+let ultimoErroEntrar = '';
 async function entrar() {
+  ultimoErroEntrar = '';
   try {
     const j = await api({ acao: 'config' });
-    if (!j.ok) throw 0;
+    if (!j.ok) throw new Error('rede');
     P = j.painel; SALVO = JSON.stringify(P); vistos = j.comandosVistos || []; SALA = j.sala || 'sg'; EST = j.estado || null; sincEscuta();
     $('login').hidden = true; $('app').hidden = false;
     preencher(); SALVO = JSON.stringify(P); rota(); altura(); status(); ciclo(); topo();
+    $('conectando').hidden = true; senhaJaValeu = true;
     return true;
-  } catch (e) { return false; }
+  } catch (e) { ultimoErroEntrar = e && e.message === 'senha' ? 'senha' : 'rede'; return false; }
 }
-function sair() { try { localStorage.removeItem('taty_senha'); } catch (_) {} SENHA = ''; $('app').hidden = true; $('login').hidden = false; }
+function sair() { apagarSessao(); SENHA = ''; senhaJaValeu = false; $('app').hidden = true; $('conectando').hidden = true; $('login').hidden = false; }
+// abriu o painel com a senha salva: entra direto; se o servidor demorar, fica tentando (sem pedir a senha de novo)
+let tentandoEntrar = 0;
+async function entrarSalvo() {
+  senhaJaValeu = true;                         // veio salva: só esquece se o servidor recusar de verdade
+  $('login').hidden = true; $('conectando').hidden = false;
+  for (let n = 1; SENHA; n++) {
+    if (await entrar()) { $('conectando').hidden = true; autoEscuta(); return; }
+    if (ultimoErroEntrar === 'senha' || !SENHA) { $('conectando').hidden = true; $('login').hidden = false; $('loginErro').textContent = 'A senha salva não vale mais. Digite a senha da Taty.'; return; }
+    $('conTx').textContent = navigator.onLine === false ? 'Sem internet neste aparelho. Assim que voltar, eu entro sozinha.' : `O servidor ainda não respondeu. Tentando de novo… (${n})`;
+    await new Promise((ok) => setTimeout(ok, Math.min(15000, 2000 * n)));
+  }
+}
+$('conOutra').onclick = () => { sair(); };
+let sairConfirma = 0;
+$('btnSair').onclick = () => {
+  if (Date.now() - sairConfirma > 4000) { sairConfirma = Date.now(); $('btnSair').textContent = 'Clique de novo para confirmar'; setTimeout(() => { $('btnSair').textContent = 'Sair (esquecer a senha neste aparelho)'; }, 4000); return; }
+  location.hash = ''; sair(); toast('Você saiu. A senha foi apagada deste aparelho.');
+};
 $('fLogin').onsubmit = async (e) => {
   e.preventDefault(); SENHA = $('senhaIn').value.trim(); $('loginErro').textContent = 'entrando…';
-  if (await entrar()) { try { localStorage.setItem('taty_senha', SENHA); } catch (_) {} $('loginErro').textContent = ''; autoEscuta(); }
-  else { $('loginErro').textContent = 'Senha errada ou servidor fora do ar.'; SENHA = ''; }
+  if (await entrar()) { salvarSessao(SENHA, $('manterIn').checked); $('loginErro').textContent = ''; $('sessaoTx').textContent = $('manterIn').checked ? 'Você fica conectado aqui mesmo fechando o painel.' : 'Conectado só até fechar o navegador.'; autoEscuta(); }
+  else { $('loginErro').textContent = ultimoErroEntrar === 'senha' ? 'Senha errada.' : 'O servidor não respondeu. Tente de novo em alguns segundos.'; SENHA = ''; }
 };
 
 // ---------- navegação ----------
@@ -1650,7 +1724,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 // ponte para a Taty ao vivo (live/taty-live.js)
 window.TatyApp = { api, toast, aplicarEstado, ciclo: () => ciclo(), pararRec, ouvindo: () => ouvindo, est: () => EST, aud: () => AUD, ultimoChat: () => ultimoChat,
   apelido: () => (P && P.personalidade && P.personalidade.apelido) || 'chefe', beacon: () => ({ url: FUNC, senha: SENHA, sala: SALA }) };
-if (SENHA) entrar().then((ok) => { if (!ok) $('login').hidden = false; else autoEscuta(); }); else $('login').hidden = false;
+if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getItem('taty_sessao') || localStorage.getItem('taty_senha'); } catch (_) { return ''; } })()); entrarSalvo(); } else $('login').hidden = false;
 }
 </script>
 <script src="live/taty-live.js"></script>
