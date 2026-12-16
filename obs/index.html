@@ -492,7 +492,7 @@ async function chamada(){                       // interrompe a rotina e para on
 }
 function setEstado(e){
   elAura.className = '';
-  if (e === 'ouvindo' || e === 'pensando') { if (!ocupada) chamada(); elAura.classList.add(e); }
+  if (e === 'ouvindo' || e === 'pensando') { if (!ocupada && !CALMA) chamada(); elAura.classList.add(e); }   // no modo calma, só ouvir não trava a troca de posição
   if (e === 'pensando') mostrarBalao(`<b>${NOME.toUpperCase()}</b><span class="pts"><span></span><span></span><span></span></span>`);
   if (e === 'parado') { esconderBalao(); liberar(); }
   estadoDesde = performance.now();
@@ -554,7 +554,7 @@ function liveEvento(txt){
   } else if (e.tipo === 'interrompida') {
     if (liveFalando) { liveFalando = false; falando = false; esconderBalao(); liberar(); }
   } else if (e.tipo === 'ouvindo') {
-    if (!liveFalando) { if (!ocupada) chamada(); elAura.className = 'ouvindo'; estadoDesde = performance.now(); }
+    if (!liveFalando) { if (!ocupada && !CALMA) chamada(); elAura.className = 'ouvindo'; estadoDesde = performance.now(); }
   } else if (e.tipo === 'expr') {
     const clipe = EXPR_LIVE[e.expressao];
     if (clipe && pose === 'pe') tocar(clipe, 0, 0, 200).then(() => { if (pose === 'pe') return tocar('parada', 0, 0, 240); });
