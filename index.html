@@ -844,7 +844,7 @@ async function ciclo() {
       const j = await api({ acao: 'feed', desde: ultimoChat, ...(live ? { vozpc: '1' } : {}) });
       if (j.ok) {
         agoraSrv = j.agora || Date.now(); difRel = agoraSrv - Date.now();
-        EST = j.estado; sincEscuta(); WID = j.widgets || {}; ACOES = j.acoes || []; MOD = j.mod || []; VOZROW = j.voz;
+        EST = j.estado; sincEscuta(); travaDiscord(); WID = j.widgets || {}; ACOES = j.acoes || []; MOD = j.mod || []; VOZROW = j.voz;
         if (window.TatyLive) TatyLive.aoFeed(j);
         novasMsgs(j.chat || []); receberFila(j.fila || []); historico(); topo(); estadoVoz(); vozPcUI(); extrasFeed(j);
       }
@@ -1274,7 +1274,8 @@ async function conversar(q, encerrar) {
   ocupada = true; bolha('eu', q); local = 'pensando'; micVisual('pen'); estadoVoz(); estado('pensando');
   try {
     const j = await api({ modo: 'voz', nome: 'Taty', user: DONO, q });
-    if (j && j.texto) {
+    if (j && j.duplicada) { /* mesma frase chegou 2x: o servidor ignorou a repetida */ }
+    else if (j && j.texto) {
       bolha(j.parada ? 'err' : '', j.texto, j.chat ? 'no chat: ' + j.chat : '');
       if (typeof j.soChamar === 'boolean') { if (EST) EST.soChamar = j.soChamar; escutaMexidaEm = 0; sincEscuta(); }
       if (!j.parada) falaObsAte = Date.now() + String(j.texto).length * 70 + 2500;   // tempo aproximado da fala no OBS
@@ -1314,6 +1315,22 @@ $('btnPalpiteRes').onclick = () => { const r = $('paR').value.trim(); if (!r) re
 // ("tchau", "era só isso"...) ou ficar em silêncio pelo tempo escolhido.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, ouvindo = false, maos = !!AUD.escuta, conversando = false, ultimaAtiv = 0, falaObsAte = 0;
+// TRAVA DO DISCORD: com a Taty numa call do Discord, quem ouve você é o Discord.
+// A escuta do navegador pausa sozinha (senão a mesma frase chega duas vezes) e volta quando ela sai da call.
+let discordLocal = false, discordTravado = false;
+function discordNaCall() { return discordLocal || !!(EST && (EST.discordEmCall || EST.discord)); }
+function travaDiscord() {
+  const on = discordNaCall();
+  if (on === discordTravado) return;
+  discordTravado = on;
+  if (on) { if (ouvindo) pararRec(); $('btnMic').disabled = true; micVisual(); toast('Áudio captado via Discord: o microfone daqui pausou.'); }
+  else { $('btnMic').disabled = !SR || !!(EST && EST.vozPc); micVisual(); autoEscuta(); }
+}
+setInterval(async () => {              // o programa do Discord no PC responde na hora (não espera o servidor)
+  try { const r = await fetch('http://127.0.0.1:18788/estado', { cache: 'no-store', signal: AbortSignal.timeout(1500) }); discordLocal = !!(await r.json()).naCall; }
+  catch (_) { discordLocal = false; }
+  travaDiscord();
+}, 3000);
 function falandoAgora() {
   if (audio && !audio.paused && !audio.ended) return true;
   if ('speechSynthesis' in window && speechSynthesis.speaking) return true;
@@ -1321,6 +1338,7 @@ function falandoAgora() {
   return !AUD.aqui && Date.now() < falaObsAte;
 }
 function micVisual(m) {
+  if (discordNaCall()) { $('btnMic').className = 'mic'; $('micTxt').textContent = 'Áudio captado via Discord'; return; }
   if (EST && EST.vozPc) { $('btnMic').className = 'mic'; $('micTxt').textContent = window.TatyLive && TatyLive.ativo ? (EST.soChamar ? 'Taty ao vivo ligada · chame “Taty”' : 'Taty ao vivo ligada · é só falar') : 'Taty ao vivo ligada em outro lugar'; return; }
   if (m === undefined) m = ocupada ? 'pen' : ouvindo ? 'ouv' : '';
   $('btnMic').className = 'mic' + (m ? ' ' + m : '') + (conversando && m ? ' conv' : '');
@@ -1354,6 +1372,7 @@ setInterval(() => {
   if (Date.now() - ultimaAtiv > (Number(AUD.espera) || 60) * 1000) fecharConversa('Conversa com a Taty encerrada (silêncio). Chame “Taty” de novo quando quiser.');
 }, 2000);
 function ouviu(t) {
+  if (discordNaCall()) { travaDiscord(); return; }      // a Taty está na call: o Discord já ouviu essa frase
   if (!maos) { conversar(t); return; }
   const pal = t.split(/\s+/), iw = idxChamar(pal);
   if (ocupada || (AUD.eco && falandoAgora())) {
@@ -1386,6 +1405,7 @@ async function iniciarRec() {
   if (!SR || ouvindo || iniciando) return;
   if (EST && EST.vozPc) return toast(window.TatyLive && TatyLive.ativo ? 'A Taty ao vivo já está te escutando: é só falar.' : 'A Taty ao vivo está ligada em outro lugar.');
   if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
+  if (discordNaCall()) return toast('Áudio captado via Discord: a Taty está na call e te ouve por lá.');
   iniciando = true; await pegarTrilha(); iniciando = false;
   if (ouvindo) return;
   const eu = rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = false; rec.continuous = maos; rec.maxAlternatives = 1;
@@ -1425,7 +1445,7 @@ function sincEscuta() {
   toast(EST.soChamar ? 'Modo: a Taty só responde quando você chamar “Taty”.' : 'Modo: a Taty responde tudo que você falar.');
 }
 function aplicarEstado(e) { if (e) { EST = e; escutaMexidaEm = 0; sincEscuta(); } }
-function autoEscuta() { if (SR && AUD.escuta && AUD.auto && !ouvindo && !(EST && EST.vozPc)) iniciarRec(); }
+function autoEscuta() { if (SR && AUD.escuta && AUD.auto && !ouvindo && !(EST && EST.vozPc) && !discordNaCall()) iniciarRec(); }
 // Taty Live (voz em tempo real no PC) ligada: ela escuta você pelo programa do PC, então a escuta daqui desliga
 let vozPcAntes = false;
 function vozPcUI() {
@@ -1434,7 +1454,7 @@ function vozPcUI() {
   vozPcAntes = on;
   const aqui = !!(window.TatyLive && TatyLive.ativo);
   if (on) { if (ouvindo) pararRec(); $('btnMic').disabled = true; micVisual(); if (!aqui) toast('A Taty ao vivo está ligada em outro lugar: a escuta daqui foi desligada.'); }
-  else { $('btnMic').disabled = !SR; $('maos').disabled = !SR; micVisual(); autoEscuta(); }
+  else { $('btnMic').disabled = !SR || discordNaCall(); $('maos').disabled = !SR; micVisual(); autoEscuta(); }
 }
 $('btnMic').onclick = () => {
   if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
