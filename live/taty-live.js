@@ -208,6 +208,8 @@
     const j = await api({ acao: 'live_token' }).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor da Taty.' }));
     if (!j.ok) { soltarMic(); status('Desligada'); return toast(j.erro || 'Não consegui ligar a Taty ao vivo.'); }
     setup = j; handle = null; modeloIdx = 0; tentativas = 0;
+    const OK = ['gemini-2.5-flash-native-audio-latest', 'gemini-2.5-flash-native-audio-preview-09-2025'];   // o gemini-live-2.5-flash-preview não existe mais
+    setup.modelos = (setup.modelos || []).filter((m) => OK.includes(m)); if (!setup.modelos.length) setup.modelos = OK;
     L.ativo = true; botao();
     if (A.ouvindo()) A.pararRec();   // a escuta antiga sai de cena
     cursor = A.ultimoChat();
