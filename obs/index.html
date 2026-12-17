@@ -11,7 +11,19 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
 
 #taty { position: absolute; left: 0; top: 0; z-index: 3; will-change: transform; }
 #corpo { position: absolute; inset: 0; }
-#corpo video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity var(--fade, 200ms) ease-in-out; }
+#corpo { transition: filter .3s ease; filter: drop-shadow(0 0 3px rgba(255,42,58,.45)) drop-shadow(0 0 7px rgba(168,60,255,.25)); }
+#corpo video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transform-origin: 50% 100%; transition: opacity var(--fade, 250ms) ease-in-out; }
+/* brilho neon (vermelho e roxo, igual às barras de SUBS e BITS): mais forte quando ela fala, ciano quando ouve */
+#taty.fala #corpo { filter: drop-shadow(0 0 5px rgba(255,42,58,.9)) drop-shadow(0 0 14px rgba(168,60,255,.6)); animation: neonFala 1.6s ease-in-out infinite; }
+#taty.ouve #corpo { filter: drop-shadow(0 0 4px rgba(0,229,255,.75)) drop-shadow(0 0 11px rgba(80,120,255,.45)); }
+@keyframes neonFala { 50% { filter: drop-shadow(0 0 7px rgba(255,42,58,1)) drop-shadow(0 0 20px rgba(168,60,255,.75)); } }
+/* equalizador de fala perto da cabeça */
+#eq { position: absolute; z-index: 5; display: flex; align-items: flex-end; gap: 3px; height: 22px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+#eq.on { opacity: 1; }
+#eq i { width: 4px; height: 100%; border-radius: 2px; background: linear-gradient(0deg, var(--cor), #a83cff); box-shadow: 0 0 6px var(--cor); transform-origin: 50% 100%; animation: eqb .5s ease-in-out infinite alternate; }
+#eq i:nth-child(2) { animation-delay: -.12s; animation-duration: .42s; } #eq i:nth-child(3) { animation-delay: -.3s; animation-duration: .56s; }
+#eq i:nth-child(4) { animation-delay: -.2s; animation-duration: .38s; } #eq i:nth-child(5) { animation-delay: -.05s; animation-duration: .48s; }
+@keyframes eqb { 0% { transform: scaleY(.18); } 100% { transform: scaleY(1); } }
 #corpo video.ativo { opacity: 1; }
 
 /* holograma: aparecer / sumir */
@@ -68,8 +80,8 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
 #tag i { color: var(--cor); font-style: normal; }
 
 #balao { position: absolute; z-index: 6; max-width: 430px; min-width: 120px; padding: 10px 14px 11px; color: #fff; font-size: 22px; line-height: 1.12; font-weight: 500;
-  background: linear-gradient(180deg, rgba(20,6,9,.94), rgba(8,8,12,.94)); border: 1px solid var(--cor); border-left: 4px solid var(--cor);
-  box-shadow: 0 0 18px rgba(255,42,58,.35); opacity: 0; transform: translateY(8px) scale(.96); transition: opacity .25s, transform .25s; pointer-events: none; }
+  background: linear-gradient(180deg, rgba(20,6,9,.72), rgba(8,8,12,.72)); border: 1px solid var(--cor); border-left: 4px solid var(--cor);
+  box-shadow: 0 0 14px rgba(255,42,58,.55), 0 0 26px rgba(168,60,255,.3), inset 0 0 10px rgba(168,60,255,.18); opacity: 0; transform: translateY(8px) scale(.96); transition: opacity .25s, transform .25s; pointer-events: none; }
 #balao.on { opacity: 1; transform: none; }
 #balao b { color: var(--cor); letter-spacing: 2px; font-size: 15px; display: block; margin-bottom: 2px; }
 #balao .pts span { display: inline-block; width: 9px; height: 9px; margin: 6px 3px 2px; border-radius: 50%; background: var(--cor); animation: pt 1s infinite; }
@@ -106,6 +118,7 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
 <div id="taty"><div id="fx"><div id="corpo"></div></div><div id="scan"></div></div>
 <div id="apoio"></div>
 <div id="aura"></div>
+<div id="eq"><i></i><i></i><i></i><i></i><i></i></div>
 <div id="tag"><i>◆</i> <span id="tagNome">TATY</span></div>
 <div id="balao"></div>
 <div id="aviso"></div>
@@ -160,6 +173,23 @@ if (P.get('ver') === '1') Object.assign(document.getElementById('dbgcam').style,
 // ---------- vídeos ----------
 const CLIPES = { parada: 1, andar: 1, virar: 0, desvirar: 0, apontar: 0, encostar: 0, encostar_loop: 1, desencostar: 0,
   sentarcam: 0, sentarcam_loop: 1, sentarcam_quieta: 1, cadeira: 0, cadeira_loop: 1, feliz: 0, brava: 0, surpresa: 0, triste: 0 };
+// POSES: acerta o tamanho e a posição de cada vídeo para ela nunca crescer ou encolher ao trocar de movimento.
+// Medido quadro a quadro (vídeo de 476x900): ao terminar de sentar na webcam, os vídeos da pose sentada vinham 2-3% menores e 8-14 px mais altos.
+// scale = tamanho; offsetX/offsetY = deslocamento em pixels do vídeo original (900 de altura); ponto fixo: embaixo, no meio.
+// inicio/fim (segundos) ficam aqui para quando usar um vídeo único com todas as poses.
+const POSES = {
+  parada:           { inicio: 0, fim: 0, scale: 1,      offsetX: 0, offsetY: 0 },
+  andar:            { inicio: 0, fim: 0, scale: 1,      offsetX: 0, offsetY: 0 },
+  apontar:          { inicio: 0, fim: 0, scale: 1,      offsetX: 0, offsetY: 0 },
+  encostar:         { inicio: 0, fim: 0, scale: 1,      offsetX: 0, offsetY: 0 },
+  encostar_loop:    { inicio: 0, fim: 0, scale: 1.0026, offsetX: 0, offsetY: 0 },
+  desencostar:      { inicio: 0, fim: 0, scale: 1.0026, offsetX: 0, offsetY: 0 },
+  sentarcam:        { inicio: 0, fim: 0, scale: 1,      offsetX: 0, offsetY: 0 },
+  sentarcam_loop:   { inicio: 0, fim: 0, scale: 1.0274, offsetX: 0, offsetY: 14.3 },
+  sentarcam_quieta: { inicio: 0, fim: 0, scale: 1.0218, offsetX: 0, offsetY: 9.7 },
+  cadeira:          { inicio: 0, fim: 0, scale: 1,      offsetX: 0, offsetY: 0 },
+  cadeira_loop:     { inicio: 0, fim: 0, scale: 1,      offsetX: 0, offsetY: 0 },
+};
 const V = {}, elT = document.getElementById('taty'), elCorpo = document.getElementById('corpo');
 elT.style.width = VW + 'px'; elT.style.height = VH + 'px';
 const SENTADA = P.get('aceno') === '1' ? 'sentarcam_loop' : 'sentarcam_quieta';   // sentada parada, sem acenar (aceno=1 volta o aceno)
@@ -169,12 +199,13 @@ for (const [nome, loop] of Object.entries(CLIPES)) {
   if (!CALMA && nome === 'sentarcam_quieta' && SENTADA !== nome) continue;          // no modo calma nem carrega os vídeos de andar: o OBS fica mais leve
   const v = document.createElement('video');
   v.src = 'taty/' + nome + '.webm'; v.muted = true; v.playsInline = true; v.preload = 'auto'; v.loop = !!loop;
+  const ps = POSES[nome]; if (ps && (ps.scale !== 1 || ps.offsetX || ps.offsetY)) { const k = VH / 900; v.style.transform = `translate(${ps.offsetX * k}px, ${ps.offsetY * k}px) scale(${ps.scale})`; }
   elCorpo.appendChild(v); V[nome] = v;
 }
 let atual = null, clipeAtual = '';
 function quadroPronto(v){ return new Promise(r => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => r()); else setTimeout(r, 70); setTimeout(r, 400); }); }
 // toca um clipe; devolve uma promessa que termina quando o clipe acaba (os de loop terminam na hora)
-async function tocar(nome, inicio = 0, fim = 0, fade = 200){
+async function tocar(nome, inicio = 0, fim = 0, fade = 250){
   const v = V[nome]; if (!v) return;
   if (atual === v && CLIPES[nome] && !inicio) return;        // já está tocando esse loop
   v.playbackRate = 1;
@@ -216,7 +247,7 @@ function cabeca(){
   return { x: px + fx * VW, y: py + f[1] * VH };
 }
 const elAura = document.getElementById('aura'), elTag = document.getElementById('tag'), balao = document.getElementById('balao');
-const elApoio = document.getElementById('apoio');
+const elApoio = document.getElementById('apoio'), elEq = document.getElementById('eq');
 function posExtras(){
   const h = cabeca(), r = ALT * .085;
   const sentada = pose === 'sentadacam' && !elT.classList.contains('sai');      // sombrinha onde ela encosta na webcam
@@ -485,6 +516,12 @@ async function hudInicial(){
 
 // ---------- estados vindos do painel ----------
 let ocupada = false, falando = false, estadoDesde = 0;
+// brilho neon e equalizador acompanham o estado (falando / ouvindo)
+setInterval(() => {
+  const fala = falando && !elT.classList.contains('sai'), ouve = !fala && elAura.className === 'ouvindo';
+  elT.classList.toggle('fala', fala); elT.classList.toggle('ouve', ouve); elEq.classList.toggle('on', fala);
+  if (fala) { const h = cabeca(), r = ALT * .085, lado = olhar === 1 ? 1 : -1; Object.assign(elEq.style, { left: (h.x + lado * r * 1.25 - (lado < 0 ? 28 : 0)) + 'px', top: (h.y + r * .55) + 'px' }); }
+}, 100);
 async function chamada(){                       // interrompe a rotina e para onde está
   ocupada = true; tok++;
   const t0 = performance.now();
