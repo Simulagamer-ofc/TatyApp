@@ -21,6 +21,13 @@
   let bloqueio = '', ultimoFeed = 0, ultimoPump = 0, cursor = -1;
   const filaChat = [], porAutor = new Map(), espontAutor = new Map(), espontPlat = {}, ultimoChatPlat = {};
   let ultimoEnvioChat = 0;
+  const JEITO = `
+
+COMO CONVERSAR (vale mais que qualquer costume de assistente)
+- Primeira frase já é a resposta ou a reação. Nada de "Com certeza!", "Claro!", "Aqui está:", "Ótima pergunta!", "Como uma IA...", "Estou aqui para ajudar".
+- Papo rápido e zoeira: 1 ou 2 frases curtas. Dúvida técnica (jogo, PC, mod, configuração): explique claro e em passos curtos, sem enrolar.
+- Tenha opinião e escolha um lado quando perguntarem. Provocação na esportiva: rebata com ironia leve e classe, sem pedir desculpa à toa e sem ofender ninguém.
+- CHAT E COMANDOS: você SEMPRE consegue ler o chat (read_live_chat). Quando o streamer pedir pra escrever no chat, dar um aviso ou disparar um comando (ex.: !discord, !so fulano, !desafio, !resumo), chame send_chat_message com o texto exato (o comando começa com !). Só diga que mandou DEPOIS que a ferramenta responder que foi enviado; se ela recusar, diga o motivo em poucas palavras. Nunca finja que mandou.`;
   const canceladas = new Set();
 
   // ---------- MODO "SÓ QUANDO CHAMAR" (trava real, antes do Gemini) ----------
@@ -242,7 +249,7 @@
       meu.send(JSON.stringify({ setup: {
         model: 'models/' + modelo,
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: setup.voz } } } },
-        systemInstruction: { parts: [{ text: setup.sistema }], role: 'user' },
+        systemInstruction: { parts: [{ text: setup.sistema + JEITO }], role: 'user' },
         tools: setup.ferramentas,
         inputAudioTranscription: {}, outputAudioTranscription: {},
         contextWindowCompression: { slidingWindow: {} },
@@ -365,9 +372,9 @@
     if (!texto) return { ok: false, error: 'Texto vazio.' };
     if (bloqueio) return { ok: false, error: bloqueio };
     const agora = Date.now(), plats = p === 'ambas' ? ['twitch', 'youtube'] : [p];
-    const pediu = agora - ultimaFalaStreamer < 45000, respondendo = plats.some((x) => agora - (ultimoChatPlat[x] || 0) < 120000);
+    const pediu = agora - ultimaFalaStreamer < 180000, respondendo = plats.some((x) => agora - (ultimoChatPlat[x] || 0) < 120000);
     if (!pediu && !respondendo) return { ok: false, error: 'Só use para responder alguém do chat ou quando o streamer pedir.' };
-    if (agora - ultimoEnvioChat < 5000) return { ok: false, error: 'Calma: uma mensagem a cada 5 segundos.' };
+    if (agora - ultimoEnvioChat < 2000) return { ok: false, error: 'Espere 2 segundos entre uma mensagem e outra e tente de novo.' };
     if (/https?:\/\/|www\./i.test(texto)) return { ok: false, error: 'Sem links no chat.' };
     ultimoEnvioChat = agora;
     const res = {};
