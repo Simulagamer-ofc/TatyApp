@@ -9,7 +9,9 @@
   if (!A) return;
   const api = A.api, toast = A.toast;
   const WS_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=';
-  const L = (window.TatyLive = { ativo: false, aoFeed, ligar, desligar, texto });
+  const L = (window.TatyLive = { ativo: false, aoFeed, ligar, desligar, texto, saida: trocarSaida });
+  // escolheu outra saída de áudio (fone, OBS, cabo virtual): a voz dela muda na hora, mesmo ao vivo
+  async function trocarSaida(id) { if (audioEl && audioEl.setSinkId) { try { await audioEl.setSinkId(id || ''); return true; } catch (_) { return false; } } return true; }
 
   // ---------- estado ----------
   let ws = null, pronto = false, setup = null, handle = null, modeloIdx = 0, tentativas = 0, renovando = false;
@@ -38,7 +40,7 @@
   function soChamar() { const e = A.est(); return e && typeof e.soChamar === 'boolean' ? e.soChamar : !!A.aud().escuta; }
   let modoChamar = false;                      // modo com que a conexão atual foi aberta
   let conversaAte = 0;                         // depois que ela responde (ou que chamam ela), 30 s em que não precisa repetir o nome
-  const CONVERSA_MS = 30000;
+  const CONVERSA_MS = 60000;   // 1 minuto de conversa sem precisar repetir o nome
   const LIMIAR = 0.012, FIM_MS = 900;          // volume que conta como voz e silêncio que fecha a frase
   const buffer = [];                           // últimos ~12 s do microfone: { t, pcm, alto }
   let falandoDesde = 0, ultimoAlto = 0, porta = false, acionado = 0;
@@ -165,6 +167,7 @@
     if (A.aud().mic) audio.deviceId = { exact: A.aud().mic };
     try { micStream = await navigator.mediaDevices.getUserMedia({ audio }); }
     catch (e) { if (!A.aud().mic) throw e; delete audio.deviceId; micStream = await navigator.mediaDevices.getUserMedia({ audio }); toast('Não consegui abrir o microfone escolhido. Usando o padrão.'); }
+    if (A.listarDisp) A.listarDisp();   // com o microfone liberado, os nomes das saídas aparecem
     const fonte = ctx.createMediaStreamSource(micStream);
     micNode = new AudioWorkletNode(ctx, 'mic-processor');
     const mudo = ctx.createGain(); mudo.gain.value = 0;
