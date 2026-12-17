@@ -34,6 +34,7 @@
   }
   L.idxNome = idxNome;
   L.emConversa = () => Date.now() < conversaAte;   // usado pelos testes
+  L.portaTeste = (fechar) => { if (fechar) fecharPorta(); return porta; };   // usado pelos testes
   function soChamar() { const e = A.est(); return e && typeof e.soChamar === 'boolean' ? e.soChamar : !!A.aud().escuta; }
   let modoChamar = false;                      // modo com que a conexão atual foi aberta
   let conversaAte = 0;                         // depois que ela responde (ou que chamam ela), 30 s em que não precisa repetir o nome
@@ -73,6 +74,13 @@
     if (/\b(pode|podes|volta a|libera(do)? pra)\b.{0,15}\b(fala|falar|responde|responder|conversa|conversar)\b.{0,20}\b(livre|livremente|a vontade|tudo|sempre|direto|sem eu (te )?chamar)\b/.test(x) || /\b(responde|escuta) tudo\b/.test(x)) return false;
     return null;
   }
+  // a frase que o reconhecedor ouviu é um pedaço do que ela mesma está falando?
+  function pareceDela(t) {
+    const pal = (x) => normaliza(x).split(/\s+/).filter((w) => w.length > 2);
+    const ouvi = pal(t); if (!ouvi.length) return false;
+    const dela = new Set(pal(turnoTexto || ''));
+    return ouvi.filter((w) => dela.has(w)).length / ouvi.length >= 0.6;
+  }
   function ligarSR() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { status('Só quando chamar precisa do Chrome ou Edge', 'ruim'); return; }
@@ -84,10 +92,12 @@
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i], t = (r[0].transcript || '').trim();
         if (!t) continue;
+        const elaFalando = tocando || Date.now() < falaAte + 400;
+        if (elaFalando && pareceDela(t)) continue;               // o microfone pegou a voz dela saindo da caixa de som
         if (idxNome(t) >= 0) {
           if (r.isFinal) { const pe = pedidoEscuta(t); if (pe !== null) api({ acao: 'escuta', on: pe ? 1 : 0 }).then((j) => { if (j && j.estado) A.aplicarEstado && A.aplicarEstado(j.estado); }).catch(() => {}); }
           abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS;
-        } else if (Date.now() < conversaAte) { abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS; }   // continuando a conversa
+        } else if (Date.now() < conversaAte) { if (!elaFalando) { abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS; } }   // continuando a conversa (enquanto ela fala, só com o nome: senão a voz dela mesma cortava a fala)
         else if (r.isFinal && !porta) { log('eu', '🔇 ' + t + '  (sem "Taty": ignorado)', true); fecharLinha(); }
       }
     };
@@ -193,7 +203,7 @@
       if (!pronto || bloqueio || !ws || ws.readyState !== 1) return;
       enviarBloco(pcm);
     }
-    if (tocando && rms > 0.045) { if (++blocosAltos >= 3) abaixar(); } else blocosAltos = 0;   // barge-in: abaixa a voz dela na hora
+    if (tocando && rms > 0.045 && (!modoChamar || porta)) { if (++blocosAltos >= 3) abaixar(); } else blocosAltos = 0;   // no modo chamar, o eco dela não abaixa a própria voz   // barge-in: abaixa a voz dela na hora
   }
 
   // ---------- conexão com o Gemini ----------
@@ -275,7 +285,7 @@
     }
     const sc = m.serverContent;
     if (sc) {
-      if (sc.interrupted) { limparAudio(); fecharTurno(false); evento({ tipo: 'interrompida' }); }
+      if (sc.interrupted) { limparAudio(); fecharTurno(false); evento({ tipo: 'interrompida' }); conversaAte = Date.now() + CONVERSA_MS; }   // cortada: dá pra continuar sem repetir o nome
       for (const part of (sc.modelTurn && sc.modelTurn.parts) || []) {
         const d = part.inlineData;
         if (!d || !d.data || !/^audio\//.test(d.mimeType || '')) continue;
@@ -283,6 +293,7 @@
         const buf = deB64(d.data);
         falaAte = Math.max(Date.now(), falaAte) + (buf.byteLength / 2 / 24000) * 1000;
         volume(); player.port.postMessage(buf, [buf]);
+        conversaAte = Math.max(conversaAte, falaAte + CONVERSA_MS);   // os 30 s contam a partir do fim da fala dela
       }
       if (sc.inputTranscription && sc.inputTranscription.text) {
         ultimaFalaStreamer = Date.now();
