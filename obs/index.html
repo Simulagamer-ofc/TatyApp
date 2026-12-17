@@ -16,6 +16,8 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
 /* brilho neon (vermelho e roxo, igual às barras de SUBS e BITS): mais forte quando ela fala, ciano quando ouve */
 #taty.fala #corpo { filter: drop-shadow(0 0 5px rgba(255,42,58,.9)) drop-shadow(0 0 14px rgba(168,60,255,.6)); animation: neonFala 1.6s ease-in-out infinite; }
 #taty.ouve #corpo { filter: drop-shadow(0 0 4px rgba(0,229,255,.75)) drop-shadow(0 0 11px rgba(80,120,255,.45)); }
+#taty.evento #corpo { animation: neonEvento .55s ease-in-out 6; }
+@keyframes neonEvento { 0%,100% { filter: drop-shadow(0 0 5px rgba(255,42,58,.9)) drop-shadow(0 0 14px rgba(168,60,255,.6)); } 50% { filter: drop-shadow(0 0 10px rgba(255,60,80,1)) drop-shadow(0 0 28px rgba(190,80,255,.95)) drop-shadow(0 0 46px rgba(255,42,58,.55)); } }
 @keyframes neonFala { 50% { filter: drop-shadow(0 0 7px rgba(255,42,58,1)) drop-shadow(0 0 20px rgba(168,60,255,.75)); } }
 /* equalizador de fala perto da cabeça */
 #eq { position: absolute; z-index: 5; display: flex; align-items: flex-end; gap: 3px; height: 22px; opacity: 0; transition: opacity .25s; pointer-events: none; }
@@ -192,7 +194,11 @@ const POSES = {
 };
 const V = {}, elT = document.getElementById('taty'), elCorpo = document.getElementById('corpo');
 elT.style.width = VW + 'px'; elT.style.height = VH + 'px';
-const SENTADA = P.get('aceno') === '1' ? 'sentarcam_loop' : 'sentarcam_quieta';   // sentada parada, sem acenar (aceno=1 volta o aceno)
+const SENTADA = P.get('aceno') === '1' ? 'sentarcam_loop' : 'sentarcam_quieta';
+// onde ela fica: 'webcam' (sentada em cima da webcam, na gameplay) ou 'cadeira' (cadeira gamer, no bate-papo/pausa)
+// escolhe pelo parâmetro ?cena=batepapo (ou ?pose=cadeira|webcam) e muda sozinha quando o OBS troca de cena
+let ESTILO = P.get('pose') === 'cadeira' || (P.get('pose') !== 'webcam' && /^batepapo/.test(P.get('cena') || '')) ? 'cadeira' : 'webcam';
+if (P.get('cadeira') === '0') ESTILO = 'webcam';   // sentada parada, sem acenar (aceno=1 volta o aceno)
 const SO_CALMA = ['parada', 'sentarcam', SENTADA, 'cadeira', 'cadeira_loop', 'feliz', 'brava', 'surpresa', 'triste'];
 for (const [nome, loop] of Object.entries(CLIPES)) {
   if (CALMA && !SO_CALMA.includes(nome)) continue;
@@ -416,14 +422,43 @@ async function acaoCadeira(t){
   while (vivo(t) && Date.now() < fim) await esperar(250);
   if (vivo(t)) await ficarEmPe();
 }
+function mudarEstilo(e) {
+  if (P.get('cadeira') === '0' && e === 'cadeira') e = 'webcam';
+  if (e === ESTILO) return;
+  ESTILO = e; if (!ocupada) tok++;            // interrompe o que ela estava fazendo e vai pro lugar novo
+  if (c && !P.get('camX')) { const g = CENAS[(e === 'webcam' ? 'gameplay' : 'batepapo') + (VERTICAL ? 'V' : '')]; Object.assign(cam, { x: g[0], y: g[1], w: g[2], h: g[3] }); }   // a webcam muda de lugar junto com a cena
+}
+// cena do OBS: "Bate-papo", "Pausa", "Início"... = cadeira gamer; "Gameplay", "Jogo"... = webcam  (cenaauto=0 desliga)
+function estiloDaCena(nome) {
+  const n = String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/bate|papo|conversa|pausa|intervalo|just ?chat|chatting|break|inicio|comeco|abertura|encerr|\bfim\b|espera|brb|ja volto/.test(n)) return 'cadeira';
+  if (/game|jogo|jogando|gameplay|play/.test(n)) return 'webcam';
+  return '';
+}
+if (P.get('cenaauto') !== '0') {
+  window.addEventListener('obsSceneChanged', (e) => { const x = estiloDaCena(e.detail && e.detail.name); if (x) mudarEstilo(x); });
+  try { window.obsstudio && window.obsstudio.getCurrentScene && window.obsstudio.getCurrentScene((sc) => { const x = estiloDaCena(sc && sc.name); if (x) mudarEstilo(x); }); } catch (_) { /* fora do OBS */ }
+}
+// cadeira gamer: senta e fica (até a cena mudar)
+async function ficarNaCadeira(t) {
+  if (pose !== 'cadeira') {
+    await some(); if (!vivo(t)) { await aparece(); return; }
+    px = Math.max(xMin, Math.min(xMax, W * LUGAR - VW / 2)); py = TOPO_CHAO; olhar = 1; pose = 'cadeira'; aplicar();
+    const pc = tocar('cadeira', 0, 5.4); await esperar(60); aparece(); await pc;
+    if (!vivo(t)) return;
+    await tocar('cadeira_loop');
+  }
+  while (vivo(t) && ESTILO === 'cadeira') await esperar(400);
+}
 // modo calma: fica em cima da webcam; às vezes sentada, às vezes de pé, trocando com teleporte (sem andar pela tela)
 async function rotinaCalma(){
-  if (!podeSentarNaCam()) return rotinaChao();
   const TROCA = Math.max(15, Math.min(600, Number(P.get('troca')) || 45));   // segundos médios em cada posição
   let sentada = true, lugarPe = LUGARES_PE[1], prazo = 0;
   while (true) {
     if (ocupada) { await esperar(400); continue; }          // falando/ouvindo: fica exatamente onde está
     const t = tok;
+    if (ESTILO === 'cadeira') { await ficarNaCadeira(t); sentada = true; prazo = 0; continue; }
+    if (!podeSentarNaCam()) { await ficarNoChao(t); continue; }      // sem lugar em cima da webcam: fica de pé num canto
     const pronta = sentada ? await sentarNaCam(t, LUGAR) : await emPeNaCam(t, lugarPe);
     if (!pronta) continue;
     if (!prazo) prazo = Date.now() + (sentada ? TROCA * 1.2 : TROCA * .8) * (0.75 + Math.random() * .5) * 1000;
@@ -436,6 +471,10 @@ async function rotinaCalma(){
     if (!sentada) lugarPe = LUGARES_PE[Math.floor(Math.random() * LUGARES_PE.length)];
   }
 }
+async function ficarNoChao(t){
+  if (pose !== 'pe' || py !== TOPO_CHAO) { await some(); px = sortearX(); py = TOPO_CHAO; olhar = 1; pose = 'pe'; aplicar(); await tocar('parada', 0, 0, 0); await aparece(); }
+  while (vivo(t) && ESTILO !== 'cadeira') await esperar(500);
+}
 async function rotinaChao(){                     // sem lugar na webcam: fica parada num canto, sem andar
   px = sortearX(); aplicar();
   while (true) await esperar(5000);
@@ -445,6 +484,7 @@ async function rotina(){
   while (true) {
     if (ocupada) { await esperar(300); continue; }
     const t = tok, r = Math.random();
+    if (ESTILO === 'cadeira') { await ficarNaCadeira(t); continue; }
     if (pose !== 'pe') await ficarEmPe();
     if (r < .38) await andarAte(sortearX(px), t);
     else if (r < .56) await acaoApontar(t);
@@ -454,6 +494,23 @@ async function rotina(){
     if (!vivo(t)) continue;
     const fim = Date.now() + 5000 + Math.random() * 8000;
     while (vivo(t) && Date.now() < fim && !ocupada) await esperar(250);
+  }
+}
+
+// ---------- follow, sub, bits, raid: ela comemora ----------
+const TEXTO_EVENTO = { follow: 'Valeu pelo follow, {q}!', sub: 'Sub do {q}! Valeu demais!', sub_presente: '{q} mandou sub de presente!', bits: '{v} bits do {q}! Valeu!',
+  raid: 'Raid do {q} com {v} pessoas! Sejam bem-vindos!', inscrito: 'Valeu por se inscrever, {q}!', membro: '{q} virou membro! Bem-vindo!', doacao: 'Valeu pelo apoio, {q}!', superchat: 'Super Chat do {q}! Valeu!' };
+const escHtml = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let eventoAte = 0;
+function reagirEvento(h) {
+  elT.classList.remove('evento'); void elT.offsetWidth; elT.classList.add('evento');      // pulso neon forte
+  eventoAte = Date.now() + 3400; setTimeout(() => { if (Date.now() >= eventoAte) elT.classList.remove('evento'); }, 3500);
+  if (falando || ocupada) return;                                                         // falando: só o brilho, sem atrapalhar
+  const tx = (TEXTO_EVENTO[h.evento] || 'Valeu, {q}!').replace('{q}', escHtml(h.quem || 'galera')).replace('{v}', escHtml(h.valor || ''));
+  mostrarBalao(`<b>${NOME.toUpperCase()}</b>${tx}`, 4500);
+  if (pose === 'pe') {                                                                    // de pé: comemora com o corpo
+    const clipe = V.apontar && (h.evento === 'raid' || Math.random() < .4) ? 'apontar' : (V.feliz ? 'feliz' : '');
+    if (clipe) tocar(clipe, 0, 0, 180).then(() => { if (pose === 'pe') return tocar('parada', 0, 0, 240); });
   }
 }
 
@@ -505,7 +562,8 @@ function hudEnquete(e){
 }
 function aplicarHud(txt){
   let h; try { h = JSON.parse(txt); } catch (_) { return; }
-  if (h.tipo === 'mortes') hudMortes(h.valor, true);
+  if (h.tipo === 'evento') reagirEvento(h);
+  else if (h.tipo === 'mortes') hudMortes(h.valor, true);
   else if (h.tipo === 'desafio') hudDesafio(h.desafio);
   else if (h.tipo === 'enquete') hudEnquete(h);
   else if (h.tipo === 'enquete_fim') hudEnquete(null);

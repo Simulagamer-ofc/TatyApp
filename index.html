@@ -562,6 +562,18 @@ body.emerg #faixa{display:flex}
       <div id="vistos" class="muted"></div>
     </div>
     <div class="card">
+      <h2>Antes da live</h2>
+      <p class="muted">Confere em segundos se está tudo pronto pra live.</p>
+      <button class="g" id="btnTestar">Testar tudo</button>
+      <ul id="testeLista" class="teste"></ul>
+    </div>
+    <div class="card">
+      <h2>Resumo da última live</h2>
+      <p class="muted">Quando a live acaba, a Taty monta um resumo pronto pra postar no Discord.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="g" id="btnResumo">Ver resumo</button><button class="g" id="btnResumoCp" hidden>Copiar</button></div>
+      <pre id="resumoTx" class="resumo" hidden></pre>
+    </div>
+    <div class="card">
       <h2>Este aparelho</h2>
       <p class="muted" id="sessaoTx">Você fica conectado aqui mesmo fechando o painel.</p>
       <label class="chk" style="margin:10px 0;display:flex;gap:8px;align-items:center"><input type="checkbox" id="notifIn"> Notificações da Taty neste aparelho</label>
@@ -572,6 +584,10 @@ body.emerg #faixa{display:flex}
 </section>
 
 <style>
+ul.teste{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+ul.teste li{display:flex;gap:8px;align-items:baseline;font-size:14px}ul.teste li b{width:18px;flex:none;text-align:center}
+ul.teste li.ok b{color:#2ecc71}ul.teste li.ruim b{color:var(--red)}ul.teste li.vai b{color:#999}ul.teste li small{color:#999}
+pre.resumo{white-space:pre-wrap;word-break:break-word;background:#0b0d12;border:1px solid #333;padding:10px;margin:10px 0 0;font:13px/1.45 inherit;max-height:340px;overflow:auto}
 #barra{position:fixed;left:0;right:0;bottom:0;z-index:25;background:#140706f2;backdrop-filter:blur(8px);border-top:1px solid var(--red);box-shadow:0 -6px 30px #e8251a33;transform:translateY(110%);transition:transform .2s}
 #barra.on{transform:none}#barra .in{max-width:1240px;margin:auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:#111;color:#fff;border:1px solid var(--red);box-shadow:0 0 20px var(--glow);padding:10px 16px;font-weight:600;display:none;z-index:40;max-width:90vw}
@@ -1764,6 +1780,42 @@ async function notificar(titulo, corpo, tag, abaId, mesmoAberto) {
     await reg.showNotification(titulo, { body: corpo, icon: 'icon-192.png', badge: 'badge.png', tag: 'taty-' + tag, renotify: true, vibrate: [80, 40, 80], data: { aba: abaId || '' } });
   } catch (_) { /* sem notificação */ }
 }
+// ---------- Testar tudo (pré-live) ----------
+async function testarTudo() {
+  const ul = $('testeLista'), bt = $('btnTestar'); bt.disabled = true; ul.innerHTML = '';
+  const item = (id, txt) => { const li = document.createElement('li'); li.id = 'tt_' + id; li.className = 'vai'; li.innerHTML = `<b>…</b><span>${txt}</span>`; ul.appendChild(li); return li; };
+  const marca = (li, ok, extra) => { li.className = ok ? 'ok' : 'ruim'; li.querySelector('b').textContent = ok ? '✔' : '✖'; if (extra) { const sm = document.createElement('small'); sm.textContent = ' ' + extra; li.querySelector('span').appendChild(sm); } };
+  const lS = item('srv', 'Servidor da Taty (sg-ia)'), lV = item('voz', 'Voz ao vivo (Gemini Live)');
+  const nomes = { twitch_bot: 'Twitch · conta da Taty', twitch_dono: 'Twitch · sua conta', youtube_bot: 'YouTube · conta da Taty', youtube_dono: 'YouTube · sua conta' };
+  const lc = Object.fromEntries(Object.entries(nomes).map(([k, v]) => [k, item(k, v)]));
+  const lD = item('disc', 'Taty do Discord (programa no PC)'), lO = item('obs', 'Overlay do OBS (frase de teste)');
+  const t0 = Date.now();
+  const sv = api({ acao: 'testar' }).catch(() => null).then(async (j) => {
+    if (!j || !('servidor' in j)) {                 // servidor ainda na versão anterior: confere do jeito antigo
+      const [ct, lv] = await Promise.all([api({ acao: 'contas' }).catch(() => null), api({ acao: 'live_token', so: 'token' }).catch(() => null)]);
+      if (!ct) throw new Error('sem conexão');
+      j = { ok: true, voz: !!(lv && lv.ok), vozErro: lv && lv.erro, contas: Object.fromEntries(Object.keys(nomes).map((k) => [k, ct[k] ? { ok: true, texto: ct[k] } : { ok: false, texto: 'não conectada' }])) };
+    }
+    marca(lS, !!j.ok, j.ok ? `respondeu em ${((Date.now() - t0) / 1000).toFixed(1)} s` : 'sem resposta');
+    marca(lV, !!j.voz, j.voz ? '' : (j.vozErro || 'o Google não liberou'));
+    for (const k of Object.keys(nomes)) { const c = (j.contas || {})[k] || {}; marca(lc[k], !!c.ok, c.texto || ''); }
+  }).catch(() => { marca(lS, false, 'sem conexão'); marca(lV, false); for (const k of Object.keys(nomes)) marca(lc[k], false); });
+  const dc = (async () => {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 2500);
+    try { const e = await (await fetch('http://127.0.0.1:18788/estado', { signal: ctl.signal, cache: 'no-store' })).json(); marca(lD, true, e.naCall ? `na call ${e.canal || ''}${e.livre ? ' (conversa livre)' : ''}` : 'aberto, fora da call'); }
+    catch (_) { marca(lD, false, 'não está aberto neste PC (só precisa se for usar a Taty no Discord)'); } finally { clearTimeout(tm); }
+  })();
+  const ov = api({ acao: 'falar', texto: 'Teste do Comando Live: tô aqui e tô te ouvindo!' }).then((j) => marca(lO, !!j.ok, j.ok ? 'enviada: ela deve falar no OBS agora' : (j.erro || 'não foi'))).catch(() => marca(lO, false, 'sem conexão'));
+  await Promise.all([sv, dc, ov]); bt.disabled = false;
+}
+$('btnTestar').onclick = testarTudo;
+// ---------- resumo pós-live (pra postar no Discord) ----------
+$('btnResumo').onclick = async () => {
+  const bt = $('btnResumo'); bt.disabled = true;
+  try { const j = await api({ acao: 'resumo_live' }).catch(() => ({ ok: false, erro: 'O resumo fica disponível assim que o servidor da Taty for atualizado.' })); $('resumoTx').hidden = false; $('resumoTx').textContent = j.ok ? j.texto : (j.erro || 'O resumo fica disponível assim que o servidor da Taty for atualizado.'); $('btnResumoCp').hidden = !j.ok; }
+  catch (_) { toast('Sem conexão com a Taty.'); } finally { bt.disabled = false; }
+};
+$('btnResumoCp').onclick = async () => { try { await navigator.clipboard.writeText($('resumoTx').textContent); toast('Resumo copiado. É só colar no Discord.'); } catch (_) { toast('Não consegui copiar: selecione o texto e copie.'); } };
 let filaVistos = null;
 function notifFila(l) {
   const ids = new Set(l.map((s) => s.id));

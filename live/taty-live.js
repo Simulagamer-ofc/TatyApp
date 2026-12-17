@@ -46,6 +46,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   L.portaTeste = (fechar) => { if (fechar) fecharPorta(); return porta; };   // usado pelos testes
   function soChamar() { const e = A.est(); return e && typeof e.soChamar === 'boolean' ? e.soChamar : !!A.aud().escuta; }
   let modoChamar = false;                      // modo com que a conexão atual foi aberta
+  let naoRenovar = false;   // "era só isso" / "só volta quando eu chamar": a despedida dela não reabre a conversa
   let conversaAte = 0;                         // depois que ela responde (ou que chamam ela), 30 s em que não precisa repetir o nome
   const CONVERSA_MS = 60000;   // 1 minuto de conversa sem precisar repetir o nome
   const LIMIAR = 0.012, FIM_MS = 900;          // volume que conta como voz e silêncio que fecha a frase
@@ -79,9 +80,19 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   }
   function pedidoEscuta(t) {
     const x = normaliza(t);
-    if (/\bso\b.{0,30}\b(respond|fal|convers|escut)\w*\b.{0,30}\b(quando|se)\b.{0,20}\b(cham|falar? (o )?(seu|teu) nome)/.test(x) || /\bso (quando|se) (eu )?(te )?cham/.test(x)) return true;
+    if (/\bso\b.{0,30}\b(respond|fal|convers|escut|volt|aparec)\w*\b.{0,30}\b(quando|se)\b.{0,20}\b(cham|falar? (o )?(seu|teu) nome)/.test(x) || /\bso (quando|se) (eu )?(te )?cham/.test(x)) return true;
     if (/\b(pode|podes|volta a|libera(do)? pra)\b.{0,15}\b(fala|falar|responde|responder|conversa|conversar)\b.{0,20}\b(livre|livremente|a vontade|tudo|sempre|direto|sem eu (te )?chamar)\b/.test(x) || /\b(responde|escuta) tudo\b/.test(x)) return false;
     return null;
+  }
+  // fim de papo: "era só isso", "só aquilo", "por enquanto é só", "pode descansar", "tchau"
+  function ehFim(t) {
+    const x = normaliza(t).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+    return /\b(era|e) so (isso|aquilo|isso mesmo)\b|^(ta )?so (isso|aquilo)( mesmo)?( valeu| obrigado| brigado)?$|\bpor (enquanto|hoje|agora) (e|eh|era) so\b|\bpode descansar\b|\b(tchau|xau)\b|\bate (mais|depois|logo) (taty|tati)\b/.test(x);
+  }
+  // encerra a conversa na hora: sem janela de continuação até chamarem "Taty" de novo
+  function encerrarConversa(porque) {
+    naoRenovar = true; conversaAte = 0;
+    log('sistema', '💤 ' + (porque || 'conversa encerrada') + ': agora só responde quando chamar "Taty"', true);
   }
   // a frase que o reconhecedor ouviu é um pedaço do que ela mesma está falando?
   function pareceDela(t) {
@@ -103,10 +114,12 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         if (!t) continue;
         const elaFalando = tocando || Date.now() < falaAte + 400;
         if (elaFalando && pareceDela(t)) continue;               // o microfone pegou a voz dela saindo da caixa de som
+        const fim = r.isFinal && (ehFim(t) || pedidoEscuta(t) === true);
         if (idxNome(t) >= 0) {
           if (r.isFinal) { const pe = pedidoEscuta(t); if (pe !== null) api({ acao: 'escuta', on: pe ? 1 : 0 }).then((j) => { if (j && j.estado) A.aplicarEstado && A.aplicarEstado(j.estado); }).catch(() => {}); }
-          abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS;
-        } else if (Date.now() < conversaAte) { if (!elaFalando) { abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS; } }   // continuando a conversa (enquanto ela fala, só com o nome: senão a voz dela mesma cortava a fala)
+          naoRenovar = false; abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS;
+          if (fim) { encerrarConversa(ehFim(t) ? 'fim de papo' : 'só quando chamar'); fecharPorta(); }
+        } else if (Date.now() < conversaAte) { if (!elaFalando) { abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS; if (fim) { encerrarConversa(ehFim(t) ? 'fim de papo' : 'só quando chamar'); fecharPorta(); } } }   // continuando a conversa (enquanto ela fala, só com o nome: senão a voz dela mesma cortava a fala)
         else if (r.isFinal && !porta) { log('eu', '🔇 ' + t + '  (sem "Taty": ignorado)', true); fecharLinha(); }
       }
     };
@@ -295,7 +308,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     }
     const sc = m.serverContent;
     if (sc) {
-      if (sc.interrupted) { limparAudio(); fecharTurno(false); evento({ tipo: 'interrompida' }); conversaAte = Date.now() + CONVERSA_MS; }   // cortada: dá pra continuar sem repetir o nome
+      if (sc.interrupted) { limparAudio(); fecharTurno(false); evento({ tipo: 'interrompida' }); if (!naoRenovar) conversaAte = Date.now() + CONVERSA_MS; }   // cortada: dá pra continuar sem repetir o nome
       for (const part of (sc.modelTurn && sc.modelTurn.parts) || []) {
         const d = part.inlineData;
         if (!d || !d.data || !/^audio\//.test(d.mimeType || '')) continue;
@@ -303,7 +316,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         const buf = deB64(d.data);
         falaAte = Math.max(Date.now(), falaAte) + (buf.byteLength / 2 / 24000) * 1000;
         volume(); player.port.postMessage(buf, [buf]);
-        conversaAte = Math.max(conversaAte, falaAte + CONVERSA_MS);   // os 30 s contam a partir do fim da fala dela
+        if (!naoRenovar) conversaAte = Math.max(conversaAte, falaAte + CONVERSA_MS);   // o minuto conta a partir do fim da fala dela
       }
       if (sc.inputTranscription && sc.inputTranscription.text) {
         ultimaFalaStreamer = Date.now();
@@ -316,7 +329,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         eventoFalaPendente = 1;
         if (primeiro) enviarFala();
       }
-      if (sc.turnComplete) { fecharTurno(true); conversaAte = Date.now() + CONVERSA_MS; }
+      if (sc.turnComplete) { fecharTurno(true); if (naoRenovar) { conversaAte = 0; naoRenovar = false; } else conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); }
     }
     if (m.toolCall && m.toolCall.functionCalls) ferramentas(m.toolCall.functionCalls);
     if (m.toolCallCancellation) for (const id of m.toolCallCancellation.ids || []) canceladas.add(id);
@@ -363,7 +376,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     }
     if (nome === 'save_user_fact') return api({ acao: 'memoria', op: 'add', texto: String(a.fact || ''), cat: String(a.category || '') });
     if (nome === 'read_live_chat') return api({ acao: 'chat_recente', n: Math.round(Number(a.limit) || 15), p: String(a.platform || 'ambas') }).catch(() => ({ ok: false, error: 'Sem conexão com o servidor agora.' }));
-    if (nome === 'set_listen_mode') { const on = a.mode === 'only_when_called'; const j = await api({ acao: 'escuta', on: on ? 1 : 0, quem: 'voz' }).catch(() => ({ ok: false })); if (j && j.estado && A.aplicarEstado) A.aplicarEstado(j.estado); return { ok: !!j.ok, modo: on ? 'só quando chamar' : 'livre' }; }
+    if (nome === 'set_listen_mode') { const on = a.mode === 'only_when_called'; if (on) { encerrarConversa('só quando chamar'); fecharPorta(); } const j = await api({ acao: 'escuta', on: on ? 1 : 0, quem: 'voz' }).catch(() => ({ ok: false })); if (j && j.estado && A.aplicarEstado) A.aplicarEstado(j.estado); return { ok: !!j.ok, modo: on ? 'só quando chamar' : 'livre' }; }
     if (nome === 'send_chat_message') return escreverNoChat(String(a.platform || ''), String(a.text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 280));
     return { ok: false, error: 'Ferramenta desconhecida: ' + nome };
   }
