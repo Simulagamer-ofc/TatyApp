@@ -6,7 +6,7 @@
 <title>Comando Live · Taty</title>
 <meta name="theme-color" content="#0B0E14">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.png">
+<link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -564,6 +564,8 @@ body.emerg #faixa{display:flex}
     <div class="card">
       <h2>Este aparelho</h2>
       <p class="muted" id="sessaoTx">Você fica conectado aqui mesmo fechando o painel.</p>
+      <label class="chk" style="margin:10px 0;display:flex;gap:8px;align-items:center"><input type="checkbox" id="notifIn"> Notificações da Taty neste aparelho</label>
+      <p class="muted" id="notifTx" style="margin:-4px 0 10px">Avisa com o rosto da Taty quando chega sugestão pra aprovar e quando ela entra ou sai da call do Discord (com o painel aberto em segundo plano).</p>
       <button class="g s" id="btnSair">Sair (esquecer a senha neste aparelho)</button>
     </div>
   </div>
@@ -1014,6 +1016,7 @@ $('btnResp').onclick = responderSel; $('btnRespSel').onclick = responderSel;
 
 // ---------- fila de aprovação ----------
 function receberFila(l) {
+  notifFila(l);
   const sig = JSON.stringify(l.map((s) => [s.id, s.texto, s.destino]));
   FILA = l;
   $('filaInfo').textContent = l.length ? l.length + (l.length > 1 ? ' esperando' : ' esperando') : '';
@@ -1725,14 +1728,54 @@ $('memLista').onclick = async (e) => {
 document.querySelectorAll('[data-k^="memoria."]').forEach((el) => el.addEventListener('input', memoriasUI));
 let memCarregada = 0;
 function extrasFeed(j) {
-  if (j.discord) DISC = j.discord;
+  if (j.discord) { if (DISC && typeof DISC.naCall === 'boolean' && j.discord.naCall !== DISC.naCall) notificar(j.discord.naCall ? 'Taty entrou na call' : 'Taty saiu da call', j.discord.naCall ? (j.discord.call ? 'Conversando em ' + j.discord.call : 'Conversando no Discord') : 'A Taty do painel volta a ouvir você.', 'discord', 'cCtl'); DISC = j.discord; }
   discordUI(); badgeGaveta();
   if (Date.now() - memCarregada > 120000) { memCarregada = Date.now(); carregarMemorias(); }
 }
 discordUI();
 
 // ---------- início ----------
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.abrir) aba(e.data.abrir); });
+}
+// ---------- notificações da Taty (com o ícone dela) ----------
+const NOTIF_OK = 'Notification' in window && 'serviceWorker' in navigator;
+let notifLigada = (() => { try { return localStorage.getItem('taty_notif') === '1'; } catch (_) { return false; } })();
+function notifUI() {
+  const el = $('notifIn'); if (!el) return;
+  if (!NOTIF_OK) { el.disabled = true; el.checked = false; $('notifTx').textContent = 'Este navegador não mostra notificações.'; return; }
+  el.checked = notifLigada && Notification.permission === 'granted';
+  if (Notification.permission === 'denied') $('notifTx').textContent = 'As notificações estão bloqueadas para este site. Libere no cadeado ao lado do endereço (ou nas configurações do app) e marque de novo.';
+}
+if ($('notifIn')) $('notifIn').onchange = async () => {
+  if (!$('notifIn').checked) { notifLigada = false; try { localStorage.setItem('taty_notif', '0'); } catch (_) {} return; }
+  const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission().catch(() => 'denied');
+  notifLigada = p === 'granted'; try { localStorage.setItem('taty_notif', notifLigada ? '1' : '0'); } catch (_) {}
+  notifUI();
+  if (notifLigada) notificar('Notificações ligadas', 'É assim que a Taty vai te avisar.', 'teste', '', true);
+};
+notifUI();
+async function notificar(titulo, corpo, tag, abaId, mesmoAberto) {
+  if (!NOTIF_OK || !notifLigada || Notification.permission !== 'granted') return;
+  if (!mesmoAberto && document.visibilityState === 'visible' && document.hasFocus()) return;   // com o painel na frente, não precisa
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification(titulo, { body: corpo, icon: 'icon-192.png', badge: 'badge.png', tag: 'taty-' + tag, renotify: true, vibrate: [80, 40, 80], data: { aba: abaId || '' } });
+  } catch (_) { /* sem notificação */ }
+}
+let filaVistos = null;
+function notifFila(l) {
+  const ids = new Set(l.map((s) => s.id));
+  if (filaVistos) {
+    const novas = l.filter((s) => !filaVistos.has(s.id));
+    if (novas.length) {
+      const s = novas[novas.length - 1];
+      notificar(novas.length > 1 ? `${novas.length} sugestões pra aprovar` : 'Sugestão pra aprovar', (s.origem_autor ? s.origem_autor + ': ' : '') + String(s.texto || '').slice(0, 140), 'fila', 'cTaty');
+    }
+  }
+  filaVistos = ids;
+}
 // ponte para a Taty ao vivo (live/taty-live.js)
 window.TatyApp = { api, toast, aplicarEstado, listarDisp: () => listarDisp(), ciclo: () => ciclo(), pararRec, ouvindo: () => ouvindo, est: () => EST, aud: () => AUD, ultimoChat: () => ultimoChat,
   apelido: () => (P && P.personalidade && P.personalidade.apelido) || 'chefe', beacon: () => ({ url: FUNC, senha: SENHA, sala: SALA }) };
