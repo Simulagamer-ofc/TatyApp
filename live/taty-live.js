@@ -24,7 +24,7 @@
   // ---------- MODO "SÓ QUANDO CHAMAR" (trava real, antes do Gemini) ----------
   // Ligado: o áudio do microfone NÃO vai pro Gemini. O reconhecimento de voz do Chrome escuta aqui no PC;
   // só quando a frase tem o nome da Taty o áudio daquela frase é enviado. Frase sem o nome é descartada aqui.
-  const NOMES = ['taty', 'tati', 'tathy', 'tatie', 'tatty', 'tatti', 'tate', 'tathi', 'tadi', 'tatiana'];
+  const NOMES = ['taty', 'tati', 'tathy', 'tatie', 'tatty', 'tatti', 'tate', 'tathi', 'tadi', 'tatiana', 'tarte', 'tache', 'tatche', 'tachi', 'tatchi', 'tady', 'thati', 'thaty'];
   const normaliza = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   function idxNome(texto) {
     const e = A.est() || {}, extra = String(e.palavras || '').split(',').map(normaliza).filter(Boolean);
@@ -33,8 +33,11 @@
     return -1;
   }
   L.idxNome = idxNome;
+  L.emConversa = () => Date.now() < conversaAte;   // usado pelos testes
   function soChamar() { const e = A.est(); return e && typeof e.soChamar === 'boolean' ? e.soChamar : !!A.aud().escuta; }
   let modoChamar = false;                      // modo com que a conexão atual foi aberta
+  let conversaAte = 0;                         // depois que ela responde (ou que chamam ela), 30 s em que não precisa repetir o nome
+  const CONVERSA_MS = 30000;
   const LIMIAR = 0.012, FIM_MS = 900;          // volume que conta como voz e silêncio que fecha a frase
   const buffer = [];                           // últimos ~12 s do microfone: { t, pcm, alto }
   let falandoDesde = 0, ultimoAlto = 0, porta = false, acionado = 0;
@@ -83,8 +86,9 @@
         if (!t) continue;
         if (idxNome(t) >= 0) {
           if (r.isFinal) { const pe = pedidoEscuta(t); if (pe !== null) api({ acao: 'escuta', on: pe ? 1 : 0 }).then((j) => { if (j && j.estado) A.aplicarEstado && A.aplicarEstado(j.estado); }).catch(() => {}); }
-          abrirPorta(t);
-        } else if (r.isFinal && !porta) { log('eu', '🔇 ' + t + '  (sem "Taty": ignorado)', true); fecharLinha(); }
+          abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS;
+        } else if (Date.now() < conversaAte) { abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS; }   // continuando a conversa
+        else if (r.isFinal && !porta) { log('eu', '🔇 ' + t + '  (sem "Taty": ignorado)', true); fecharLinha(); }
       }
     };
     sr.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { srLigado = false; toast('Libere o microfone para o reconhecimento de voz.'); } };
@@ -289,7 +293,7 @@
         eventoFalaPendente = 1;
         if (primeiro) enviarFala();
       }
-      if (sc.turnComplete) fecharTurno(true);
+      if (sc.turnComplete) { fecharTurno(true); conversaAte = Date.now() + CONVERSA_MS; }
     }
     if (m.toolCall && m.toolCall.functionCalls) ferramentas(m.toolCall.functionCalls);
     if (m.toolCallCancellation) for (const id of m.toolCallCancellation.ids || []) canceladas.add(id);
