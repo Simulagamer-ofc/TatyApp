@@ -184,9 +184,20 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     await audioEl.play().catch(() => {});
     volume();
     const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
+    if (A.acharDisp) await A.acharDisp().catch(() => {});   // o Chrome pode ter trocado o código do aparelho: reencontra pelo nome
     if (A.aud().mic) audio.deviceId = { exact: A.aud().mic };
     try { micStream = await navigator.mediaDevices.getUserMedia({ audio }); }
-    catch (e) { if (!A.aud().mic) throw e; delete audio.deviceId; micStream = await navigator.mediaDevices.getUserMedia({ audio }); toast('Não consegui abrir o microfone escolhido. Usando o padrão.'); }
+    catch (e) {
+      if (!A.aud().mic) throw e;
+      delete audio.deviceId; micStream = await navigator.mediaDevices.getUserMedia({ audio });   // padrão: com ele liberado, os nomes aparecem
+      const antes = A.aud().mic;
+      if (A.acharDisp) await A.acharDisp().catch(() => {});
+      if (A.aud().mic && A.aud().mic !== antes) {
+        try { const certo = await navigator.mediaDevices.getUserMedia({ audio: { ...audio, deviceId: { exact: A.aud().mic } } }); micStream.getTracks().forEach((t) => t.stop()); micStream = certo; }
+        catch (_) { toast('Não consegui abrir o microfone escolhido. Usando o padrão.'); }
+      } else toast('Não achei o microfone escolhido (' + (A.aud().micNome || 'desconectado') + '). Usando o padrão.');
+    }
+    if (A.aud().saida && audioEl && audioEl.setSinkId) await audioEl.setSinkId(A.aud().saida).catch(() => {});
     if (A.listarDisp) A.listarDisp();   // com o microfone liberado, os nomes das saídas aparecem
     const fonte = ctx.createMediaStreamSource(micStream);
     micNode = new AudioWorkletNode(ctx, 'mic-processor');

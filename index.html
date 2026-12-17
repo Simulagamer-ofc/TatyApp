@@ -1487,10 +1487,11 @@ async function pegarTrilha() {
   if (!AUD.mic || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { soltarTrilha(); return null; }
   if (trilha && trilha.readyState === 'live' && trilha.__mic === AUD.mic) return trilha;
   soltarTrilha();
-  try {
-    const st = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: AUD.mic }, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    trilha = st.getAudioTracks()[0]; trilha.__mic = AUD.mic; return trilha;
-  } catch (_) { toast('Não consegui abrir o microfone escolhido. Usando o padrão.'); return null; }
+  const abrir = async () => { const st = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: AUD.mic }, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); trilha = st.getAudioTracks()[0]; trilha.__mic = AUD.mic; return trilha; };
+  await acharDisp();
+  try { return await abrir(); } catch (_) { /* o código do aparelho mudou: libera o microfone padrão um instante pra ler os nomes e tenta achar pelo nome */ }
+  try { const tmp = await navigator.mediaDevices.getUserMedia({ audio: true }); const antes = AUD.mic; await acharDisp(); tmp.getTracks().forEach((t) => t.stop()); if (AUD.mic !== antes) { listarDisp(); return await abrir(); } } catch (_) { /* */ }
+  toast('Não achei o microfone escolhido (' + (AUD.micNome || 'desconectado') + '). Usando o padrão.'); return null;
 }
 function comecar() {
   if (trilha && trilha.readyState === 'live') {
@@ -1577,9 +1578,25 @@ $('aFim').oninput = () => { AUD.fim = $('aFim').value; salvarAud(); };
 $('aFim').onblur = () => { if (!listaFim().length) { AUD.fim = AUD_PAD.fim; preencherAud(); salvarAud(); } };
 $('aEspera').oninput = () => { AUD.espera = Number($('aEspera').value); $('lEspera').textContent = fmtSeg(AUD.espera); salvarAud(); };
 $('aVol').oninput = () => { AUD.vol = Number($('aVol').value); $('aVolN').textContent = AUD.vol; if (audio) audio.volume = AUD.vol / 100; salvarAud(); };
-$('aMic').onchange = () => { AUD.mic = $('aMic').value; salvarAud(); listarDisp(); if (ouvindo) { pararRec(); iniciarRec(); } };
+$('aMic').onchange = () => { AUD.mic = $('aMic').value; AUD.micNome = AUD.mic ? (($('aMic').selectedOptions[0] || {}).textContent || '') : ''; salvarAud(); listarDisp(); if (ouvindo) { pararRec(); iniciarRec(); } };
+// o Chrome pode trocar o código do aparelho de um dia pro outro (ex.: permissão "só desta vez"): reencontra pelo nome
+const nomeLimpo = (t) => String(t || '').replace(/^(Padrão|Default|Comunicação|Communications) - /, '').trim();
+async function acharDisp() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  const d = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  let mudou = false;
+  for (const [campo, nomeCampo, tipo] of [['mic', 'micNome', 'audioinput'], ['saida', 'saidaNome', 'audiooutput']]) {
+    const lista = d.filter((x) => x.kind === tipo && x.deviceId && x.deviceId !== 'default' && x.deviceId !== 'communications');
+    const atual = lista.find((x) => x.deviceId === AUD[campo]);
+    if (atual) { if (atual.label && AUD[nomeCampo] !== atual.label) { AUD[nomeCampo] = atual.label; mudou = true; } continue; }
+    if (!AUD[campo] || !AUD[nomeCampo]) continue;
+    const pelo = lista.find((x) => x.label && nomeLimpo(x.label) === nomeLimpo(AUD[nomeCampo]));
+    if (pelo) { AUD[campo] = pelo.deviceId; mudou = true; }
+  }
+  if (mudou) salvarAud();
+}
 function mudarSaida(v) {
-  AUD.saida = v || ''; salvarAud();
+  AUD.saida = v || ''; { const o = [...$('aSaida').options].find((x) => x.value === AUD.saida); AUD.saidaNome = AUD.saida && o ? o.textContent : ''; } salvarAud();
   if (audio && audio.setSinkId) audio.setSinkId(AUD.saida).catch(() => {});
   if (window.TatyLive && TatyLive.saida) TatyLive.saida(AUD.saida).then((ok) => { if (!ok) toast('Não consegui usar essa saída de áudio.'); });
   $('aSaida').value = AUD.saida; $('liveSaida').value = AUD.saida;
@@ -1588,6 +1605,7 @@ $('aSaida').onchange = () => mudarSaida($('aSaida').value);
 $('liveSaida').onchange = () => { mudarSaida($('liveSaida').value); const o = $('liveSaida').selectedOptions[0]; if (o && /cable|vb-audio|voicemeeter/i.test(o.textContent)) toast('Saindo no cabo virtual: no Discord, escolha esse cabo como microfone. Você não vai ouvir ela por aqui.'); };
 async function listarDisp() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) { $('micNome').textContent = 'Este navegador não mostra os dispositivos de áudio.'; return; }
+  await acharDisp();
   const d = await navigator.mediaDevices.enumerateDevices().catch(() => []);
   const mics = d.filter((x) => x.kind === 'audioinput'), padrao = mics.find((x) => x.deviceId === 'default') || mics[0];
   const lista = mics.filter((x) => x.deviceId && x.deviceId !== 'default' && x.deviceId !== 'communications');
@@ -1829,7 +1847,7 @@ function notifFila(l) {
   filaVistos = ids;
 }
 // ponte para a Taty ao vivo (live/taty-live.js)
-window.TatyApp = { api, toast, aplicarEstado, listarDisp: () => listarDisp(), ciclo: () => ciclo(), pararRec, ouvindo: () => ouvindo, est: () => EST, aud: () => AUD, ultimoChat: () => ultimoChat,
+window.TatyApp = { api, toast, aplicarEstado, listarDisp: () => listarDisp(), acharDisp: () => acharDisp(), ciclo: () => ciclo(), pararRec, ouvindo: () => ouvindo, est: () => EST, aud: () => AUD, ultimoChat: () => ultimoChat,
   apelido: () => (P && P.personalidade && P.personalidade.apelido) || 'chefe', beacon: () => ({ url: FUNC, senha: SENHA, sala: SALA }) };
 if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getItem('taty_sessao') || localStorage.getItem('taty_senha'); } catch (_) { return ''; } })()); entrarSalvo(); } else $('login').hidden = false;
 }
