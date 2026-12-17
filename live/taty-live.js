@@ -82,13 +82,16 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     const x = normaliza(t);
     if (/\bso\b.{0,30}\b(respond|fal|convers|escut|volt|aparec)\w*\b.{0,30}\b(quando|se)\b.{0,20}\b(cham|falar? (o )?(seu|teu) nome)/.test(x) || /\bso (quando|se) (eu )?(te )?cham/.test(x)) return true;
     if (/\b(pode|podes|volta a|libera(do)? pra)\b.{0,15}\b(fala|falar|responde|responder|conversa|conversar)\b.{0,20}\b(livre|livremente|a vontade|tudo|sempre|direto|sem eu (te )?chamar)\b/.test(x) || /\b(responde|escuta) tudo\b/.test(x)) return false;
+    if (ehFim(t)) return true;   // despedida ("era só isso", "tchau", "pode descansar"...) também volta pro só quando chamar
     return null;
   }
   // fim de papo: "era só isso", "só aquilo", "por enquanto é só", "pode descansar", "tchau"
   function ehFim(t) {
     const x = normaliza(t).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
-    return /\b(era|e) so (isso|aquilo|isso mesmo)\b|^(ta )?so (isso|aquilo)( mesmo)?( valeu| obrigado| brigado)?$|\bpor (enquanto|hoje|agora) (e|eh|era) so\b|\bpode descansar\b|\b(tchau|xau)\b|\bate (mais|depois|logo) (taty|tati)\b/.test(x);
+    return /\bera so (isso|aquilo)\b|\be so (isso|aquilo)( mesmo)?( por (enquanto|hoje|agora))?( (valeu|obrigad[oa]|brigad[oa]|taty|tati|ta|ok|pessoal|galera))*$|\be so (isso|aquilo) que eu queria\b|(^| )(ta |ok |beleza )?so (isso|aquilo)( mesmo)?( valeu| obrigad[oa]| brigad[oa])?$|\bpor (enquanto|hoje|agora) (e|eh|era) so\b|\bpode descansar\b|\b(tchau|xau)\b|\b(valeu|falou) (taty|tati|tatiana)$|\bate (mais|depois|logo)( (taty|tati))?$/.test(x);
   }
+  // avisa o servidor: daqui pra frente, só quando chamar "Taty"
+  function pedirSoChamar() { api({ acao: 'escuta', on: 1, quem: 'voz' }).then((j) => { if (j && j.estado) A.aplicarEstado && A.aplicarEstado(j.estado); }).catch(() => {}); }
   // encerra a conversa na hora: sem janela de continuação até chamarem "Taty" de novo
   function encerrarConversa(porque) {
     naoRenovar = true; conversaAte = 0;
@@ -119,7 +122,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
           if (r.isFinal) { const pe = pedidoEscuta(t); if (pe !== null) api({ acao: 'escuta', on: pe ? 1 : 0 }).then((j) => { if (j && j.estado) A.aplicarEstado && A.aplicarEstado(j.estado); }).catch(() => {}); }
           naoRenovar = false; abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS;
           if (fim) { encerrarConversa(ehFim(t) ? 'fim de papo' : 'só quando chamar'); fecharPorta(); }
-        } else if (Date.now() < conversaAte) { if (!elaFalando) { abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS; if (fim) { encerrarConversa(ehFim(t) ? 'fim de papo' : 'só quando chamar'); fecharPorta(); } } }   // continuando a conversa (enquanto ela fala, só com o nome: senão a voz dela mesma cortava a fala)
+        } else if (Date.now() < conversaAte) { if (!elaFalando) { abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS; if (fim) { encerrarConversa(ehFim(t) ? 'fim de papo' : 'só quando chamar'); fecharPorta(); pedirSoChamar(); } } }   // continuando a conversa (enquanto ela fala, só com o nome: senão a voz dela mesma cortava a fala)
         else if (r.isFinal && !porta) { log('eu', '🔇 ' + t + '  (sem "Taty": ignorado)', true); fecharLinha(); }
       }
     };
@@ -340,6 +343,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         eventoFalaPendente = 1;
         if (primeiro) enviarFala();
       }
+      if (sc.turnComplete && !modoChamar && turnoOuvi.trim() && pedidoEscuta(turnoOuvi) === true) { encerrarConversa(ehFim(turnoOuvi) ? 'fim de papo' : 'só quando chamar'); pedirSoChamar(); }   // "era só isso" na conversa livre: volta pro só quando chamar
       if (sc.turnComplete) { fecharTurno(true); if (naoRenovar) { conversaAte = 0; naoRenovar = false; } else conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); }
     }
     if (m.toolCall && m.toolCall.functionCalls) ferramentas(m.toolCall.functionCalls);
