@@ -9,7 +9,7 @@
   if (!A) return;
   const api = A.api, toast = A.toast;
   const WS_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=';
-  const L = (window.TatyLive = { ativo: false, aoFeed, ligar, desligar, texto, saida: trocarSaida });
+  const L = (window.TatyLive = { ativo: false, aoFeed, aoEvento, ligar, desligar, texto, saida: trocarSaida });
   // escolheu outra saída de áudio (fone, OBS, cabo virtual): a voz dela muda na hora, mesmo ao vivo
   async function trocarSaida(id) { if (audioEl && audioEl.setSinkId) { try { await audioEl.setSinkId(id || ''); return true; } catch (_) { return false; } } return true; }
 
@@ -19,6 +19,8 @@
   let falaAte = 0, ultimaFalaStreamer = 0, tocando = false, blocosAltos = 0, timerAbaixado = 0;
   let turnoTexto = '', turnoOuvi = '', ultimoEventoFala = 0, eventoFalaPendente = 0;
   let bloqueio = '', ultimoFeed = 0, ultimoPump = 0, cursor = -1;
+  const filaEventos = [];   // doações, bits, subs, raids… (prioridade sobre o chat)
+  let ultimoEventoFalado = 0, ultimoContexto = 0;
   const filaChat = [], porAutor = new Map(), espontAutor = new Map(), espontPlat = {}, ultimoChatPlat = {};
   let ultimoEnvioChat = 0;
   const CHAMAR = `
@@ -27,6 +29,7 @@ MODO "SÓ QUANDO CHAMAR" (agora)
 - Você ouve tudo o que o streamer fala, mas SÓ responde quando ele te chamar pelo nome ("Taty", "Tati") ou quando ele estiver claramente continuando a conversa com você logo depois da sua resposta.
 - Se ele estiver falando com o chat, com amigos, sozinho, lendo algo, cantando ou jogando, fique em SILÊNCIO TOTAL: não diga nada, nem "hum", nem "tô aqui".
 - Na dúvida se foi com você, fique quieta.
+- Exceção: mensagens "[EVENTO ...]" e "[CHAT ... chamou você]" são sempre com você: responda.
 - Quando ele se despedir ("era só isso", "tchau", "pode descansar"), dê uma despedida curtinha e volte a ficar quieta até ouvir seu nome de novo.`;
   const JEITO = `
 
@@ -329,7 +332,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 
   function receber(m, conexao, anterior) {
     if (m.setupComplete) {
-      pronto = true; tentativas = 0; renovando = false;
+      pronto = true; tentativas = 0; renovando = false; ultimoContexto = Date.now() - 235000;   // manda o contexto da live uns segundos depois de conectar
       if (anterior && anterior !== conexao) try { anterior.close(); } catch (_) {}
       status(modoChamar ? 'Ao vivo · só quando chamar "Taty"' + (pelaVoz ? ' (ela ouve e reconhece o nome)' : '') : 'Ao vivo · te escutando', 'ok');
       if (bloqueio) status(bloqueio, 'ruim');
@@ -468,7 +471,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (L.ativo || pausadaDiscord) decidirDiscord();
     if (!L.ativo) return;
     const b = bloqueado(j.estado);
-    if (b && !bloqueio) { limparAudio(); fecharTurno(false); filaChat.length = 0; evento({ tipo: 'interrompida' }); if (ws && ws.readyState === 1) ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); }
+    if (b && !bloqueio) { limparAudio(); fecharTurno(false); filaChat.length = 0; filaEventos.length = 0; evento({ tipo: 'interrompida' }); if (ws && ws.readyState === 1) ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); }
     if (b !== bloqueio) { bloqueio = b; if (b) fecharPorta(); status(b || (pronto ? (modoChamar ? 'Ao vivo · só quando chamar "Taty"' : 'Ao vivo · te escutando') : 'Conectando…'), b ? 'ruim' : pronto ? 'ok' : ''); }
     conferirModo();
     volume();
@@ -508,8 +511,36 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     while (filaChat.length > 4) { const i = filaChat.findIndex((x) => !x.chamou); filaChat.splice(i >= 0 ? i : 0, 1); }
   }
   function livre() { const agora = Date.now(); return pronto && !bloqueio && agora > falaAte + 700 && agora - ultimaFalaStreamer > 2500 && !turnoOuvi; }
+  // evento novo: entra na fila por prioridade (monetização primeiro); a Taty agradece quando o streamer não estiver falando
+  function aoEvento(ev) {
+    if (!L.ativo || bloqueio || !ev) return;
+    filaEventos.push(ev);
+    filaEventos.sort((a, b) => (a.prioridade || 3) - (b.prioridade || 3) || a.em - b.em);
+    while (filaEventos.length > 6) filaEventos.pop();   // rajada enorme: fica com os mais importantes
+  }
+  function linhaEvento(ev) {
+    const F = window.TatyEventos && window.TatyEventos.frase ? window.TatyEventos.frase(ev) : ev.nome + ' ' + ev.tipo;
+    const msg = String(ev.mensagem || '').replace(/\b[A-Za-z]+\d+\b/g, '').replace(/\s{2,}/g, ' ').trim();
+    return `[EVENTO ${String(ev.tipo).toUpperCase()}${ev.teste ? ' · TESTE' : ''}] ${F}.${msg && ev.tipo !== 'resgate' ? ` Mensagem: "${msg.slice(0, 160)}".` : ''} Agradeça em uma frase curta e natural, pelo nome.`;
+  }
+  // estado atual da transmissão (título, jogo, tempo, espectadores, métricas da sessão): entra de leve, sem pedir resposta
+  async function injetarContexto() {
+    ultimoContexto = Date.now();
+    const j = await api({ acao: 'contexto_live' }).catch(() => null);
+    if (!j || !j.ok || !j.texto || !ws || ws.readyState !== 1 || !pronto) return;
+    ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[CONTEXTO DA LIVE agora — só para você saber, não responda]\n' + j.texto }] }], turnComplete: false } }));
+  }
   function pump() {
     const agora = Date.now();
+    if (L.ativo && pronto && livre() && agora - ultimoContexto > 240000) injetarContexto();   // a cada 4 min (e logo ao conectar)
+    for (let i = filaEventos.length - 1; i >= 0; i--) if (agora - filaEventos[i].em > (filaEventos[i].prioridade === 1 ? 120000 : 45000)) filaEventos.splice(i, 1);
+    if (filaEventos.length && L.ativo && livre() && ws && ws.readyState === 1 && agora - ultimoEventoFalado > 6000) {
+      const ev = filaEventos.shift();
+      ultimoEventoFalado = agora; falaAte = agora + 1500;
+      ws.send(JSON.stringify({ realtimeInput: { text: linhaEvento(ev) } }));
+      log('chat', '🎉 ' + (window.TatyEventos && window.TatyEventos.frase ? window.TatyEventos.frase(ev) : ev.tipo), true); fecharLinha();
+      return;   // um por vez: o chat espera a próxima volta
+    }
     for (let i = filaChat.length - 1; i >= 0; i--) if (agora - filaChat[i].em > (filaChat[i].chamou ? 60000 : 30000)) filaChat.splice(i, 1);
     if (!filaChat.length || !L.ativo || !livre() || !ws || ws.readyState !== 1) return;
     const i = filaChat.findIndex((x) => x.chamou);
@@ -536,7 +567,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (!L.ativo) return;
     L.ativo = false; pronto = false; botao();
     const w = ws; ws = null; try { w && w.close(); } catch (_) {}
-    limparAudio(); desligarSR(); porta = false; buffer.length = 0; soltarMic(); filaChat.length = 0; fecharTurno(false);
+    limparAudio(); desligarSR(); porta = false; buffer.length = 0; soltarMic(); filaChat.length = 0; filaEventos.length = 0; ultimoContexto = 0; fecharTurno(false);
     evento({ tipo: 'interrompida' });
     api({ acao: 'feed', desde: A.ultimoChat(), vozpc: '0' }).catch(() => {});
     status('Desligada');

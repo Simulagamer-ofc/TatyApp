@@ -568,6 +568,16 @@ body.emerg #faixa{display:flex}
       <ul id="testeLista" class="teste"></ul>
     </div>
     <div class="card">
+      <h2>Eventos da live</h2>
+      <p class="muted">Doações, bits, subs, presentes, raids, follows e resgates chegam na hora pelo StreamElements: a Taty agradece por voz (sem atropelar você) e reage no overlay.</p>
+      <p id="seStatus" class="muted">StreamElements: desligado</p>
+      <p id="seUltimo" class="muted"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="seSimTipo"><option value="doacao">Doação (R$ 10)</option><option value="bits">Bits (100)</option><option value="sub">Sub (3 meses)</option><option value="presente">Chuva de 5 subs</option><option value="raid">Raid (25)</option><option value="follow">Follow</option><option value="resgate">Resgate de pontos</option></select>
+        <button class="g s" id="btnSimular">Simular evento</button>
+      </div>
+    </div>
+    <div class="card">
       <h2>Resumo da última live</h2>
       <p class="muted">Quando a live acaba, a Taty monta um resumo pronto pra postar no Discord.</p>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button class="g" id="btnResumo">Ver resumo</button><button class="g" id="btnResumoCp" hidden>Copiar</button></div>
@@ -835,10 +845,11 @@ async function entrar() {
     $('login').hidden = true; $('app').hidden = false;
     preencher(); SALVO = JSON.stringify(P); rota(); altura(); status(); ciclo(); topo();
     $('conectando').hidden = true; senhaJaValeu = true;
+    if (window.TatyEventos) TatyEventos.ligar();   // eventos ao vivo do StreamElements (doações, bits, subs, raids…)
     return true;
   } catch (e) { ultimoErroEntrar = e && e.message === 'senha' ? 'senha' : 'rede'; return false; }
 }
-function sair() { apagarSessao(); SENHA = ''; senhaJaValeu = false; $('app').hidden = true; $('conectando').hidden = true; $('login').hidden = false; }
+function sair() { if (window.TatyEventos) TatyEventos.desligar(); apagarSessao(); SENHA = ''; senhaJaValeu = false; $('app').hidden = true; $('conectando').hidden = true; $('login').hidden = false; }
 // abriu o painel com a senha salva: entra direto; se o servidor demorar, fica tentando (sem pedir a senha de novo)
 let tentandoEntrar = 0;
 async function entrarSalvo() {
@@ -1806,7 +1817,7 @@ async function testarTudo() {
   const lS = item('srv', 'Servidor da Taty (sg-ia)'), lV = item('voz', 'Voz ao vivo (Gemini Live)');
   const nomes = { twitch_bot: 'Twitch · conta da Taty', twitch_dono: 'Twitch · sua conta', youtube_bot: 'YouTube · conta da Taty', youtube_dono: 'YouTube · sua conta' };
   const lc = Object.fromEntries(Object.entries(nomes).map(([k, v]) => [k, item(k, v)]));
-  const lD = item('disc', 'Taty do Discord (programa no PC)'), lO = item('obs', 'Overlay do OBS (frase de teste)');
+  const lD = item('disc', 'Taty do Discord (programa no PC)'), lO = item('obs', 'Overlay do OBS (frase de teste)'), lE = item('se', 'Eventos (StreamElements)');
   const t0 = Date.now();
   const sv = api({ acao: 'testar' }).catch(() => null).then(async (j) => {
     if (!j || !('servidor' in j)) {                 // servidor ainda na versão anterior: confere do jeito antigo
@@ -1817,7 +1828,8 @@ async function testarTudo() {
     marca(lS, !!j.ok, j.ok ? `respondeu em ${((Date.now() - t0) / 1000).toFixed(1)} s` : 'sem resposta');
     marca(lV, !!j.voz, j.voz ? '' : (j.vozErro || 'o Google não liberou'));
     for (const k of Object.keys(nomes)) { const c = (j.contas || {})[k] || {}; marca(lc[k], !!c.ok, c.texto || ''); }
-  }).catch(() => { marca(lS, false, 'sem conexão'); marca(lV, false); for (const k of Object.keys(nomes)) marca(lc[k], false); });
+    const se = j.streamelements; marca(lE, !!(se && se.ok), se ? (se.ok ? se.texto + (window.TatyEventos && TatyEventos.ligado ? ' · tempo real ligado' : '') : se.texto) : 'servidor sem esse teste (cole o servidor novo)');
+  }).catch(() => { marca(lS, false, 'sem conexão'); marca(lV, false); marca(lE, false); for (const k of Object.keys(nomes)) marca(lc[k], false); });
   const dc = (async () => {
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 2500);
     try { const e = await (await fetch('http://127.0.0.1:18788/estado', { signal: ctl.signal, cache: 'no-store' })).json(); marca(lD, true, e.naCall ? `na call ${e.canal || ''}${e.livre ? ' (conversa livre)' : ''}` : 'aberto, fora da call'); }
@@ -1827,6 +1839,7 @@ async function testarTudo() {
   await Promise.all([sv, dc, ov]); bt.disabled = false;
 }
 $('btnTestar').onclick = testarTudo;
+$('btnSimular').onclick = () => { if (!window.TatyEventos || !TatyEventos.simular($('seSimTipo').value)) return toast('Não consegui simular.'); toast('Evento de teste enviado: veja o overlay' + (window.TatyLive && TatyLive.ativo ? ' e ouça a Taty.' : '. (Ligue a Taty ao vivo para ela agradecer por voz.)')); };
 // ---------- resumo pós-live (pra postar no Discord) ----------
 $('btnResumo').onclick = async () => {
   const bt = $('btnResumo'); bt.disabled = true;
@@ -1852,6 +1865,7 @@ window.TatyApp = { api, toast, aplicarEstado, listarDisp: () => listarDisp(), ac
 if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getItem('taty_sessao') || localStorage.getItem('taty_senha'); } catch (_) { return ''; } })()); entrarSalvo(); } else $('login').hidden = false;
 }
 </script>
+<script src="live/eventos-live.js"></script>
 <script src="live/taty-live.js"></script>
 </body>
 </html>
