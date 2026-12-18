@@ -21,6 +21,13 @@
   let bloqueio = '', ultimoFeed = 0, ultimoPump = 0, cursor = -1;
   const filaChat = [], porAutor = new Map(), espontAutor = new Map(), espontPlat = {}, ultimoChatPlat = {};
   let ultimoEnvioChat = 0;
+  const CHAMAR = `
+
+MODO "SÓ QUANDO CHAMAR" (agora)
+- Você ouve tudo o que o streamer fala, mas SÓ responde quando ele te chamar pelo nome ("Taty", "Tati") ou quando ele estiver claramente continuando a conversa com você logo depois da sua resposta.
+- Se ele estiver falando com o chat, com amigos, sozinho, lendo algo, cantando ou jogando, fique em SILÊNCIO TOTAL: não diga nada, nem "hum", nem "tô aqui".
+- Na dúvida se foi com você, fique quieta.
+- Quando ele se despedir ("era só isso", "tchau", "pode descansar"), dê uma despedida curtinha e volte a ficar quieta até ouvir seu nome de novo.`;
   const JEITO = `
 
 COMO CONVERSAR (vale mais que qualquer costume de assistente)
@@ -46,6 +53,9 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   L.portaTeste = (fechar) => { if (fechar) fecharPorta(); return porta; };   // usado pelos testes
   function soChamar() { const e = A.est(); return e && typeof e.soChamar === 'boolean' ? e.soChamar : !!A.aud().escuta; }
   let modoChamar = false;                      // modo com que a conexão atual foi aberta
+  let pelaVoz = false;                         // só quando chamar, do jeito novo: o Gemini ouve tudo e reconhece o nome (sem mutar o microfone)
+  let proativo = true;                         // o Google aceita ela decidir ficar quieta? (se recusar, volta pro jeito antigo)
+  let turnoMudo = false;                       // ela tentou responder sem ser chamada: essa resposta não sai
   let naoRenovar = false;   // "era só isso" / "só volta quando eu chamar": a despedida dela não reabre a conversa
   let conversaAte = 0;                         // depois que ela responde (ou que chamam ela), 30 s em que não precisa repetir o nome
   const CONVERSA_MS = 60000;   // 1 minuto de conversa sem precisar repetir o nome
@@ -233,7 +243,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     const agora = Date.now();
     if (agora - ultimoPump > 300) { ultimoPump = agora; pump(); if (eventoFalaPendente && agora - ultimoEventoFala > 1500) enviarFala(); }
     if (L.ativo && agora - ultimoFeed > 2000) { ultimoFeed = agora; A.ciclo(); }
-    if (modoChamar) {
+    if (modoChamar && !pelaVoz) {
       guardar(pcm, rms);
       if (!pronto || bloqueio || !ws || ws.readyState !== 1 || !porta) return;   // porta fechada: nada vai pro Gemini
       enviarBloco(pcm);
@@ -242,7 +252,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (!pronto || bloqueio || !ws || ws.readyState !== 1) return;
       enviarBloco(pcm);
     }
-    if (tocando && rms > 0.045 && (!modoChamar || porta)) { if (++blocosAltos >= 3) abaixar(); } else blocosAltos = 0;   // no modo chamar, o eco dela não abaixa a própria voz   // barge-in: abaixa a voz dela na hora
+    if (tocando && rms > 0.045 && (!modoChamar || porta || (pelaVoz && Date.now() < conversaAte))) { if (++blocosAltos >= 3) abaixar(); } else blocosAltos = 0;   // no modo chamar, o eco dela não abaixa a própria voz   // barge-in: abaixa a voz dela na hora
   }
 
   // ---------- conexão com o Gemini ----------
@@ -269,8 +279,8 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 
   function conectar(token) {
     const modelo = setup.modelos[modeloIdx] || setup.modelos[0];
-    modoChamar = soChamar(); porta = false;
-    if (modoChamar) ligarSR(); else desligarSR();
+    modoChamar = soChamar(); porta = false; pelaVoz = modoChamar && proativo; turnoMudo = false;
+    if (modoChamar && !pelaVoz) ligarSR(); else desligarSR();
     const meu = new WebSocket(WS_URL + token);
     const anterior = ws;
     ws = meu; pronto = false;
@@ -278,12 +288,13 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       meu.send(JSON.stringify({ setup: {
         model: 'models/' + modelo,
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: setup.voz } } } },
-        systemInstruction: { parts: [{ text: setup.sistema + JEITO }], role: 'user' },
+        systemInstruction: { parts: [{ text: setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') }], role: 'user' },
         tools: setup.ferramentas,
         inputAudioTranscription: {}, outputAudioTranscription: {},
         contextWindowCompression: { slidingWindow: {} },
         sessionResumption: handle ? { handle } : {},
-        ...(modoChamar ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } } : {}),
+        ...(modoChamar && !pelaVoz ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } } : {}),
+        ...(pelaVoz ? { proactivity: { proactiveAudio: true } } : {}),   // ela ouve tudo e decide ficar quieta quando não é com ela
       } }));
     };
     meu.onmessage = async (e) => {
@@ -298,6 +309,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       const eraPronto = pronto; pronto = false;
       if (!eraPronto && handle && tentativas >= 1) handle = null;   // a sessão antiga não aceitou o jeito novo de ouvir: começa uma nova
       console.warn('[Taty ao vivo] conexão fechada', e.code, e.reason);
+      if (/proactiv/i.test(e.reason || '') && proativo) { proativo = false; reconectar(0); return; }   // sem esse recurso: volta pro jeito antigo (reconhecedor do Chrome)
       if (!eraPronto && /model|not found|not supported|unsupported/i.test(e.reason || '') && modeloIdx + 1 < setup.modelos.length) { modeloIdx++; reconectar(0); return; }
       reconectar(eraPronto ? 300 : 1500, e.reason);
     };
@@ -319,33 +331,43 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (m.setupComplete) {
       pronto = true; tentativas = 0; renovando = false;
       if (anterior && anterior !== conexao) try { anterior.close(); } catch (_) {}
-      status(modoChamar ? 'Ao vivo · só quando chamar "Taty"' : 'Ao vivo · te escutando', 'ok');
+      status(modoChamar ? 'Ao vivo · só quando chamar "Taty"' + (pelaVoz ? ' (ela ouve e reconhece o nome)' : '') : 'Ao vivo · te escutando', 'ok');
       if (bloqueio) status(bloqueio, 'ruim');
     }
     const sc = m.serverContent;
     if (sc) {
       if (sc.interrupted) { limparAudio(); fecharTurno(false); evento({ tipo: 'interrompida' }); if (!naoRenovar) conversaAte = Date.now() + CONVERSA_MS; }   // cortada: dá pra continuar sem repetir o nome
+      if (sc.inputTranscription && sc.inputTranscription.text) {
+        ultimaFalaStreamer = Date.now();
+        if (!turnoOuvi) evento({ tipo: 'ouvindo' });
+        const ouvido = limparOuvido(sc.inputTranscription.text);
+        if (ouvido) { turnoOuvi += ouvido; log('eu', ouvido); if (pelaVoz && idxNome(turnoOuvi) >= 0) { naoRenovar = false; conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); } }   // chamou "Taty": abre a conversa
+      }
+      // jeito novo do só quando chamar: se ela for responder sem ter sido chamada (e fora da conversa), essa resposta não sai
+      if (pelaVoz && !turnoMudo && !turnoTexto && sc.modelTurn && Date.now() > conversaAte && turnoOuvi.trim() && idxNome(turnoOuvi) < 0) {
+        turnoMudo = true; log('eu', '🔇 ' + turnoOuvi.trim().slice(-120) + '  (sem "Taty": ignorado)', true); fecharLinha();
+      }
       for (const part of (sc.modelTurn && sc.modelTurn.parts) || []) {
         const d = part.inlineData;
         if (!d || !d.data || !/^audio\//.test(d.mimeType || '')) continue;
-        if (bloqueio) continue;                                   // PARAR TUDO / Silenciar: a voz não sai
+        if (bloqueio || turnoMudo) continue;                      // PARAR TUDO / Silenciar / não era com ela: a voz não sai
         const buf = deB64(d.data);
         falaAte = Math.max(Date.now(), falaAte) + (buf.byteLength / 2 / 24000) * 1000;
         volume(); player.port.postMessage(buf, [buf]);
         if (!naoRenovar) conversaAte = Math.max(conversaAte, falaAte + CONVERSA_MS);   // o minuto conta a partir do fim da fala dela
       }
-      if (sc.inputTranscription && sc.inputTranscription.text) {
-        ultimaFalaStreamer = Date.now();
-        if (!turnoOuvi) evento({ tipo: 'ouvindo' });
-        const ouvido = limparOuvido(sc.inputTranscription.text);
-        if (ouvido) { turnoOuvi += ouvido; log('eu', ouvido); }
-      }
-      if (sc.outputTranscription && sc.outputTranscription.text && !bloqueio) {
+      if (sc.outputTranscription && sc.outputTranscription.text && !bloqueio && !turnoMudo) {
         const primeiro = !turnoTexto;
         turnoTexto += sc.outputTranscription.text; log('taty', sc.outputTranscription.text);
         eventoFalaPendente = 1;
         if (primeiro) enviarFala();
       }
+      if (sc.turnComplete && pelaVoz && turnoOuvi.trim()) {   // no jeito novo, quem ouve o pedido é o próprio Gemini
+        const pe = pedidoEscuta(turnoOuvi);
+        if (pe === true && (idxNome(turnoOuvi) >= 0 || Date.now() < conversaAte || turnoMudo === false)) encerrarConversa(ehFim(turnoOuvi) ? 'fim de papo' : 'só quando chamar');
+        else if (pe === false && idxNome(turnoOuvi) >= 0) api({ acao: 'escuta', on: 0, quem: 'voz' }).then((j) => { if (j && j.estado) A.aplicarEstado && A.aplicarEstado(j.estado); }).catch(() => {});
+      }
+      if (sc.turnComplete) turnoMudo = false;
       if (sc.turnComplete && !modoChamar && turnoOuvi.trim() && pedidoEscuta(turnoOuvi) === true) { encerrarConversa(ehFim(turnoOuvi) ? 'fim de papo' : 'só quando chamar'); pedirSoChamar(); }   // "era só isso" na conversa livre: volta pro só quando chamar
       if (sc.turnComplete) { fecharTurno(true); if (naoRenovar) { conversaAte = 0; naoRenovar = false; } else conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); }
     }
