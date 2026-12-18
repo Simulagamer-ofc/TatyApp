@@ -84,6 +84,96 @@ async function carregar(src){
   fig = f;
   MPAD = Math.round(FH * .12); MW = Math.round(FW * 1.5); MH = FH + MPAD;
   mesa = document.createElement('canvas'); mesa.width = MW; mesa.height = MH; mctx = mesa.getContext('2d');
+  prepararRosto(c, x0, y0, k, im.naturalWidth, im.naturalHeight);
+}
+
+// ---------- rosto vivo (estilo Muse): piscar e boca falando, desenhados na imagem original em alta resolução ----------
+// Pontos medidos na imagem da Taty (taty/personagem.png, 584×1738). Outra imagem = sem rosto (ou ?rosto=0 para desligar).
+const ROSTO_PADRAO = {
+  w: 584, h: 1738, area: [180, 100, 200, 150],
+  olhos: [{ cx: 234.5, cy: 137, rx: 20, ry: 9.5, ang: .30 }, { cx: 315.5, cy: 151.5, rx: 19.5, ry: 9, ang: -.25 }],
+  boca: { x0: 237, x1: 290, meio: 263.5, meia: 26.5, labio: 14 },
+};
+let R = null;     // dados do rosto já prontos para o quadro
+function prepararRosto(fonte, x0, y0, k, nw, nh){
+  const cfg = ROSTO_PADRAO;
+  if (P.get('rosto') === '0' || nw !== cfg.w || nh !== cfg.h) { figV = fig; return; }
+  figV = document.createElement('canvas'); figV.width = FW; figV.height = FH;
+  const vg = figV.getContext('2d'); vg.drawImage(fig, 0, 0);
+  // retângulo da cabeça em px inteiros da figura pequena, e o mesmo pedaço na imagem grande (mesma escala = sem emenda)
+  const [ax, ay, aw, ah] = cfg.area;
+  const fx = Math.floor((ax - x0) * k), fy = Math.floor((ay - y0) * k), fx1 = Math.ceil((ax + aw - x0) * k), fy1 = Math.ceil((ay + ah - y0) * k);
+  const sx = fx / k + x0, sy = fy / k + y0, sw = (fx1 - fx) / k, sh = (fy1 - fy) / k;
+  const rw = document.createElement('canvas'); rw.width = Math.ceil(sw); rw.height = Math.ceil(sh);
+  R = { fonte, vg, rw, rg: rw.getContext('2d'), fx, fy, fw: fx1 - fx, fh: fy1 - fy, sx, sy, sw, sh, cfg };
+  vg.imageSmoothingQuality = 'high';
+}
+let figV = null;
+function linhaBoca(x){ const b = ROSTO_PADRAO.boca, u = (x - b.meio) / b.meia; return 205.5 + (x - b.x0) * .18 + 2.9 * Math.max(0, 1 - u * u); }
+function corMedia(g, x, y, r){ const d = g.getImageData(Math.round(x - r), Math.round(y - r), 2 * r + 1, 2 * r + 1).data; let c = [0, 0, 0], n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { c[0] += d[i]; c[1] += d[i + 1]; c[2] += d[i + 2]; n++; } return n ? c.map((v) => Math.round(v / n)) : [200, 150, 130]; }
+function coresPalpebra(){   // cor da pele em volta de cada olho, tirada da própria imagem
+  const g = R.fonte.getContext('2d');
+  for (const o of R.cfg.olhos) {
+    const nx = -Math.sin(o.ang), ny = Math.cos(o.ang);       // direção "pra baixo" do olho
+    const cima = corMedia(g, o.cx - nx * (o.ry + 5), o.cy - ny * (o.ry + 5), 2), baixo = corMedia(g, o.cx + nx * (o.ry + 9), o.cy + ny * (o.ry + 9), 3);
+    const mix = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t));
+    o.c0 = `rgb(${mix(cima, baixo, .35)})`; o.c1 = `rgb(${mix(cima, baixo, .75)})`; o.c2 = `rgb(${mix(baixo, [120, 70, 60], .18)})`;
+  }
+}
+function palpebra(g, o, b){
+  if (b < .03) return;
+  if (!o.c0) coresPalpebra();
+  const rx = o.rx, topo = o.ry + 2.5;
+  const e = -o.ry + (o.ry * 1.6) * b;                         // onde passa a borda da pálpebra no meio (fechada = curva "‿" pra baixo)
+  g.save(); g.translate(o.cx - R.sx, o.cy - R.sy); g.rotate(o.ang);
+  const gr = g.createLinearGradient(0, -topo, 0, Math.max(e, 0) + 2);
+  gr.addColorStop(0, o.c0); gr.addColorStop(.6, o.c1); gr.addColorStop(1, o.c2);
+  g.fillStyle = gr; g.filter = 'blur(0.9px)';                 // borda macia: some na pele
+  g.beginPath(); g.moveTo(-rx - 1.5, 0); g.ellipse(0, 0, rx + 1.5, topo, 0, Math.PI, 0, false);
+  g.quadraticCurveTo(0, 2 * e + 1.5, -rx - 1.5, 0); g.closePath(); g.fill();
+  g.filter = 'none';
+  g.strokeStyle = `rgba(20,11,10,${Math.min(1, b * 2.2).toFixed(3)})`; g.lineCap = 'round';   // linha dos cílios, mais grossa no canto de fora
+  g.lineWidth = 1.4 + 1.8 * b; g.beginPath(); g.moveTo(-rx + 1, .5); g.quadraticCurveTo(0, 2 * e + .5, rx - 1, .5); g.stroke();
+  g.restore();
+}
+function boca(g, abre){
+  const b = ROSTO_PADRAO.boca, s0 = abre * 7.5;               // abertura máxima ≈ metade do lábio
+  if (s0 < .25) return;
+  const ox = R.sx, oy = R.sy;
+  // fundo da boca (escuro) com um fio de dentes quando abre mais
+  g.fillStyle = 'rgb(58,12,16)'; g.beginPath();
+  for (let x = b.x0; x <= b.x1; x++) { const u = (x - b.meio) / b.meia, s = s0 * Math.pow(Math.max(0, 1 - u * u), .8); g.lineTo(x - ox, linhaBoca(x) - 1 - oy); }
+  for (let x = b.x1; x >= b.x0; x--) { const u = (x - b.meio) / b.meia, s = s0 * Math.pow(Math.max(0, 1 - u * u), .8); g.lineTo(x - ox, linhaBoca(x) + s + .5 - oy); }
+  g.closePath(); g.fill();
+  if (s0 > 3) { g.fillStyle = 'rgba(236,224,218,.55)'; for (let x = b.meio - 11; x <= b.meio + 11; x++) { const u = (x - b.meio) / b.meia; g.fillRect(x - ox, linhaBoca(x) - oy, 1, Math.min(2.4, s0 * .3) * (1 - u * u * 1.6)); } }
+  // lábio de baixo desce (coluna a coluna, mais no meio, nada nos cantos)
+  for (let x = b.x0; x <= b.x1; x++) {
+    const u = (x - b.meio) / b.meia, f = Math.max(0, 1 - u * u), s = s0 * Math.pow(f, .8);
+    if (s < .2) continue;
+    const y0 = linhaBoca(x) + .6, alt = b.labio * Math.pow(f, .7) + 4;
+    g.drawImage(R.fonte, x, y0, 1, alt, x - ox, y0 + s - oy, 1, alt);
+  }
+}
+function rostoQuadro(pisca, abre){
+  if (!R) return;
+  const g = R.rg;
+  g.clearRect(0, 0, R.rw.width, R.rw.height);
+  g.drawImage(R.fonte, R.sx, R.sy, R.sw, R.sh, 0, 0, R.sw, R.sh);
+  palpebra(g, R.cfg.olhos[0], pisca); palpebra(g, R.cfg.olhos[1], pisca);
+  boca(g, abre);
+  R.vg.clearRect(R.fx, R.fy, R.fw, R.fh);
+  R.vg.drawImage(R.rw, 0, 0, R.sw, R.sh, R.fx, R.fy, R.fw, R.fh);
+}
+// piscar: rápido (fecha ~70 ms, abre ~110 ms), intervalo natural, às vezes duas seguidas
+let piscaIni = 0, proxPisca = performance.now() + 1500, piscaDupla = false, bocaV = 0, bocaExtra = 0;
+function valorPisca(agora, est){
+  if (agora > proxPisca) { piscaIni = agora; const dupla = !piscaDupla && Math.random() < .18; piscaDupla = dupla;
+    proxPisca = agora + (dupla ? 260 : (est === 'falando' ? 1800 : 2600) + Math.random() * 3600); }
+  const t = agora - piscaIni; let b = 0;
+  if (t < 70) b = t / 70; else if (t < 180) b = 1 - (t - 70) / 110;
+  b = b * b * (3 - 2 * b);
+  const pesado = est === 'pensando' ? .32 : 0;               // pensando: olhar meio baixo
+  return Math.max(b, pesado * M.pensar.v);
 }
 
 // ---------- molas: toda mudança chega com aceleração e freio (nada pula de um valor pro outro) ----------
@@ -97,7 +187,10 @@ const M = {
   amassa: mola(0, 260, 14),       // squash & stretch (+ amassa, - estica)
   inclina: mola(0, 14, 7),        // variação de foco no repouso (graus)
   passo: mola(0, 20, 9),          // 0 parada .. 1 andando
+  aceno: mola(0, 90, 15),          // cabeça concorda (ouvindo / ênfase)
+  gesto: mola(0, 60, 10),         // inclinação rápida da cabeça (graus) conforme o tom
 };
+let proxAceno = 0, proxGesto = 0;
 let fase = Math.random() * 100, faseAndar = 0, energia = 0, energiaAlvo = 0, brilhoEvento = 0;
 
 // ---------- estados (vindos do Comando Live / servidor) ----------
@@ -115,7 +208,14 @@ function quadro(t){
   energiaAlvo = est === 'falando' ? Math.max(0, .45 + .3 * Math.sin(fase * 9.4) * Math.sin(fase * 3.1 + 1) + .25 * Math.sin(fase * 23.7 + Math.sin(fase * 2))) * (Math.random() < dt * 1.2 ? .25 : 1) : 0;
   energia += (energiaAlvo - energia) * Math.min(1, dt * 14);
   andarPasso(dt);
+  gestos(est);
   for (const k in M) passoMola(M[k], dt);
+  // boca: sílabas (abre/fecha 4–7×/s), mais aberta com mais energia; evento = "uau" rápido
+  const silaba = Math.max(0, Math.sin(fase * 15.5 + Math.sin(fase * 4.3) * 1.7)) * .7 + Math.max(0, Math.sin(fase * 9.1 + 2)) * .3;
+  const bocaAlvo = Math.min(1, M.falar.v * energia * (.35 + .9 * silaba) + bocaExtra);
+  bocaV += (bocaAlvo - bocaV) * Math.min(1, dt * (bocaAlvo > bocaV ? 28 : 16));
+  bocaExtra = Math.max(0, bocaExtra - dt * 1.4);
+  rostoQuadro(valorPisca(t, est), bocaV);
   brilhoEvento = Math.max(0, brilhoEvento - dt * .7);
   if (Date.now() > balaoAte && balaoAte && !falando) { balao.classList.remove('on'); balaoAte = 0; }
 
@@ -131,7 +231,7 @@ function desenhar(){
   const sy = 1 + VIVO * (resp * .007 + fa * energia * .012) + o * .02 - am * .06;   // respira / fala / chega mais perto / amassa no pulo
   const sx = 1 - VIVO * fa * energia * .005 + o * .02 + am * .045;
   const bob = an * Math.abs(Math.sin(faseAndar)) * ALT * .022;                 // sobe e desce dos passos
-  const rot = (VIVO * (Math.sin(fase * .31) * .35 + an * Math.sin(faseAndar) * 1.2) + M.inclina.v + o * 1.1 + pe * -2.2) * Math.PI / 180;
+  const rot = (VIVO * (Math.sin(fase * .31) * .35 + an * Math.sin(faseAndar) * 1.2) + M.inclina.v + o * 1.1 + pe * -2.2 + M.gesto.v * .25) * Math.PI / 180;
   const cx = M.x.v, base = CHAO + pulo - bob;
   const olhar = M.olhar.v;                                                     // -1..1 (vira de lado)
   // sombra de contato (encolhe quando ela sobe)
@@ -156,7 +256,8 @@ function desenhar(){
              + pe * Math.max(0, h - .7) * ALT * -.05;                                  // pensando: cabeça de lado
     let dy = 0;
     if (h > .72) dy = -fa * energia * ALT * .012 * ((h - .72) / .28) - pe * Math.max(0, h - .8) * ALT * .02;   // cabeça acompanha a fala
-    mctx.drawImage(fig, 0, y0, FW, tira + 1.2, (MW - FW) / 2 + dx, MPAD + y0 + dy, FW, tira + 1.2);   // +1,2 px de sobra: sem emenda entre tiras
+    if (h > .76) { const q = (h - .76) / .24; dy += M.aceno.v * ALT * .016 * q; dx += M.aceno.v * ALT * .006 * q + M.gesto.v * ALT * .004 * q; }   // aceno e gesto só na cabeça
+    mctx.drawImage(figV || fig, 0, y0, FW, tira + 1.2, (MW - FW) / 2 + dx, MPAD + y0 + dy, FW, tira + 1.2);   // +1,2 px de sobra: sem emenda entre tiras
   }
   ctx.shadowColor = cor; ctx.shadowBlur = 6 + forca * 18;   // brilho neon: uma vez, na silhueta inteira
   ctx.drawImage(mesa, -MW / 2, -MH);
@@ -205,6 +306,27 @@ function andarPasso(dt){
   if (livre && Date.now() > proxVaria) { proxVaria = Date.now() + 25000 + Math.random() * 20000; M.inclina.alvo = (Math.random() < .5 ? -1 : 1) * (1.2 + Math.random()); setTimeout(() => { M.inclina.alvo = 0; }, 2600 + Math.random() * 1800); }
 }
 
+// ---------- gestos (estilo Muse): concorda enquanto escuta, dá ênfase enquanto fala ----------
+function gestos(est){
+  const agora = Date.now();
+  if (est === 'ouvindo' && agora > proxAceno) {                // "uhum": um ou dois acenos curtos, de tempos em tempos
+    if (proxAceno) { acenar(.32); if (Math.random() < .45) setTimeout(() => acenar(.22), 520); }
+    proxAceno = agora + 1700 + Math.random() * 2300;
+  } else if (est !== 'ouvindo') proxAceno = agora + 600;
+  if (est === 'falando' && agora > proxGesto) {                // ênfase: aceno ou inclinadinha nas palavras fortes
+    if (energia > .45) { if (Math.random() < .55) acenar(.22); else M.gesto.vel += (Math.random() < .5 ? -1 : 1) * 22 * VIVO; }
+    proxGesto = agora + 900 + Math.random() * 1600;
+  }
+}
+function acenar(q){ M.aceno.alvo = q * VIVO; setTimeout(() => { M.aceno.alvo = 0; }, 210); }
+let tomVisto = '';
+function tomDaFala(t){                                         // pergunta = inclina a cabeça; exclamação = pulinho
+  const fim = t.slice(-3);
+  if (fim === tomVisto) return; tomVisto = fim;
+  if (/\?\s*$/.test(t)) { M.gesto.alvo = (M.olhar.v >= 0 ? 1 : -1) * 6 * VIVO; setTimeout(() => { M.gesto.alvo = 0; }, 1500); }
+  else if (/!\s*$/.test(t)) { M.amassa.vel -= 2.5; setTimeout(() => { M.pulo.vel -= ALT * .7 * VIVO; }, 90); }
+}
+
 // ---------- balão ----------
 function mostrarBalao(html, ms){ balao.innerHTML = html; balao.classList.add('on'); balaoAte = ms ? Date.now() + ms : 0; }
 function esconderBalao(){ balao.classList.remove('on'); balaoAte = 0; }
@@ -217,7 +339,7 @@ const TEXTO_EVENTO = { follow: (q) => `Valeu pelo follow, ${q}!`, sub: (q, v) =>
   superchat: (q) => `Super Chat do ${q}! Valeu!`, membro: (q) => `${q} virou membro! Bem-vindo!`, inscrito: (q) => `Valeu pela inscrição, ${q}!`, resgate: (q) => `${q} resgatou uma recompensa!` };
 function reagirEvento(h){
   const f = TEXTO_EVENTO[h.evento]; if (!f) return;
-  brilhoEvento = 1;
+  brilhoEvento = 1; bocaExtra = .75;
   M.amassa.vel -= 6;                                   // amassa antes de pular...
   setTimeout(() => { M.pulo.vel -= ALT * 2.6; M.amassa.vel += 9; }, 120);   // ...e sobe esticando; a mola traz de volta com um quiquezinho
   const cx = ULT.cx, cy = (ULT.topo + ULT.base) / 2, r = ALT * .55;
@@ -241,7 +363,7 @@ function liveEvento(txt){
     if (!t) { if (e.tipo === 'fim') liveFim(1500); return; }
     if (!liveFalando) { liveFalando = true; falando = true; ouvindo = false; mostrarBalao(`<b>${NOME.toUpperCase()}</b><span id="txLive"></span>`); }
     const el = document.getElementById('txLive'); if (el) el.textContent = t.length > 170 ? '…' + t.slice(-170) : t;
-    pensandoAte = 0; energia = Math.min(1, energia + .35);
+    pensandoAte = 0; energia = Math.min(1, energia + .35); tomDaFala(t);
     if (e.tipo === 'fim') liveFim(2600);
   } else if (e.tipo === 'interrompida') { if (liveFalando) { liveFalando = false; falando = false; esconderBalao(); } }
   else if (e.tipo === 'pensando') { if (!liveFalando) pensar(Math.max(1500, Math.min(12000, Number(e.ms) || 8000))); }
@@ -301,7 +423,7 @@ async function rodarTeste(){
   if (P.get('demo') !== '1') { buscar(); setInterval(buscar, 900); }
   if (TESTE) rodarTeste();
 })();
-window.tatyImagem = { M, reagirEvento, liveEvento, estado: () => estado(), pensar, andarPara: (x) => { destino = x; } };
+window.tatyImagem = { M, rosto: () => !!R, piscar: () => { proxPisca = 0; }, boca: (v) => { bocaExtra = v; }, reagirEvento, liveEvento, estado: () => estado(), pensar, andarPara: (x) => { destino = x; } };
 </script>
 </body>
 </html>
