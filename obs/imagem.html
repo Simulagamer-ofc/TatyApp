@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Taty · overlay de imagem (animação fluida)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Taty animada a partir de UMA imagem (PNG transparente): tudo é calculado a cada quadro, então nunca há corte de vídeo.
+   Movimentos: respiração, balanço do corpo e do cabelo (onda que sobe pelo corpo), inclinar ao ouvir, cabeça no ritmo da fala,
+   pensar (cabeça de lado + brilho roxo), pulo com amortecimento nos eventos, andar pela tela (opcional), virar de lado suave. */
+:root { --cor: #ff2a3a; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; font-family: 'Rajdhani', system-ui, sans-serif; }
+#tela { position: absolute; left: 0; top: 0; }
+#balao { position: absolute; z-index: 6; max-width: 340px; padding: 10px 14px; border-radius: 12px; color: #fff; font-size: 19px; line-height: 1.25; font-weight: 500;
+  background: rgba(10, 6, 14, .72); border: 1px solid rgba(255, 42, 58, .55); box-shadow: 0 0 14px rgba(255, 42, 58, .35), inset 0 0 10px rgba(168, 60, 255, .18);
+  backdrop-filter: blur(3px); opacity: 0; transform: translate(-50%, 6px) scale(.96); transform-origin: 50% 100%; transition: opacity .25s ease, transform .3s cubic-bezier(.2,.8,.3,1); pointer-events: none; }
+#balao.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+#balao b { display: block; font-size: 13px; letter-spacing: 2px; color: var(--cor); font-weight: 700; margin-bottom: 2px; }
+.pts span { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: #b48cff; animation: pt 1s infinite ease-in-out; }
+.pts span:nth-child(2) { animation-delay: .15s; } .pts span:nth-child(3) { animation-delay: .3s; }
+@keyframes pt { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-4px); } }
+#eq { position: absolute; z-index: 6; display: flex; gap: 3px; align-items: flex-end; height: 22px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+#eq.on { opacity: 1; }
+#eq i { width: 4px; height: 100%; border-radius: 2px; background: linear-gradient(0deg, var(--cor), #a83cff); box-shadow: 0 0 6px var(--cor); transform-origin: 50% 100%; transform: scaleY(.2); }
+.onda { position: absolute; z-index: 4; border-radius: 50%; border: 3px solid var(--cor); box-shadow: 0 0 16px var(--cor), inset 0 0 10px rgba(168,60,255,.8); pointer-events: none; animation: onda .9s cubic-bezier(.2,.7,.3,1) both; }
+.onda.o2 { border-color: #a83cff; animation-delay: .16s; } .onda.o3 { border-color: #fff; border-width: 2px; animation-delay: .32s; }
+@keyframes onda { 0% { transform: scale(.15); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+.faisca { position: absolute; z-index: 5; width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 2px var(--cor); pointer-events: none; animation: faisca var(--d) cubic-bezier(.15,.6,.3,1) both; }
+@keyframes faisca { 0% { transform: translate(0,0) scale(1); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+#aviso { position: absolute; left: 10px; bottom: 10px; color: #fff; background: rgba(160,0,20,.8); padding: 4px 8px; border-radius: 6px; font-size: 14px; display: none; }
+</style>
+</head>
+<body>
+<canvas id="tela"></canvas>
+<div id="balao"></div>
+<div id="eq"><i></i><i></i><i></i><i></i><i></i></div>
+<div id="aviso"></div>
+<script>
+'use strict';
+// ---------- parâmetros da URL ----------
+const P = new URLSearchParams(location.search);
+const SB_URL = 'https://gfvtudfdhooavcchdpnm.supabase.co', SB_PUB = 'sb_publishable_BxbOeMIvyAlyTkCMy3sUWg__PpRKnYK';
+const SALA = (P.get('sala') || 'sg').replace(/[^a-z0-9_-]/gi, '');
+const NOME = (P.get('nome') || 'Taty').slice(0, 16);
+const VERTICAL = P.get('vertical') === '1';
+const W = VERTICAL ? 1080 : 1920, H = VERTICAL ? 1920 : 1080;
+const ALT = Math.max(150, Math.min(1000, +P.get('alt') || 380));            // altura dela na tela (px)
+const POS = Math.max(0.03, Math.min(0.97, P.get('lugar') === 'dir' ? .85 : P.get('lugar') === 'meio' ? .5 : (+P.get('x') || .12)));   // onde ela fica (fração da largura)
+const CHAO = H - Math.max(0, Math.min(H - 100, +P.get('chao') || 20));     // linha dos pés (px do topo)
+const ANDAR = P.get('andar') === '1';                                         // passeia pela tela quando está à toa
+const ZONA = Math.max(.05, Math.min(.6, +P.get('zona') || .18));              // quanto ela pode andar (fração da largura)
+const VIVO = Math.max(0, Math.min(2, P.get('intensidade') != null ? +P.get('intensidade') : 1));   // intensidade dos movimentos
+const VEL = Math.max(.4, Math.min(2.5, +P.get('vel') || 1));                  // velocidade da respiração/balanço
+let olharPadrao = P.get('espelhar') === '1' ? -1 : 1;                          // 1 = como na imagem; -1 = espelhada
+const IMG = P.get('img') || 'taty/personagem.png';
+const TESTE = (P.get('teste') || '').toLowerCase();
+if (P.get('cor')) document.documentElement.style.setProperty('--cor', '#' + P.get('cor').replace(/[^0-9a-f]/gi, ''));
+
+const tela = document.getElementById('tela'), ctx = tela.getContext('2d');
+tela.width = W; tela.height = H; tela.style.width = W + 'px'; tela.style.height = H + 'px';
+const balao = document.getElementById('balao'), elEq = document.getElementById('eq'), barras = [...elEq.querySelectorAll('i')];
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- imagem: recorta a parte transparente e guarda já no tamanho final (desenhar fica leve) ----------
+let fig = null, FW = 0, FH = 0;            // figura recortada e escalada
+let mesa = null, mctx = null, MW = 0, MH = 0, MPAD = 0;   // onde a figura é deformada antes de ir pra tela (o brilho é aplicado uma vez só, sem listras)
+const FATIAS = 56;                          // tiras horizontais deformadas a cada quadro (corpo e cabelo ondulam sem emenda)
+async function carregar(src){
+  const im = new Image(); im.crossOrigin = 'anonymous'; im.src = src;
+  await im.decode();
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  try {
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (d[(y * c.width + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  } catch (_) { x0 = 0; y0 = 0; x1 = c.width - 1; y1 = c.height - 1; }
+  if (x1 <= x0 || y1 <= y0) { x0 = 0; y0 = 0; x1 = c.width - 1; y1 = c.height - 1; }
+  const sw = x1 - x0 + 1, sh = y1 - y0 + 1, k = ALT / sh;
+  FW = Math.round(sw * k); FH = ALT;
+  const f = document.createElement('canvas'); f.width = FW; f.height = FH;
+  const fg = f.getContext('2d'); fg.imageSmoothingQuality = 'high'; fg.drawImage(c, x0, y0, sw, sh, 0, 0, FW, FH);
+  fig = f;
+  MPAD = Math.round(FH * .12); MW = Math.round(FW * 1.5); MH = FH + MPAD;
+  mesa = document.createElement('canvas'); mesa.width = MW; mesa.height = MH; mctx = mesa.getContext('2d');
+}
+
+// ---------- molas: toda mudança chega com aceleração e freio (nada pula de um valor pro outro) ----------
+function mola(v, rig = 90, amort = 18){ return { v, alvo: v, vel: 0, rig, amort }; }
+function passoMola(m, dt){ const a = m.rig * (m.alvo - m.v) - m.amort * m.vel; m.vel += a * dt; m.v += m.vel * dt; }
+const M = {
+  x: mola(W * POS, 12, 7),        // posição (andar)
+  olhar: mola(olharPadrao, 60, 14),   // -1..1: vira de lado passando pelo meio (sem corte)
+  ouvir: mola(0, 30, 11), pensar: mola(0, 30, 11), falar: mola(0, 70, 16),
+  pulo: mola(0, 120, 9),          // altura do pulo (px, negativo = pra cima)
+  amassa: mola(0, 260, 14),       // squash & stretch (+ amassa, - estica)
+  inclina: mola(0, 14, 7),        // variação de foco no repouso (graus)
+  passo: mola(0, 20, 9),          // 0 parada .. 1 andando
+};
+let fase = Math.random() * 100, faseAndar = 0, energia = 0, energiaAlvo = 0, brilhoEvento = 0;
+
+// ---------- estados (vindos do Comando Live / servidor) ----------
+let falando = false, ouvindo = false, pensandoAte = 0, liveFalando = false, liveUltimo = 0, balaoAte = 0, oculto = false;
+function estado(){ return falando ? 'falando' : Date.now() < pensandoAte ? 'pensando' : ouvindo ? 'ouvindo' : 'quieta'; }
+
+// ---------- desenho ----------
+let tAnt = 0, raf = 0;
+function quadro(t){
+  raf = 0;
+  const dt = Math.min(.05, tAnt ? (t - tAnt) / 1000 : .016); tAnt = t; fase += dt * VEL;
+  const est = estado();
+  M.ouvir.alvo = est === 'ouvindo' ? 1 : 0; M.pensar.alvo = est === 'pensando' ? 1 : 0; M.falar.alvo = est === 'falando' ? 1 : 0;
+  // ritmo de fala orgânico: sílabas 4–6 por segundo com ruído; palavras novas dão um empurrão
+  energiaAlvo = est === 'falando' ? Math.max(0, .45 + .3 * Math.sin(fase * 9.4) * Math.sin(fase * 3.1 + 1) + .25 * Math.sin(fase * 23.7 + Math.sin(fase * 2))) * (Math.random() < dt * 1.2 ? .25 : 1) : 0;
+  energia += (energiaAlvo - energia) * Math.min(1, dt * 14);
+  andarPasso(dt);
+  for (const k in M) passoMola(M[k], dt);
+  brilhoEvento = Math.max(0, brilhoEvento - dt * .7);
+  if (Date.now() > balaoAte && balaoAte && !falando) { balao.classList.remove('on'); balaoAte = 0; }
+
+  ctx.clearRect(0, 0, W, H);
+  if (fig && !oculto) desenhar();
+  posExtras();
+  ligar();
+}
+function desenhar(){
+  const o = M.ouvir.v, pe = M.pensar.v, fa = M.falar.v, an = M.passo.v;
+  const resp = Math.sin(fase * 1.05);                                          // respiração (~6 s)
+  const pulo = M.pulo.v, am = M.amassa.v;
+  const sy = 1 + VIVO * (resp * .007 + fa * energia * .012) + o * .02 - am * .06;   // respira / fala / chega mais perto / amassa no pulo
+  const sx = 1 - VIVO * fa * energia * .005 + o * .02 + am * .045;
+  const bob = an * Math.abs(Math.sin(faseAndar)) * ALT * .022;                 // sobe e desce dos passos
+  const rot = (VIVO * (Math.sin(fase * .31) * .35 + an * Math.sin(faseAndar) * 1.2) + M.inclina.v + o * 1.1 + pe * -2.2) * Math.PI / 180;
+  const cx = M.x.v, base = CHAO + pulo - bob;
+  const olhar = M.olhar.v;                                                     // -1..1 (vira de lado)
+  // sombra de contato (encolhe quando ela sobe)
+  const alto = Math.max(0, -pulo + bob);
+  ctx.save(); ctx.globalAlpha = .32 * Math.max(.25, 1 - alto / (ALT * .25));
+  const rs = FW * .42 * Math.max(.5, 1 - alto / (ALT * .4));
+  const gr = ctx.createRadialGradient(cx, CHAO + 4, 0, cx, CHAO + 4, rs); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(cx, CHAO + 4, rs, rs * .2, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  // brilho neon do estado (uma sombra só, na figura inteira)
+  const cor = est2cor(), forca = .25 + o * .45 + pe * (.5 + .25 * Math.sin(fase * 4)) + fa * (.45 + energia * .5) + brilhoEvento * 1.2;
+  ctx.save();
+  ctx.translate(cx, base); ctx.rotate(rot); ctx.scale(sx * (Math.abs(olhar) < .04 ? .04 * Math.sign(olhar || 1) : olhar), sy);
+  // tiras: cada altura h (0 = pés, 1 = topo da cabeça) desloca de leve; a onda sobe pelo corpo e balança o cabelo
+  const tira = FH / FATIAS;
+  mctx.clearRect(0, 0, MW, MH);
+  for (let i = 0; i < FATIAS; i++) {
+    const y0 = i * tira, h = 1 - (y0 + tira / 2) / FH;            // h no meio da tira
+    const h2 = h * h;
+    let dx = VIVO * (Math.sin(fase * 1.3 - h * 2.2) * h2 * ALT * .006               // balanço do corpo
+             + Math.sin(fase * 2.1 - h * 5.5) * Math.max(0, h - .55) * ALT * .01)     // cabelo/tronco (onda que sobe)
+             + o * h2 * ALT * .018                                                     // ouvindo: inclina pra frente
+             + pe * Math.max(0, h - .7) * ALT * -.05;                                  // pensando: cabeça de lado
+    let dy = 0;
+    if (h > .72) dy = -fa * energia * ALT * .012 * ((h - .72) / .28) - pe * Math.max(0, h - .8) * ALT * .02;   // cabeça acompanha a fala
+    mctx.drawImage(fig, 0, y0, FW, tira + 1.2, (MW - FW) / 2 + dx, MPAD + y0 + dy, FW, tira + 1.2);   // +1,2 px de sobra: sem emenda entre tiras
+  }
+  ctx.shadowColor = cor; ctx.shadowBlur = 6 + forca * 18;   // brilho neon: uma vez, na silhueta inteira
+  ctx.drawImage(mesa, -MW / 2, -MH);
+  ctx.restore();
+  ULT = { cx, topo: base - FH * sy, base };
+}
+let ULT = { cx: W * POS, topo: CHAO - ALT, base: CHAO };
+function est2cor(){
+  const e = estado();
+  if (brilhoEvento > .05) return 'rgba(255,255,255,.95)';
+  return e === 'ouvindo' ? 'rgba(0,229,255,.9)' : e === 'pensando' ? 'rgba(150,100,255,.95)' : e === 'falando' ? 'rgba(255,42,58,.95)' : 'rgba(255,42,58,.55)';
+}
+function posExtras(){
+  const cabeca = ULT.topo + FH * .08;
+  balao.style.left = Math.max(190, Math.min(W - 190, ULT.cx)) + 'px';
+  balao.style.top = Math.max(8, ULT.topo - (balao.offsetHeight || 60) - 14) + 'px';
+  const lado = M.olhar.v >= 0 ? 1 : -1;
+  elEq.style.left = (ULT.cx + lado * FW * .38 - (lado < 0 ? 28 : 0)) + 'px'; elEq.style.top = cabeca + 'px';
+  const on = estado() === 'falando'; elEq.classList.toggle('on', on);
+  if (on) barras.forEach((b, i) => { const v = .14 + .86 * Math.max(0, Math.min(1, energia * (.65 + .35 * Math.sin(fase * (11 + i * 3.7) + i * 1.9)) + .12 * Math.sin(fase * 31 + i))); b.style.transform = `scaleY(${v.toFixed(3)})`; });
+}
+function ligar(){ if (!raf && !document.hidden) raf = requestAnimationFrame(quadro); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; tAnt = 0; } else ligar(); });
+
+// ---------- andar pela tela (só se ?andar=1) e variações de repouso ----------
+let destino = null, proxAndar = Date.now() + 8000, proxVaria = Date.now() + 25000 + Math.random() * 20000;
+function andarPasso(dt){
+  const livre = estado() === 'quieta' && !liveFalando;
+  if (ANDAR && livre && !destino && Date.now() > proxAndar) {
+    const minX = Math.max(FW, W * (POS - ZONA)), maxX = Math.min(W - FW, W * (POS + ZONA));
+    destino = minX + Math.random() * (maxX - minX);
+    if (Math.abs(destino - M.x.v) < ALT * .25) destino = null;
+    proxAndar = Date.now() + 14000 + Math.random() * 18000;
+  }
+  if (destino != null && !livre) { destino = null; }                        // chamaram: para onde está (com freio)
+  if (destino != null) {
+    const dir = Math.sign(destino - M.x.v);
+    M.olhar.alvo = dir >= 0 ? olharPadrao : -olharPadrao;   // vira pro lado que vai andar
+    if (Math.abs(M.olhar.v - M.olhar.alvo) < .3) {                           // terminou de virar: anda
+      M.passo.alvo = 1; const v = ALT * .55 * VEL;
+      M.x.alvo = M.x.v + dir * Math.min(Math.abs(destino - M.x.v), v * dt * 6);
+      faseAndar += dt * 8.5 * VEL;
+      if (Math.abs(destino - M.x.v) < 4) { destino = null; }
+    }
+  } else { M.passo.alvo = 0; M.x.alvo = M.x.v + M.x.vel * .02; if (Math.abs(M.olhar.alvo - olharPadrao) > .1 && estado() === 'quieta') M.olhar.alvo = olharPadrao; faseAndar += dt * 8.5 * M.passo.v; }
+  if (livre && Date.now() > proxVaria) { proxVaria = Date.now() + 25000 + Math.random() * 20000; M.inclina.alvo = (Math.random() < .5 ? -1 : 1) * (1.2 + Math.random()); setTimeout(() => { M.inclina.alvo = 0; }, 2600 + Math.random() * 1800); }
+}
+
+// ---------- balão ----------
+function mostrarBalao(html, ms){ balao.innerHTML = html; balao.classList.add('on'); balaoAte = ms ? Date.now() + ms : 0; }
+function esconderBalao(){ balao.classList.remove('on'); balaoAte = 0; }
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function pensar(ms){ pensandoAte = Date.now() + ms; if (!falando) mostrarBalao(`<b>${NOME.toUpperCase()}</b><span class="pts"><span></span><span></span><span></span></span>`, ms); }
+
+// ---------- eventos: pulo com mola, ondas e faíscas ----------
+const TEXTO_EVENTO = { follow: (q) => `Valeu pelo follow, ${q}!`, sub: (q, v) => v > 1 ? `${q}, ${v} meses de sub! Valeu!` : `Sub do ${q}! Valeu demais!`, sub_presente: (q, v) => v > 1 ? `${q} presenteou ${v} subs!` : `${q} deu um sub de presente!`,
+  bits: (q, v) => `${v} bits do ${q}! Valeu!`, raid: (q, v) => `Raid do ${q}${v ? ' com ' + v + ' pessoas' : ''}! Bem-vindos!`, doacao: (q, v) => `Doação do ${q}! Muito obrigada!`,
+  superchat: (q) => `Super Chat do ${q}! Valeu!`, membro: (q) => `${q} virou membro! Bem-vindo!`, inscrito: (q) => `Valeu pela inscrição, ${q}!`, resgate: (q) => `${q} resgatou uma recompensa!` };
+function reagirEvento(h){
+  const f = TEXTO_EVENTO[h.evento]; if (!f) return;
+  brilhoEvento = 1;
+  M.amassa.vel -= 6;                                   // amassa antes de pular...
+  setTimeout(() => { M.pulo.vel -= ALT * 2.6; M.amassa.vel += 9; }, 120);   // ...e sobe esticando; a mola traz de volta com um quiquezinho
+  const cx = ULT.cx, cy = (ULT.topo + ULT.base) / 2, r = ALT * .55;
+  for (const k of ['o1', 'o2', 'o3']) { const o = document.createElement('div'); o.className = 'onda ' + k; Object.assign(o.style, { left: (cx - r) + 'px', top: (cy - r) + 'px', width: 2 * r + 'px', height: 2 * r + 'px' }); document.body.appendChild(o); setTimeout(() => o.remove(), 1400); }
+  for (let i = 0; i < 22; i++) {
+    const s = document.createElement('div'), a = Math.random() * Math.PI * 2, d = ALT * (.35 + Math.random() * .5);
+    s.className = 'faisca'; Object.assign(s.style, { left: cx + 'px', top: cy + 'px' });
+    s.style.setProperty('--dx', (Math.cos(a) * d).toFixed(0) + 'px'); s.style.setProperty('--dy', (Math.sin(a) * d * .8 - ALT * .1).toFixed(0) + 'px'); s.style.setProperty('--d', (.6 + Math.random() * .5).toFixed(2) + 's');
+    document.body.appendChild(s); setTimeout(() => s.remove(), 1300);
+  }
+  if (!falando) mostrarBalao(`<b>${NOME.toUpperCase()}</b>${esc(f(String(h.quem || 'alguém').slice(0, 30), Number(h.valor) || 0))}`, 4200);
+}
+
+// ---------- feed do servidor (mesmo do overlay de vídeo) ----------
+let ultimoId = 0, iniciado = false;
+function liveEvento(txt){
+  let e; try { e = JSON.parse(txt || '{}'); } catch (_) { return; }
+  liveUltimo = Date.now();
+  if (e.tipo === 'fala' || e.tipo === 'fim') {
+    const t = String(e.texto || '').trim();
+    if (!t) { if (e.tipo === 'fim') liveFim(1500); return; }
+    if (!liveFalando) { liveFalando = true; falando = true; ouvindo = false; mostrarBalao(`<b>${NOME.toUpperCase()}</b><span id="txLive"></span>`); }
+    const el = document.getElementById('txLive'); if (el) el.textContent = t.length > 170 ? '…' + t.slice(-170) : t;
+    pensandoAte = 0; energia = Math.min(1, energia + .35);
+    if (e.tipo === 'fim') liveFim(2600);
+  } else if (e.tipo === 'interrompida') { if (liveFalando) { liveFalando = false; falando = false; esconderBalao(); } }
+  else if (e.tipo === 'pensando') { if (!liveFalando) pensar(Math.max(1500, Math.min(12000, Number(e.ms) || 8000))); }
+  else if (e.tipo === 'ouvindo') { if (!liveFalando) ouvindo = true; }
+  else if (e.tipo === 'expr') { if (/rindo|feliz|piscando/.test(e.expressao || '')) { M.amassa.vel -= 3; setTimeout(() => { M.pulo.vel -= ALT * 1.2; }, 100); } }
+}
+function liveFim(ms){ if (!liveFalando) return; liveFalando = false; falando = false; balaoAte = Date.now() + ms; }
+setInterval(() => { if (liveFalando && Date.now() - liveUltimo > 15000) liveFim(500); }, 1000);
+let falaAte = 0;
+function falaTexto(t){   // fala pelo caminho antigo (comando !taty): só animação + balão (a voz sai pelo Comando Live / outra fonte)
+  falando = true; ouvindo = false; mostrarBalao(`<b>${NOME.toUpperCase()}</b>${esc(t.slice(0, 220))}`);
+  falaAte = Date.now() + t.length * 66 + 900;
+  setTimeout(() => { if (Date.now() >= falaAte && !liveFalando) { falando = false; balaoAte = Date.now() + 1800; } }, t.length * 66 + 950);
+}
+function aplicarHud(txt){ let h; try { h = JSON.parse(txt); } catch (_) { return; } if (h.tipo === 'evento') reagirEvento(h); }
+async function buscar(){
+  try {
+    const base = `${SB_URL}/rest/v1/iris_voz?select=id,estado,texto&sala=eq.${encodeURIComponent(SALA)}`, hd = { apikey: SB_PUB };
+    if (!iniciado) { const j = await (await fetch(base + '&order=id.desc&limit=1', { headers: hd })).json(); ultimoId = (j[0] && j[0].id) || 0; iniciado = true; return; }
+    const lista = await (await fetch(base + `&id=gt.${ultimoId}&order=id.asc&limit=20`, { headers: hd })).json();
+    for (const ev of lista) {
+      ultimoId = Math.max(ultimoId, ev.id);
+      if (ev.estado === 'hud') { aplicarHud(ev.texto); continue; }
+      if (ev.estado === 'live') { liveEvento(ev.texto); continue; }
+      if (ev.estado === 'ctrl') { let c = {}; try { c = JSON.parse(ev.texto || '{}'); } catch (_) {} if (/parar|pausar|mudo/.test(c.cmd || '')) { falando = liveFalando = false; esconderBalao(); } if ('oculto' in c) oculto = !!c.oculto; continue; }
+      if ((ev.estado === 'fala' || ev.estado === 'voz') && ev.texto) { falaTexto(ev.texto); continue; }
+      if (ev.estado === 'pensando' && !falando) { pensar(8000); continue; }
+      if (ev.estado === 'ouvindo' && !falando) { ouvindo = true; continue; }
+      if (ev.estado === 'parado') { ouvindo = false; pensandoAte = 0; if (!falando) esconderBalao(); }
+    }
+    document.getElementById('aviso').style.display = 'none';
+  } catch (e) { const a = document.getElementById('aviso'); a.textContent = NOME + ' sem conexão: ' + e.message; a.style.display = 'block'; }
+}
+async function hudInicial(){ try { const j = await (await fetch(`${SB_URL}/functions/v1/sg-ia?acao=hud&sala=${encodeURIComponent(SALA)}`)).json(); if (j.avatar) oculto = !!j.avatar.oculto; } catch (_) {} }
+
+// ---------- teste de cada estado: ?teste=quieta|ouvindo|pensando|falando|evento|andar|ciclo ----------
+async function rodarTeste(){
+  const passo = async (e) => {
+    if (e === 'ouvindo') { ouvindo = true; await esperar(5000); ouvindo = false; }
+    else if (e === 'pensando') { pensar(5000); await esperar(5200); }
+    else if (e === 'falando') { liveEvento(JSON.stringify({ tipo: 'fala', texto: 'Oi, chat! Esse é o teste da minha animação nova, sem nenhum corte.' })); await esperar(5000); liveEvento(JSON.stringify({ tipo: 'fim', texto: 'Oi, chat! Esse é o teste da minha animação nova, sem nenhum corte.' })); await esperar(3000); }
+    else if (e === 'evento') { reagirEvento({ evento: 'raid', quem: 'Teste', valor: 42 }); await esperar(5000); }
+    else if (e === 'andar') { destino = Math.max(FW, Math.min(W - FW, M.x.v + (M.x.v > W / 2 ? -1 : 1) * ALT * 1.2)); await esperar(7000); }
+    else await esperar(6000);
+  };
+  await esperar(1500);
+  while (true) { if (TESTE === 'ciclo') { for (const e of ['quieta', 'ouvindo', 'pensando', 'falando', 'evento', 'andar']) await passo(e); } else await passo(TESTE); await esperar(2000); }
+}
+
+// ---------- início ----------
+(async () => {
+  try { await carregar(IMG); }
+  catch (e) { const a = document.getElementById('aviso'); a.textContent = 'Não consegui carregar a imagem: ' + IMG; a.style.display = 'block'; }
+  M.x.v = M.x.alvo = W * POS;
+  ligar();
+  hudInicial();
+  if (P.get('demo') !== '1') { buscar(); setInterval(buscar, 900); }
+  if (TESTE) rodarTeste();
+})();
+window.tatyImagem = { M, reagirEvento, liveEvento, estado: () => estado(), pensar, andarPara: (x) => { destino = x; } };
+</script>
+</body>
+</html>
