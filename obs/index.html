@@ -11,22 +11,40 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
 
 #taty { position: absolute; left: 0; top: 0; z-index: 3; will-change: transform; }
 #corpo { position: absolute; inset: 0; }
-#corpo { transition: filter .3s ease; filter: drop-shadow(0 0 3px rgba(255,42,58,.45)) drop-shadow(0 0 7px rgba(168,60,255,.25)); }
-#corpo video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transform-origin: 50% 100%; transition: opacity var(--fade, 250ms) ease-in-out; }
+/* camada de vida: respiração, micro-movimento, aproximação ao ouvir, squash/stretch ao falar (só transform, ponto fixo = onde ela apoia) */
+#vida { position: absolute; inset: 0; will-change: transform; }
+/* quieta: brilho ambiente quase apagado, respirando bem devagar */
+#corpo { transition: filter .45s ease; filter: drop-shadow(0 0 2px rgba(255,42,58,.28)) drop-shadow(0 0 5px rgba(168,60,255,.14)); animation: neonQuieta 5.5s ease-in-out infinite; }
+@keyframes neonQuieta { 50% { filter: drop-shadow(0 0 3px rgba(255,42,58,.42)) drop-shadow(0 0 7px rgba(168,60,255,.22)); } }
+#corpo video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transform-origin: 50% 100%; filter: blur(1.5px); transition: opacity var(--fade, 280ms) cubic-bezier(.4,0,.2,1), filter var(--fade, 280ms) cubic-bezier(.4,0,.2,1); }
 /* brilho neon (vermelho e roxo, igual às barras de SUBS e BITS): mais forte quando ela fala, ciano quando ouve */
 #taty.fala #corpo { filter: drop-shadow(0 0 5px rgba(255,42,58,.9)) drop-shadow(0 0 14px rgba(168,60,255,.6)); animation: neonFala 1.6s ease-in-out infinite; }
-#taty.ouve #corpo { filter: drop-shadow(0 0 4px rgba(0,229,255,.75)) drop-shadow(0 0 11px rgba(80,120,255,.45)); }
+#taty.ouve #corpo { filter: drop-shadow(0 0 4px rgba(0,229,255,.75)) drop-shadow(0 0 11px rgba(80,120,255,.45)); animation: neonOuve 2.2s ease-in-out infinite; }
+@keyframes neonOuve { 50% { filter: drop-shadow(0 0 6px rgba(0,229,255,.95)) drop-shadow(0 0 16px rgba(80,120,255,.6)); } }
+/* pensando (esperando o Gemini ou pesquisando): pulso roxo/azul com um brilho que corre pela silhueta */
+#taty.pensa #corpo { animation: neonPensa 1.6s ease-in-out infinite; }
+@keyframes neonPensa { 0%,100% { filter: brightness(1) drop-shadow(0 0 4px rgba(140,90,255,.75)) drop-shadow(0 0 12px rgba(60,120,255,.45)); }
+  35% { filter: brightness(1.12) drop-shadow(-2px -1px 5px rgba(190,150,255,.95)) drop-shadow(0 0 16px rgba(80,140,255,.6)); }
+  50% { filter: brightness(1.05) drop-shadow(0 0 7px rgba(170,110,255,1)) drop-shadow(0 0 20px rgba(70,140,255,.7)); }
+  65% { filter: brightness(1.12) drop-shadow(2px 1px 5px rgba(120,170,255,.95)) drop-shadow(0 0 16px rgba(150,100,255,.6)); } }
+/* evento: ondas e faíscas saindo do corpo */
+.onda { position: absolute; z-index: 4; border-radius: 50%; border: 3px solid var(--cor); box-shadow: 0 0 16px var(--cor), inset 0 0 10px rgba(168,60,255,.8); pointer-events: none; animation: onda .9s cubic-bezier(.2,.7,.3,1) both; }
+.onda.o2 { border-color: #a83cff; animation-delay: .16s; } .onda.o3 { border-color: #fff; border-width: 2px; animation-delay: .32s; }
+@keyframes onda { 0% { transform: scale(.15); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+.faisca { position: absolute; z-index: 5; width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 2px var(--cor); pointer-events: none; animation: faisca var(--d) cubic-bezier(.15,.6,.3,1) both; }
+@keyframes faisca { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
 #taty.evento #corpo { animation: neonEvento .55s ease-in-out 6; }
 @keyframes neonEvento { 0%,100% { filter: drop-shadow(0 0 5px rgba(255,42,58,.9)) drop-shadow(0 0 14px rgba(168,60,255,.6)); } 50% { filter: drop-shadow(0 0 10px rgba(255,60,80,1)) drop-shadow(0 0 28px rgba(190,80,255,.95)) drop-shadow(0 0 46px rgba(255,42,58,.55)); } }
 @keyframes neonFala { 50% { filter: drop-shadow(0 0 7px rgba(255,42,58,1)) drop-shadow(0 0 20px rgba(168,60,255,.75)); } }
 /* equalizador de fala perto da cabeça */
 #eq { position: absolute; z-index: 5; display: flex; align-items: flex-end; gap: 3px; height: 22px; opacity: 0; transition: opacity .25s; pointer-events: none; }
 #eq.on { opacity: 1; }
-#eq i { width: 4px; height: 100%; border-radius: 2px; background: linear-gradient(0deg, var(--cor), #a83cff); box-shadow: 0 0 6px var(--cor); transform-origin: 50% 100%; animation: eqb .5s ease-in-out infinite alternate; }
+#eq i { width: 4px; height: 100%; border-radius: 2px; background: linear-gradient(0deg, var(--cor), #a83cff); box-shadow: 0 0 6px var(--cor); transform-origin: 50% 100%; transform: scaleY(.2); }
+#eq.css i { animation: eqb .5s ease-in-out infinite alternate; }
 #eq i:nth-child(2) { animation-delay: -.12s; animation-duration: .42s; } #eq i:nth-child(3) { animation-delay: -.3s; animation-duration: .56s; }
 #eq i:nth-child(4) { animation-delay: -.2s; animation-duration: .38s; } #eq i:nth-child(5) { animation-delay: -.05s; animation-duration: .48s; }
 @keyframes eqb { 0% { transform: scaleY(.18); } 100% { transform: scaleY(1); } }
-#corpo video.ativo { opacity: 1; }
+#corpo video.ativo { opacity: 1; filter: blur(0); }
 
 /* holograma: aparecer / sumir */
 #fx { position: absolute; inset: 0; transform-origin: 50% 92%; }
@@ -73,7 +91,7 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
 /* aura de ouvindo / pensando (em volta da cabeça) */
 #aura { position: absolute; z-index: 4; border-radius: 50%; border: 2px solid var(--cor); box-shadow: 0 0 18px var(--cor), inset 0 0 12px var(--cor); opacity: 0; pointer-events: none; transition: opacity .3s; }
 #aura.ouvindo { opacity: .85; animation: pulsa 1.1s ease-in-out infinite; }
-#aura.pensando { opacity: .6; border-style: dashed; animation: gira 2s linear infinite; }
+#aura.pensando { opacity: .7; border-style: dashed; border-color: #8a6bff; box-shadow: 0 0 18px #6b5bff, inset 0 0 12px #8a6bff; animation: gira 2s linear infinite; }
 @keyframes pulsa { 50% { transform: scale(1.14); opacity: .35; } }
 @keyframes gira { to { transform: rotate(360deg); } }
 
@@ -117,7 +135,7 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
 </style>
 </head>
 <body>
-<div id="taty"><div id="fx"><div id="corpo"></div></div><div id="scan"></div></div>
+<div id="taty"><div id="fx"><div id="vida"><div id="corpo"></div></div></div><div id="scan"></div></div>
 <div id="apoio"></div>
 <div id="aura"></div>
 <div id="eq"><i></i><i></i><i></i><i></i><i></i></div>
@@ -203,10 +221,10 @@ const SENTADA = P.get('aceno') === '1' ? 'sentarcam_loop' : 'sentarcam_quieta';
 // escolhe pelo parâmetro ?cena=batepapo (ou ?pose=cadeira|webcam) e muda sozinha quando o OBS troca de cena
 let ESTILO = P.get('pose') === 'cadeira' || (P.get('pose') !== 'webcam' && /^batepapo/.test(P.get('cena') || '')) ? 'cadeira' : 'webcam';
 if (P.get('cadeira') === '0') ESTILO = 'webcam';   // sentada parada, sem acenar (aceno=1 volta o aceno)
-const SO_CALMA = ['parada', 'sentarcam', SENTADA, 'cadeira', 'cadeira_loop', 'feliz', 'brava', 'surpresa', 'triste'];
+const SO_CALMA = ['parada', 'sentarcam', 'sentarcam_loop', 'sentarcam_quieta', 'cadeira', 'cadeira_loop', 'apontar', 'feliz', 'brava', 'surpresa', 'triste'];   // aceno e apontar: variação do repouso e comemoração
 for (const [nome, loop] of Object.entries(CLIPES)) {
   if (CALMA && !SO_CALMA.includes(nome)) continue;
-  if (!CALMA && nome === 'sentarcam_quieta' && SENTADA !== nome) continue;          // no modo calma nem carrega os vídeos de andar: o OBS fica mais leve
+  // no modo calma nem carrega os vídeos de andar: o OBS fica mais leve
   const v = document.createElement('video');
   v.src = 'taty/' + nome + '.webm'; v.muted = true; v.playsInline = true; v.preload = 'auto'; v.loop = !!loop;
   const ps = POSES[nome]; if (ps && (ps.scale !== 1 || ps.offsetX || ps.offsetY)) { const k = VH / 900; v.style.transform = `translate(${ps.offsetX * k}px, ${ps.offsetY * k}px) scale(${ps.scale})`; }
@@ -214,14 +232,17 @@ for (const [nome, loop] of Object.entries(CLIPES)) {
 }
 let atual = null, clipeAtual = '';
 function quadroPronto(v){ return new Promise(r => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => r()); else setTimeout(r, 70); setTimeout(r, 400); }); }
+// o próximo vídeo precisa ter dados de verdade antes de aparecer (nada de quadro preto ou corte seco)
+function pronto(v){ return new Promise(r => { if (v.readyState >= 3) return r(); const ok = () => { v.removeEventListener('canplay', ok); r(); }; v.addEventListener('canplay', ok); setTimeout(ok, 900); }); }
 // toca um clipe; devolve uma promessa que termina quando o clipe acaba (os de loop terminam na hora)
-async function tocar(nome, inicio = 0, fim = 0, fade = 250){
+async function tocar(nome, inicio = 0, fim = 0, fade = 280){
   const v = V[nome]; if (!v) return;
   if (atual === v && CLIPES[nome] && !inicio) return;        // já está tocando esse loop
   v.playbackRate = 1;
   try { if (Math.abs(v.currentTime - inicio) > .02) v.currentTime = inicio; } catch (_) {}
+  await pronto(v);                                                // buffer: o vídeo de trás carrega enquanto o atual continua na tela
   const p = v.play(); if (p) p.catch(() => {});
-  await quadroPronto(v);
+  await quadroPronto(v);                                          // e já pintou o 1º quadro: aí sim cruza
   elCorpo.style.setProperty('--fade', fade + 'ms');
   if (atual && atual !== v) { atual.classList.remove('ativo'); const a = atual; setTimeout(() => { if (a !== atual) a.pause(); }, fade + 60); }
   v.classList.add('ativo'); atual = v; clipeAtual = nome; ultimaTroca = performance.now();
@@ -509,6 +530,7 @@ let eventoAte = 0;
 function reagirEvento(h) {
   elT.classList.remove('evento'); void elT.offsetWidth; elT.classList.add('evento');      // pulso neon forte
   eventoAte = Date.now() + 3400; setTimeout(() => { if (Date.now() >= eventoAte) elT.classList.remove('evento'); }, 3500);
+  ondasEvento();                                                                          // ondas + faíscas + pulinho (sentada também)
   if (falando || ocupada) return;                                                         // falando: só o brilho, sem atrapalhar
   const tx = (TEXTO_EVENTO[h.evento] || 'Valeu, {q}!').replace('{q}', escHtml(h.quem || 'galera')).replace('{v}', escHtml(h.valor || ''));
   mostrarBalao(`<b>${NOME.toUpperCase()}</b>${tx}`, 4500);
@@ -567,6 +589,7 @@ function hudEnquete(e){
 function aplicarHud(txt){
   let h; try { h = JSON.parse(txt); } catch (_) { return; }
   if (h.tipo === 'evento') reagirEvento(h);
+  else if (h.tipo === 'cena') cenaPorMensagem(h.cena);
   else if (h.tipo === 'mortes') hudMortes(h.valor, true);
   else if (h.tipo === 'desafio') hudDesafio(h.desafio);
   else if (h.tipo === 'enquete') hudEnquete(h);
@@ -649,9 +672,12 @@ function liveEvento(txt){
     }
     const el = document.getElementById('txLive');
     if (el) { el.textContent = t.length > 170 ? '…' + t.slice(-170) : t; posExtras(); }
+    pensandoAte = 0; energia = Math.min(1, energia + .35);
     if (e.tipo === 'fim') liveFim(2600);
   } else if (e.tipo === 'interrompida') {
     if (liveFalando) { liveFalando = false; falando = false; esconderBalao(); liberar(); }
+  } else if (e.tipo === 'pensando') {
+    if (!liveFalando) pensar(Math.max(1500, Math.min(12000, Number(e.ms) || 8000)));
   } else if (e.tipo === 'ouvindo') {
     if (!liveFalando) { if (!ocupada && !CALMA) chamada(); elAura.className = 'ouvindo'; estadoDesde = performance.now(); }
   } else if (e.tipo === 'expr') {
@@ -684,6 +710,111 @@ async function buscar(){
 }
 setInterval(() => { if (!falando && ocupada && elAura.className && performance.now() - estadoDesde > 15000) setEstado('parado'); }, 1000);
 
+// ---------- vida própria: respiração, ouvir, falar, pensar (requestAnimationFrame, só transform/opacity) ----------
+const elVida = document.getElementById('vida'), barras = [...elEq.querySelectorAll('i')];
+const BASE_DA_POSE = { pe: 96, andando: 96, encostada: 96, sentadacam: 53, cadeira: 90 };   // onde ela apoia (% da altura): esse ponto nunca se mexe
+let pensandoAte = 0, energia = 0, energiaAlvo = 0, quique = 0, inclina = 0, inclinaAlvo = 0, desvio = 0, desvioAlvo = 0;
+let ouvirK = 0, falarK = 0, rafVida = 0, tAnt = 0, fase = Math.random() * 10;
+const lerp = (a, b, k) => a + (b - a) * k;
+function estadoVisual(){
+  if (elT.classList.contains('sai')) return 'quieta';
+  if (falando) return 'falando';
+  if (Date.now() < pensandoAte || elAura.className === 'pensando') return 'pensando';
+  if (elAura.className === 'ouvindo') return 'ouvindo';
+  return 'quieta';
+}
+function quadroVida(t){
+  rafVida = 0;
+  const dt = Math.min(.05, tAnt ? (t - tAnt) / 1000 : .016); tAnt = t; fase += dt;
+  const est = estadoVisual();
+  elT.classList.toggle('pensa', est === 'pensando');
+  ouvirK = lerp(ouvirK, est === 'ouvindo' ? 1 : 0, Math.min(1, dt * 3));            // chega devagar (curva suave)
+  falarK = lerp(falarK, est === 'falando' ? 1 : 0, Math.min(1, dt * 6));
+  // ritmo de fala "orgânico": sílabas de 4–6 por segundo com ruído; palavras novas dão um empurrão
+  if (est === 'falando') { energiaAlvo = .45 + .3 * Math.sin(fase * 9.4) * Math.sin(fase * 3.1 + 1) + .25 * Math.sin(fase * 23.7 + Math.sin(fase * 2)); if (Math.random() < dt * 1.2) energiaAlvo *= .25; }
+  else energiaAlvo = 0;
+  energia = lerp(energia, Math.max(0, energiaAlvo), Math.min(1, dt * 14));
+  quique = lerp(quique, 0, Math.min(1, dt * 5));
+  inclina = lerp(inclina, inclinaAlvo, Math.min(1, dt * .9)); desvio = lerp(desvio, desvioAlvo, Math.min(1, dt * .9));
+  const resp = Math.sin(fase * (est === 'quieta' ? 1.05 : 1.6));                      // respiração lenta (~6 s quieta)
+  const sy = 1 + resp * .0055 + ouvirK * .02 + falarK * energia * .012 - quique * .05;  // ouvindo: +2% (se aproxima); falando: estica/encolhe de leve
+  const sx = 1 + ouvirK * .02 - falarK * energia * .006 + quique * .035;
+  const ty = -falarK * energia * ALT * .006 - Math.max(0, Math.sin(fase * .37)) * ALT * .0015;   // sobe/desce quase nada
+  const rot = inclina + ouvirK * .7 * olhar + Math.sin(fase * .31) * .25;              // graus; ouvir = inclina de leve pra frente
+  const tx = desvio + Math.sin(fase * .23) * ALT * .002;
+  elVida.style.transformOrigin = `50% ${BASE_DA_POSE[pose] || 96}%`;
+  elVida.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) rotate(${rot.toFixed(3)}deg) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+  if (elEq.classList.contains('on')) barras.forEach((b, i) => { const v = .14 + .86 * Math.max(0, Math.min(1, energia * (.65 + .35 * Math.sin(fase * (11 + i * 3.7) + i * 1.9)) + .12 * Math.sin(fase * 31 + i))); b.style.transform = `scaleY(${v.toFixed(3)})`; });
+  vidaLigar();
+}
+function vidaLigar(){
+  if (rafVida || document.hidden || document.body.style.visibility === 'hidden') return;
+  rafVida = requestAnimationFrame(quadroVida);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(rafVida); rafVida = 0; tAnt = 0; } else vidaLigar(); });
+setInterval(vidaLigar, 1000);                                   // volta sozinho depois de ficar oculto pelo painel
+
+// pensando também quando o Comando Live avisa (esperando o Gemini ou pesquisando na internet)
+function pensar(ms){ pensandoAte = Date.now() + ms; if (!balao.classList.contains('on') && !falando) mostrarBalao(`<b>${NOME.toUpperCase()}</b><span class="pts"><span></span><span></span><span></span></span>`, ms); }
+
+// evento: ondas + faíscas + um pulinho
+function ondasEvento(){
+  const h = cabeca(), cx = px + VW / 2, cy = (h.y + (py + VH * (BASE_DA_POSE[pose] || 96) / 100)) / 2, r = ALT * .55;
+  for (const k of ['o1', 'o2', 'o3']) { const o = document.createElement('div'); o.className = 'onda ' + k; Object.assign(o.style, { left: (cx - r) + 'px', top: (cy - r) + 'px', width: 2 * r + 'px', height: 2 * r + 'px' }); document.body.appendChild(o); setTimeout(() => o.remove(), 1400); }
+  for (let i = 0; i < 22; i++) {
+    const f = document.createElement('div'), a = Math.random() * Math.PI * 2, d = ALT * (.35 + Math.random() * .5);
+    f.className = 'faisca'; Object.assign(f.style, { left: cx + 'px', top: cy + 'px' });
+    f.style.setProperty('--dx', (Math.cos(a) * d).toFixed(0) + 'px'); f.style.setProperty('--dy', (Math.sin(a) * d * .8 - ALT * .1).toFixed(0) + 'px'); f.style.setProperty('--d', (.6 + Math.random() * .5).toFixed(2) + 's');
+    document.body.appendChild(f); setTimeout(() => f.remove(), 1300);
+  }
+  quique = 1;
+}
+
+// repouso inteligente: a cada 25–45 s sem falar/ouvir/evento, uma variação curta da pose da cena e volta
+let proximoIdle = Date.now() + 25000 + Math.random() * 20000;
+setInterval(async () => {
+  if (Date.now() < proximoIdle) return;
+  proximoIdle = Date.now() + 25000 + Math.random() * 20000;
+  if (ocupada || falando || estadoVisual() !== 'quieta' || Date.now() < eventoAte || elT.classList.contains('sai') || elT.classList.contains('entra')) return;
+  const t = tok;
+  if (pose === 'sentadacam' && clipeAtual === SENTADA && V.sentarcam_loop && V.sentarcam_quieta) {
+    const outro = SENTADA === 'sentarcam_quieta' ? 'sentarcam_loop' : 'sentarcam_quieta';
+    await tocar(outro, 0, 0, 420);
+    const dur = Math.max(2.5, Math.min(6, V[outro].duration || 4)) * 1000;
+    const fim = Date.now() + dur; while (Date.now() < fim && vivo(t) && !ocupada && !falando && pose === 'sentadacam') await esperar(150);
+    if (pose === 'sentadacam' && clipeAtual === outro) await tocar(SENTADA, 0, 0, 420);
+  } else {                                                    // cadeira (ou de pé): muda o foco devagar e volta
+    inclinaAlvo = (Math.random() < .5 ? -1 : 1) * (.8 + Math.random() * .7); desvioAlvo = (Math.random() - .5) * ALT * .02;
+    await esperar(2600 + Math.random() * 1800);
+    inclinaAlvo = 0; desvioAlvo = 0;
+  }
+}, 1000);
+
+// troca de cena sem recarregar: mensagem {"tipo":"cena","cena":"batepapo"|"gameplay"} ou ?cena= na URL
+function cenaPorMensagem(nome){
+  const n = String(nome || '').toLowerCase();
+  if (/^bate|papo|pausa|cadeira/.test(n)) mudarEstilo('cadeira'); else if (/^game|jogo|webcam/.test(n)) mudarEstilo('webcam');
+}
+window.tatyCena = cenaPorMensagem;
+
+// ---------- teste rápido de cada estado: ?teste=quieta|ouvindo|pensando|falando|evento|ciclo ----------
+const TESTE = (P.get('teste') || '').toLowerCase();
+async function rodarTeste(){
+  const passo = async (e) => {
+    if (e === 'ouvindo') { setEstado('ouvindo'); await esperar(5000); setEstado('parado'); }
+    else if (e === 'pensando') { setEstado('pensando'); pensar(5000); await esperar(5000); setEstado('parado'); }
+    else if (e === 'falando') { fila.push('Oi, chat! Esse é o teste da minha fala, com o equalizador e o brilho acompanhando o ritmo. Bora!'); processar(); await esperar(9000); }
+    else if (e === 'evento') { reagirEvento({ evento: 'raid', quem: 'Teste', valor: 42 }); await esperar(6000); }
+    else await esperar(6000);
+  };
+  await esperar(4500);
+  while (true) {
+    if (TESTE === 'ciclo') { for (const e of ['quieta', 'ouvindo', 'pensando', 'falando', 'evento']) await passo(e); }
+    else await passo(TESTE);
+    await esperar(2500);
+  }
+}
+
 // ---------- início ----------
 (async () => {
   px = sortearX(); aplicar();
@@ -696,6 +827,8 @@ setInterval(() => { if (!falando && ocupada && elAura.className && performance.n
     setInterval(buscar, 900); buscar(); hudInicial();
     const a = document.getElementById('aviso'); a.textContent = NOME + ' conectada · sala: ' + SALA; a.style.display = 'block'; setTimeout(() => a.style.display = 'none', 6000);
   }
+  vidaLigar();
+  if (TESTE) rodarTeste();
   rotina();
 })();
 </script>
