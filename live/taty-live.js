@@ -392,6 +392,12 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (nome === 'save_user_fact') return api({ acao: 'memoria', op: 'add', texto: String(a.fact || ''), cat: String(a.category || '') });
     if (nome === 'read_live_chat') return api({ acao: 'chat_recente', n: Math.round(Number(a.limit) || 15), p: String(a.platform || 'ambas') }).catch(() => ({ ok: false, error: 'Sem conexão com o servidor agora.' }));
     if (nome === 'set_listen_mode') { const on = a.mode === 'only_when_called'; if (on) { encerrarConversa('só quando chamar'); fecharPorta(); } const j = await api({ acao: 'escuta', on: on ? 1 : 0, quem: 'voz' }).catch(() => ({ ok: false })); if (j && j.estado && A.aplicarEstado) A.aplicarEstado(j.estado); return { ok: !!j.ok, modo: on ? 'só quando chamar' : 'livre' }; }
+    if (nome === 'search_web') {
+      const q = String(a.query || '').trim().slice(0, 200);
+      log('sistema', '🔎 pesquisando: ' + q, true);
+      const j = await Promise.race([api({ acao: 'search_web', q }), new Promise((r) => setTimeout(() => r({ ok: false, erro: 'A busca demorou demais. Diga que não conseguiu ver agora.' }), 9000))]).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor agora.' }));
+      return j && j.ok ? { ok: true, resultado: j.resultado } : { ok: false, error: (j && (j.erro || j.error)) || 'A busca falhou agora.' };
+    }
     if (nome === 'send_chat_message') return escreverNoChat(String(a.platform || ''), String(a.text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 280));
     return { ok: false, error: 'Ferramenta desconhecida: ' + nome };
   }
