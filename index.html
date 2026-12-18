@@ -1487,7 +1487,7 @@ async function pegarTrilha() {
   if (!AUD.mic || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { soltarTrilha(); return null; }
   if (trilha && trilha.readyState === 'live' && trilha.__mic === AUD.mic) return trilha;
   soltarTrilha();
-  const abrir = async () => { const st = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: AUD.mic }, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); trilha = st.getAudioTracks()[0]; trilha.__mic = AUD.mic; return trilha; };
+  const abrir = async () => { const tratado = /voicemeeter|vb-audio|vaio|cable|voicemod|broadcast|krisp/i.test(AUD.micNome || ''); const st = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: AUD.mic }, echoCancellation: true, noiseSuppression: !tratado, autoGainControl: !tratado } }); trilha = st.getAudioTracks()[0]; trilha.__mic = AUD.mic; return trilha; };
   await acharDisp();
   try { return await abrir(); } catch (_) { /* o código do aparelho mudou: libera o microfone padrão um instante pra ler os nomes e tenta achar pelo nome */ }
   try { const tmp = await navigator.mediaDevices.getUserMedia({ audio: true }); const antes = AUD.mic; await acharDisp(); tmp.getTracks().forEach((t) => t.stop()); if (AUD.mic !== antes) { listarDisp(); return await abrir(); } } catch (_) { /* */ }

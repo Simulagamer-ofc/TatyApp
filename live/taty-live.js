@@ -186,7 +186,9 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (A.aud().saida && audioEl.setSinkId) await audioEl.setSinkId(A.aud().saida).catch(() => {});
     await audioEl.play().catch(() => {});
     volume();
-    const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
+    // microfone que já vem tratado (Voicemeeter, cabo virtual, Krisp...): o Chrome não trata de novo (filtro em cima de filtro deixa a voz robótica e o Google entende errado)
+    const tratado = /voicemeeter|vb-audio|vaio|cable|voicemod|broadcast|krisp/i.test(A.aud().micNome || '');
+    const audio = { echoCancellation: true, noiseSuppression: !tratado, autoGainControl: !tratado, channelCount: 1 };
     if (A.acharDisp) await A.acharDisp().catch(() => {});   // o Chrome pode ter trocado o código do aparelho: reencontra pelo nome
     if (A.aud().mic) audio.deviceId = { exact: A.aud().mic };
     try { micStream = await navigator.mediaDevices.getUserMedia({ audio }); }
@@ -335,7 +337,8 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (sc.inputTranscription && sc.inputTranscription.text) {
         ultimaFalaStreamer = Date.now();
         if (!turnoOuvi) evento({ tipo: 'ouvindo' });
-        turnoOuvi += sc.inputTranscription.text; log('eu', sc.inputTranscription.text);
+        const ouvido = limparOuvido(sc.inputTranscription.text);
+        if (ouvido) { turnoOuvi += ouvido; log('eu', ouvido); }
       }
       if (sc.outputTranscription && sc.outputTranscription.text && !bloqueio) {
         const primeiro = !turnoTexto;
@@ -359,6 +362,13 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     eventoFalaPendente = 0; ultimoEventoFala = Date.now();
     const t = turnoTexto.trim(); if (!t) return;
     evento({ tipo: 'fala', texto: t.length > 380 ? '…' + t.slice(-380) : t });
+  }
+  // a legenda do Google às vezes vira "<noise>" ou outro alfabeto quando é só barulho: não mostra nem usa isso
+  function limparOuvido(t) {
+    let x = String(t || '').replace(/<\s*noise\s*>/gi, ' ');
+    if (/[\u0590-\u08FF\u0400-\u04FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\u0530-\u058F]/.test(x) && !/[A-Za-zÀ-ÿ]{2}/.test(x)) return '';
+    x = x.replace(/[\u0590-\u08FF\u0400-\u04FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\u0530-\u058F]+/g, ' ');
+    return /[A-Za-zÀ-ÿ0-9]/.test(x) ? x.replace(/\s{2,}/g, ' ') : '';
   }
   function fecharTurno(completo) {
     if (completo && (turnoTexto.trim() || turnoOuvi.trim())) evento({ tipo: 'fim', texto: turnoTexto.trim().slice(-400), ouviu: turnoOuvi.trim().slice(-300), quem: A.apelido() });
