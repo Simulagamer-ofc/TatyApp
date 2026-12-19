@@ -192,7 +192,8 @@ if (P.get('ver') === '1') Object.assign(document.getElementById('dbgcam').style,
 
 // ---------- vídeos ----------
 const CLIPES = { parada: 1, andar: 1, virar: 0, desvirar: 0, apontar: 0, encostar: 0, encostar_loop: 1, desencostar: 0,
-  sentarcam: 0, sentarcam_loop: 1, sentarcam_quieta: 1, cadeira: 0, cadeira_loop: 1, feliz: 0, brava: 0, surpresa: 0, triste: 0 };
+  sentarcam: 0, sentarcam_loop: 1, sentarcam_quieta: 1, cadeira: 0, cadeira_loop: 1, feliz: 0, brava: 0, surpresa: 0, triste: 0,
+  falar: 1, respirar: 0, acenar: 0, comemorar: 0, pensar: 0 };   // vídeos novos (Gemini): falando, variação parada, oi, comemorar, pensando
 // POSES: acerta o tamanho e a posição de cada vídeo para ela nunca crescer ou encolher ao trocar de movimento.
 // Medido quadro a quadro (vídeo de 476x900): ao terminar de sentar na webcam, os vídeos da pose sentada vinham 2-3% menores e 8-14 px mais altos.
 // scale = tamanho; offsetX/offsetY = deslocamento em pixels do vídeo original (900 de altura); ponto fixo: embaixo, no meio.
@@ -213,6 +214,12 @@ const POSES = {
   brava:            { inicio: 0, fim: 0, scale: 1,      offsetX: 0, offsetY: 0 },
   surpresa:         { inicio: 0, fim: 0, scale: 1,      offsetX: 0, offsetY: 0 },
   triste:           { inicio: 0, fim: 0, scale: 1,      offsetX: 0, offsetY: 0 },
+  // vídeos novos: recortados 6 px à direita (pra não cortar a mão no aceno) — o offset devolve ela pro lugar exato da pose parada
+  falar:            { inicio: 0, fim: 0, scale: 1,      offsetX: -6, offsetY: 0 },
+  respirar:         { inicio: 0, fim: 0, scale: 1,      offsetX: -6, offsetY: 0 },
+  acenar:           { inicio: 0, fim: 0, scale: 1,      offsetX: -6, offsetY: 0 },
+  comemorar:        { inicio: 0, fim: 0, scale: 1,      offsetX: -6, offsetY: 0 },
+  pensar:           { inicio: 0, fim: 0, scale: 1,      offsetX: -6, offsetY: 0 },
 };
 const V = {}, elT = document.getElementById('taty'), elCorpo = document.getElementById('corpo');
 elT.style.width = VW + 'px'; elT.style.height = VH + 'px';
@@ -221,7 +228,7 @@ const SENTADA = P.get('aceno') === '1' ? 'sentarcam_loop' : 'sentarcam_quieta';
 // escolhe pelo parâmetro ?cena=batepapo (ou ?pose=cadeira|webcam) e muda sozinha quando o OBS troca de cena
 let ESTILO = P.get('pose') === 'cadeira' || (P.get('pose') !== 'webcam' && /^batepapo/.test(P.get('cena') || '')) ? 'cadeira' : 'webcam';
 if (P.get('cadeira') === '0') ESTILO = 'webcam';   // sentada parada, sem acenar (aceno=1 volta o aceno)
-const SO_CALMA = ['parada', 'sentarcam', 'sentarcam_loop', 'sentarcam_quieta', 'cadeira', 'cadeira_loop', 'apontar', 'feliz', 'brava', 'surpresa', 'triste'];   // aceno e apontar: variação do repouso e comemoração
+const SO_CALMA = ['parada', 'sentarcam', 'sentarcam_loop', 'sentarcam_quieta', 'cadeira', 'cadeira_loop', 'apontar', 'feliz', 'brava', 'surpresa', 'triste', 'falar', 'respirar', 'acenar', 'comemorar', 'pensar'];   // aceno e apontar: variação do repouso e comemoração
 for (const [nome, loop] of Object.entries(CLIPES)) {
   if (CALMA && !SO_CALMA.includes(nome)) continue;
   // no modo calma nem carrega os vídeos de andar: o OBS fica mais leve
@@ -535,7 +542,8 @@ function reagirEvento(h) {
   const tx = (TEXTO_EVENTO[h.evento] || 'Valeu, {q}!').replace('{q}', escHtml(h.quem || 'galera')).replace('{v}', escHtml(h.valor || ''));
   mostrarBalao(`<b>${NOME.toUpperCase()}</b>${tx}`, 4500);
   if (pose === 'pe') {                                                                    // de pé: comemora com o corpo
-    const clipe = V.apontar && (h.evento === 'raid' || Math.random() < .4) ? 'apontar' : (V.feliz ? 'feliz' : '');
+    const oi = ['follow', 'raid', 'inscrito', 'membro'].includes(h.evento);
+    const clipe = oi && V.acenar ? 'acenar' : !oi && V.comemorar ? 'comemorar' : V.apontar && (h.evento === 'raid' || Math.random() < .4) ? 'apontar' : (V.feliz ? 'feliz' : '');
     if (clipe) tocar(clipe, 0, 0, 180).then(() => { if (pose === 'pe') return tocar('parada', 0, 0, 240); });
   }
 }
@@ -615,7 +623,7 @@ async function chamada(){                       // interrompe a rotina e para on
 function setEstado(e){
   elAura.className = '';
   if (e === 'ouvindo' || e === 'pensando') { if (!ocupada && !CALMA) chamada(); elAura.classList.add(e); }   // no modo calma, só ouvir não trava a troca de posição
-  if (e === 'pensando') mostrarBalao(`<b>${NOME.toUpperCase()}</b><span class="pts"><span></span><span></span><span></span></span>`);
+  if (e === 'pensando') { mostrarBalao(`<b>${NOME.toUpperCase()}</b><span class="pts"><span></span><span></span><span></span></span>`); videoPensar(); }
   if (e === 'parado') { esconderBalao(); liberar(); }
   estadoDesde = performance.now();
 }
@@ -754,8 +762,23 @@ function vidaLigar(){
 document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(rafVida); rafVida = 0; tAnt = 0; } else vidaLigar(); });
 setInterval(vidaLigar, 1000);                                   // volta sozinho depois de ficar oculto pelo painel
 
+// ---------- vídeos novos: falando de verdade, pensando com a mão no queixo, variação quando está parada ----------
+const LOOPS_PARADA = ['parada', 'respirar'];
+let pensouEm = 0, variouEm = performance.now();
+setInterval(() => {
+  if (pose !== 'pe' || elT.classList.contains('sai')) return;
+  if (falando && V.falar && LOOPS_PARADA.includes(clipeAtual)) tocar('falar', 0, 0, 220);              // começou a falar: vídeo falando
+  else if (!falando && clipeAtual === 'falar') tocar('parada', 0, 0, 260);                              // parou: volta pra parada
+  else if (!falando && !ocupada && V.respirar && clipeAtual === 'parada' && performance.now() - variouEm > 25000 + Math.random() * 20000) {
+    variouEm = performance.now(); tocar('respirar', 0, 0, 260).then(() => { if (pose === 'pe' && clipeAtual === 'respirar') return tocar('parada', 0, 0, 260); });
+  }
+}, 150);
+function videoPensar(){
+  if (!V.pensar || pose !== 'pe' || falando || clipeAtual !== 'parada' || Date.now() - pensouEm < 9000) return;
+  pensouEm = Date.now(); tocar('pensar', 0, 0, 220).then(() => { if (pose === 'pe' && clipeAtual === 'pensar' && !falando) return tocar('parada', 0, 0, 260); });
+}
 // pensando também quando o Comando Live avisa (esperando o Gemini ou pesquisando na internet)
-function pensar(ms){ pensandoAte = Date.now() + ms; if (!balao.classList.contains('on') && !falando) mostrarBalao(`<b>${NOME.toUpperCase()}</b><span class="pts"><span></span><span></span><span></span></span>`, ms); }
+function pensar(ms){ videoPensar(); pensandoAte = Date.now() + ms; if (!balao.classList.contains('on') && !falando) mostrarBalao(`<b>${NOME.toUpperCase()}</b><span class="pts"><span></span><span></span><span></span></span>`, ms); }
 
 // evento: ondas + faíscas + um pulinho
 function ondasEvento(){
