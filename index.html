@@ -1441,7 +1441,7 @@ function travaDiscord() {
   else { $('btnMic').disabled = !SR || !!(EST && EST.vozPc); micVisual(); autoEscuta(); }
 }
 setInterval(async () => {              // o programa do Discord no PC responde na hora (não espera o servidor)
-  try { const r = await fetch('http://127.0.0.1:18788/estado', { cache: 'no-store', signal: AbortSignal.timeout(1500) }); discordLocal = !!(await r.json()).naCall; }
+  try { const r = await fetch('http://127.0.0.1:18788/estado', { cache: 'no-store', signal: AbortSignal.timeout(1500) }); const j = await r.json(); discordLocal = !!j.naCall && !(j.ponte && window.TatyLive && TatyLive.ativo); }
   catch (_) { discordLocal = false; }
   travaDiscord();
 }, 3000);

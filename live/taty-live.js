@@ -224,19 +224,19 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     micNode = new AudioWorkletNode(ctx, 'mic-processor');
     const mudo = ctx.createGain(); mudo.gain.value = 0;
     fonte.connect(micNode).connect(mudo).connect(ctx.destination);
-    micNode.port.onmessage = (e) => aoCapturar(e.data.pcm, e.data.rms);
+    micNode.port.onmessage = (e) => { if (!PONTE.naCall) aoCapturar(e.data.pcm, e.data.rms); };   // na call do Discord quem ouve é a ponte
   }
   function volume() {
     if (!ganho) return;
     const EST = A.est(), av = (EST && EST.avatar) || {};
-    ganho.gain.value = av.mudo ? 0 : ((Number(A.aud().vol) || 100) / 100) * ((av.volume ?? 100) / 100);
+    ganho.gain.value = av.mudo || PONTE.naCall ? 0 : ((Number(A.aud().vol) || 100) / 100) * ((av.volume ?? 100) / 100);   // na call: a voz sai pelo Discord (sem eco aqui)
   }
   function soltarMic() {
     try { micNode && micNode.disconnect(); } catch (_) {}
     if (micStream) micStream.getTracks().forEach((t) => t.stop());
     micStream = null; micNode = null;
   }
-  function limparAudio() { if (player) player.port.postMessage({ type: 'clear' }); blocosAltos = 0; restaurar(); falaAte = Date.now(); }
+  function limparAudio() { ponteMandar({ t: 'cortar' }); if (player) player.port.postMessage({ type: 'clear' }); blocosAltos = 0; restaurar(); falaAte = Date.now(); }
   function abaixar() { if (!ganho) return; ganho.gain.setTargetAtTime(0.15 * ganho.gain.value, ctx.currentTime, 0.02); clearTimeout(timerAbaixado); timerAbaixado = setTimeout(restaurar, 700); }
   function restaurar() { clearTimeout(timerAbaixado); volume(); }
 
@@ -359,6 +359,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         if (bloqueio || turnoMudo) continue;                      // PARAR TUDO / Silenciar / não era com ela: a voz não sai
         const buf = deB64(d.data);
         falaAte = Math.max(Date.now(), falaAte) + (buf.byteLength / 2 / 24000) * 1000;
+        if (PONTE.naCall) ponteVoz(buf);                         // a voz vai pra call do Discord
         volume(); player.port.postMessage(buf, [buf]);
         if (!naoRenovar) conversaAte = Math.max(conversaAte, falaAte + CONVERSA_MS);   // o minuto conta a partir do fim da fala dela
       }
@@ -375,6 +376,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       }
       if (sc.turnComplete) turnoMudo = false;
       if (sc.turnComplete && !modoChamar && turnoOuvi.trim() && pedidoEscuta(turnoOuvi) === true) { encerrarConversa(ehFim(turnoOuvi) ? 'fim de papo' : 'só quando chamar'); pedirSoChamar(); }   // "era só isso" na conversa livre: volta pro só quando chamar
+      if (sc.turnComplete) ponteMandar({ t: 'fim' });
       if (sc.turnComplete) { fecharTurno(true); if (naoRenovar) { conversaAte = 0; naoRenovar = false; } else conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); }
     }
     if (m.toolCall && m.toolCall.functionCalls) ferramentas(m.toolCall.functionCalls);
@@ -584,7 +586,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   L.pausada = () => pausadaDiscord;
   async function decidirDiscord() {
     if (mudando) return;
-    const naCall = discordServidor || discordLocal;
+    const naCall = (discordServidor && !PONTE.conectada) || discordLocal;
     if (naCall && L.ativo) {
       mudando = true; desligar(); pausadaDiscord = true;
       status('Pausada: a Taty está na call do Discord');
@@ -600,10 +602,62 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (!L.ativo && !pausadaDiscord) return;
     try {
       const r = await fetch('http://127.0.0.1:18788/estado', { cache: 'no-store', signal: AbortSignal.timeout(1500) });
-      discordLocal = !!(await r.json()).naCall;
+      const j = await r.json(); discordLocal = !!j.naCall && !j.ponte;   // a ponte não pausa: a Taty daqui é que fala na call
     } catch (_) { discordLocal = false; }
     decidirDiscord();
   }, 4000);
+
+  // ---------- PONTE DISCORD: o programa leve entra na call; quem ouve, pensa e fala é esta Taty ----------
+  // ws://127.0.0.1:18788/ponte (só neste PC). Chega: som da call (16 kHz, blocos de 40 ms), quem está falando, quem está na call.
+  // Vai: a voz da Taty (24 kHz) pra tocar na call, "cortar" (interrompida) e "fim" (acabou a fala).
+  const PONTE = (L.ponte = { conectada: false, naCall: false, canal: '', pessoas: [], ws: null });
+  let ponteTimer = 0, falantePonte = '', falanteAvisado = '', falanteEm = 0, callAvisada = '';
+  function ponteMandar(o) { const w = PONTE.ws; if (w && w.readyState === 1 && PONTE.naCall) try { w.send(JSON.stringify(o)); } catch (_) {} }
+  function ponteVoz(buf) { const w = PONTE.ws; if (w && w.readyState === 1 && w.bufferedAmount < 1 << 21) try { w.send(buf.slice(0)); } catch (_) {} }
+  function ponteLigar() {
+    clearTimeout(ponteTimer);
+    if (!L.ativo || PONTE.ws) return;
+    let w; try { w = new WebSocket('ws://127.0.0.1:18788/ponte'); } catch (_) { ponteTimer = setTimeout(ponteLigar, 8000); return; }
+    w.binaryType = 'arraybuffer'; PONTE.ws = w;
+    w.onopen = () => { PONTE.conectada = true; log('taty', '🔌 Ponte Discord conectada', true); fecharLinha(); };
+    w.onmessage = (m) => {
+      if (typeof m.data !== 'string') {                          // som da call: entra como se fosse o microfone
+        if (!PONTE.naCall) return;
+        const a = new Int16Array(m.data); let e = 0; for (let i = 0; i < a.length; i++) e += a[i] * a[i];
+        aoCapturar(m.data, Math.sqrt(e / Math.max(1, a.length)) / 32768); avisarFalantePonte(); return;
+      }
+      let j; try { j = JSON.parse(m.data); } catch (_) { return; }
+      if (j.t === 'call') ponteCall(j);
+      else if (j.t === 'falante' && j.nome) { falantePonte = j.nome; avisarFalantePonte(); }
+      else if (j.t === 'silenciar') { limparAudio(); toast('Taty silenciada por ' + j.min + ' min (Macro Deck).'); }
+      else if (j.t === 'resposta' && !j.ok && j.erro) toast(j.erro);
+    };
+    w.onclose = () => { const tinha = PONTE.naCall; PONTE.ws = null; PONTE.conectada = false; if (tinha) ponteCall({ canal: null }); if (L.ativo) ponteTimer = setTimeout(ponteLigar, 5000); };
+    w.onerror = () => {};
+  }
+  function ponteDesligar() { clearTimeout(ponteTimer); const w = PONTE.ws; PONTE.ws = null; PONTE.conectada = false; PONTE.naCall = false; try { w && w.close(); } catch (_) {} volume(); }
+  function ponteCall(j) {
+    const antes = PONTE.naCall, canalAntes = PONTE.canal;
+    PONTE.naCall = !!j.canal; PONTE.canal = j.canal || ''; PONTE.pessoas = j.pessoas || [];
+    volume();
+    if (PONTE.naCall && !antes) { limparAudio(); toast('Taty na call do Discord "' + PONTE.canal + '": agora ela ouve a call e fala por lá.'); log('taty', '🎧 na call do Discord: ' + PONTE.canal, true); fecharLinha(); falanteAvisado = ''; }
+    if (!PONTE.naCall && antes) { toast('A Taty saiu da call do Discord: voltou a ouvir o seu microfone.'); log('taty', '🎧 saiu da call do Discord', true); fecharLinha(); callAvisada = ''; }
+    // conta pra ela (em silêncio) onde está e com quem
+    const chave = PONTE.naCall ? PONTE.canal + '|' + PONTE.pessoas.join(',') : '';
+    if (chave && chave !== callAvisada && ws && ws.readyState === 1 && pronto) {
+      callAvisada = chave;
+      const novo = !antes || canalAntes !== PONTE.canal;
+      ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: (novo ? '[DISCORD] Agora você está numa CALL DE VOZ no Discord, no canal "' + PONTE.canal + '". ' : '[DISCORD] Mudou quem está na call. ') +
+        'Na call agora: ' + (PONTE.pessoas.join(', ') || 'ninguém ainda') + '. Linhas "[DISCORD] Fulano está falando" só avisam quem começou a falar: use o nome da pessoa de forma natural, não leia o colchete em voz alta e não responda a elas sozinhas. Se não tiver certeza de quem falou, pergunte. — só para você saber, não responda agora.' }] }], turnComplete: false } }));
+    }
+  }
+  function avisarFalantePonte() {
+    if (!PONTE.naCall || !falantePonte || falantePonte === falanteAvisado) return;
+    if (!ws || ws.readyState !== 1 || !pronto || tocando || Date.now() - falanteEm < 1500) return;
+    falanteAvisado = falantePonte; falanteEm = Date.now();
+    ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[DISCORD] ' + falantePonte + ' está falando' }] }], turnComplete: false } }));
+  }
+  setInterval(() => { if (L.ativo && !PONTE.ws) ponteLigar(); if (!L.ativo && PONTE.ws) ponteDesligar(); }, 3000);
 
   // ---------- botão ----------
   document.addEventListener('DOMContentLoaded', init);
