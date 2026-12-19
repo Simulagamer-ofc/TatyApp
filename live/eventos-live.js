@@ -5,7 +5,8 @@
 // O JWT do StreamElements fica no cofre do Supabase (Secret STREAMELEMENTS_JWT) e só vem pra cá com a senha da Taty.
 (() => {
   const URL_WS = 'wss://astro.streamelements.com/';
-  const E = (window.TatyEventos = { ligado: false, status: 'desligado', ligar, desligar, simular, ultimo: null });
+  const E = (window.TatyEventos = { ligado: false, status: 'desligado', ligar, desligar, simular, ultimo: null, ultimoEm: 0,
+    reconectar: () => { tentativa = 0; reconexao = ''; if (E.status === 'erro' || E.status === 'sem_jwt') jwt = ''; const w = ws; ws = null; try { w && w.close(); } catch (_) {} clearTimeout(timerVolta); return ligar(); } });
   let ws = null, jwt = '', tentativa = 0, timerVolta = 0, reconexao = '', ativoDesejado = false;
   const vistos = new Map();          // ids já tratados (o Astro pode repetir na reconexão)
   const juntando = new Map();        // rajadas em formação: chave -> { ev, timer }
@@ -104,7 +105,7 @@
   }
 
   function entregar(ev) {
-    E.ultimo = ev;
+    E.ultimo = ev; E.ultimoEm = Date.now();
     // servidor: diário + overlay (ignora repetido)
     const quem = ev.tipo === 'follow' && ev.nomes && ev.nomes.length > 1 ? ev.nomes[0] : ev.nome;
     api({ acao: 'evento', tipo: ev.tipo, autor: quem, valor: ev.valor || '', texto: ev.recompensa || ev.mensagem || '', p: ev.teste ? 'teste' : ev.plataforma }).catch(() => {});

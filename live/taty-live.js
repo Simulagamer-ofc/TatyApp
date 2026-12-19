@@ -58,7 +58,21 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   let modoChamar = false;                      // modo com que a conexão atual foi aberta
   let pelaVoz = false;                         // só quando chamar, do jeito novo: o Gemini ouve tudo e reconhece o nome (sem mutar o microfone)
   let proativo = true;
-  let vadAjustado = true, idiomaFixo = true;    // fim de fala mais paciente e transcrição em pt-BR (se o Google recusar algum, reconecta sem ele)
+  let vadAjustado = true, idiomaFixo = true;
+  let sessaoDesde = 0, caiuSozinha = false, ultimoMicAlto = 0, nomeValido = false;   // indicador do topo · proteção do nome
+  const MIC_ALTO = 0.045;                        // acima do ruído normal do microfone (mesmo limite do barge-in)
+  L.conexao = () => ({
+    estado: !L.ativo ? (caiuSozinha ? 'caiu' : 'off') : (pronto && ws && ws.readyState === 1 ? 'ok' : 'conectando'),
+    desde: sessaoDesde, modo: modoChamar ? 'chamar' : 'livre', naCall: !!(L.ponte && L.ponte.naCall), canal: (L.ponte && L.ponte.canal) || '', pausada: pausadaDiscord,
+  });
+  L.reconectarAgora = () => {                    // botão do topo: liga se estiver desligada; se estiver presa reconectando, tenta de novo já
+    if (!L.ativo) { pausadaDiscord = false; return ligar(); }
+    if (pronto && ws && ws.readyState === 1) return;
+    tentativas = 0; const w = ws; ws = null; try { w && w.close(); } catch (_) {} reconectar(0, 'pedido no botão');
+  };
+  // tema da live (o streamer escreve no painel): vai junto com o contexto, sem ele precisar repetir
+  const temaLive = () => { try { return (localStorage.getItem('tatyTema') || '').trim().slice(0, 300); } catch (_) { return ''; } };
+  L.temaMudou = () => { if (L.ativo && pronto) setTimeout(injetarContexto, 300); };    // fim de fala mais paciente e transcrição em pt-BR (se o Google recusar algum, reconecta sem ele)
   const IDIOMA = `IDIOMA (regra nº 1): o streamer e as pessoas da call falam EXCLUSIVAMENTE português do Brasil (pt-BR). Interprete qualquer fala, sotaque ou ruído como pt-BR e responda sempre em pt-BR. Nunca escreva nem fale tokens internos ou marcações como <ctrl…>.\n\n`;
   const limparCtrl = (t) => String(t || '').replace(/<\s*ctrl\s*\d+\s*>/gi, '').replace(/<\/?(?:ctrl|eos|bos|pad)[^>]*>/gi, '');                         // o Google aceita ela decidir ficar quieta? (se recusar, volta pro jeito antigo)
   let turnoMudo = false;                       // ela tentou responder sem ser chamada: essa resposta não sai
@@ -248,6 +262,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 
   // o microfone manda um bloco a cada 40 ms: serve também de relógio (continua rodando com a aba minimizada)
   function aoCapturar(pcm, rms) {
+    if (rms > MIC_ALTO) ultimoMicAlto = Date.now();
     const n = el('liveNivel'); if (n) n.firstElementChild.style.width = Math.min(100, rms * 400) + '%';
     const agora = Date.now();
     if (agora - ultimoPump > 300) { ultimoPump = agora; pump(); if (eventoFalaPendente && agora - ultimoEventoFala > 1500) enviarFala(); }
@@ -267,6 +282,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   // ---------- conexão com o Gemini ----------
   async function ligar() {
     if (L.ativo) return;
+    caiuSozinha = false; sessaoDesde = 0;
     const EST = A.est();
     if (EST && EST.emergencia) return toast('Parada de emergência ligada. Retome primeiro.');
     if (!('AudioWorkletNode' in window)) return toast('Use o Chrome ou o Edge no computador para a Taty ao vivo.');
@@ -297,7 +313,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       meu.send(JSON.stringify({ setup: {
         model: 'models/' + modelo,
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: setup.voz } } } },
-        systemInstruction: { parts: [{ text: IDIOMA + setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') }], role: 'user' },
+        systemInstruction: { parts: [{ text: IDIOMA + setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') + (temaLive() ? '\n\nTEMA DA LIVE DE HOJE (o streamer escreveu): ' + temaLive() : '') }], role: 'user' },
         tools: setup.ferramentas,
         inputAudioTranscription: idiomaFixo ? { languageCodes: ['pt-BR'] } : {}, outputAudioTranscription: {},
         contextWindowCompression: { slidingWindow: {} },
@@ -329,7 +345,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 
   async function reconectar(espera, motivo) {
     if (!L.ativo) return;
-    if (++tentativas > 6) { status('Caiu', 'ruim'); toast('A Taty ao vivo caiu e não voltou' + (motivo ? ': ' + motivo : '') + '. Ligue de novo.'); desligar(); return; }
+    if (++tentativas > 6) { status('Caiu', 'ruim'); toast('A Taty ao vivo caiu e não voltou' + (motivo ? ': ' + motivo : '') + '. Clique no status do topo para reconectar.'); caiuSozinha = true; desligar(); return; }
     status('Reconectando…', 'aviso');
     limparAudio(); fecharTurno(false);
     await new Promise((r) => setTimeout(r, espera * tentativas));
@@ -341,7 +357,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 
   function receber(m, conexao, anterior) {
     if (m.setupComplete) {
-      pronto = true; tentativas = 0; renovando = false; ultimoContexto = Date.now() - 235000;   // manda o contexto da live uns segundos depois de conectar
+      pronto = true; tentativas = 0; renovando = false; caiuSozinha = false; if (!sessaoDesde) sessaoDesde = Date.now(); ultimoContexto = Date.now() - 235000;   // manda o contexto da live uns segundos depois de conectar
       if (anterior && anterior !== conexao) try { anterior.close(); } catch (_) {}
       status(modoChamar ? 'Ao vivo · só quando chamar "Taty"' + (pelaVoz ? ' (ela ouve e reconhece o nome)' : '') : 'Ao vivo · te escutando', 'ok');
       if (bloqueio) status(bloqueio, 'ruim');
@@ -353,10 +369,17 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         ultimaFalaStreamer = Date.now();
         if (!turnoOuvi) evento({ tipo: 'ouvindo' });
         const ouvido = limparOuvido(sc.inputTranscription.text);
-        if (ouvido) { turnoOuvi += ouvido; log('eu', ouvido); if (pelaVoz && idxNome(turnoOuvi) >= 0) { naoRenovar = false; conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); } }   // chamou "Taty": abre a conversa
+        if (ouvido) {
+          const trecho = turnoOuvi.slice(-12) + ouvido;            // o nome pode vir quebrado entre dois pedaços ("Ta" + "ty")
+          turnoOuvi += ouvido; log('eu', ouvido);
+          if (pelaVoz && !nomeValido && idxNome(trecho) >= 0) {
+            if (tocando && Date.now() - ultimoMicAlto > 1500) log('sistema', '🔇 ouvi "Taty" enquanto ela falava, mas seu microfone estava baixo: era a voz dela vazando (ignorado)', true);
+            else { nomeValido = true; naoRenovar = false; conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); }   // chamou "Taty": abre a conversa
+          }
+        }
       }
       // jeito novo do só quando chamar: se ela for responder sem ter sido chamada (e fora da conversa), essa resposta não sai
-      if (pelaVoz && !turnoMudo && !turnoTexto && sc.modelTurn && Date.now() > conversaAte && turnoOuvi.trim() && idxNome(turnoOuvi) < 0) {
+      if (pelaVoz && !turnoMudo && !turnoTexto && sc.modelTurn && Date.now() > conversaAte && turnoOuvi.trim() && !nomeValido) {
         turnoMudo = true; log('eu', '🔇 ' + turnoOuvi.trim().slice(-120) + '  (sem "Taty": ignorado)', true); fecharLinha();
       }
       for (const part of (sc.modelTurn && sc.modelTurn.parts) || []) {
@@ -410,7 +433,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   }
   function fecharTurno(completo) {
     if (completo && (turnoTexto.trim() || turnoOuvi.trim())) evento({ tipo: 'fim', texto: turnoTexto.trim().slice(-400), ouviu: turnoOuvi.trim().slice(-300), quem: A.apelido() });
-    turnoTexto = ''; turnoOuvi = ''; eventoFalaPendente = 0; fecharLinha();
+    turnoTexto = ''; turnoOuvi = ''; nomeValido = false; eventoFalaPendente = 0; fecharLinha();
   }
   function evento(d) { api({ acao: 'live_evento', ...d }).catch(() => {}); if (window.TatyVTS) { try { TatyVTS.estado(d); } catch (_) {} } }
 
@@ -546,8 +569,9 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   async function injetarContexto() {
     ultimoContexto = Date.now();
     const j = await api({ acao: 'contexto_live' }).catch(() => null);
-    if (!j || !j.ok || !j.texto || !ws || ws.readyState !== 1 || !pronto) return;
-    ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[CONTEXTO DA LIVE agora — só para você saber, não responda]\n' + j.texto }] }], turnComplete: false } }));
+    const tema = temaLive(), texto = [(j && j.ok && j.texto) || '', tema ? 'TEMA DA LIVE (o streamer escreveu): ' + tema : ''].filter(Boolean).join('\n');
+    if (!texto || !ws || ws.readyState !== 1 || !pronto) return;
+    ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[CONTEXTO DA LIVE agora — só para você saber, não responda]\n' + texto }] }], turnComplete: false } }));
   }
   function pump() {
     const agora = Date.now();
@@ -584,7 +608,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   // ---------- desligar ----------
   function desligar() {
     if (!L.ativo) return;
-    L.ativo = false; pronto = false; botao();
+    L.ativo = false; pronto = false; botao(); sessaoDesde = 0;
     const w = ws; ws = null; try { w && w.close(); } catch (_) {}
     limparAudio(); desligarSR(); porta = false; buffer.length = 0; soltarMic(); filaChat.length = 0; filaEventos.length = 0; ultimoContexto = 0; fecharTurno(false);
     evento({ tipo: 'interrompida' });

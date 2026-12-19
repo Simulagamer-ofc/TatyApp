@@ -127,6 +127,8 @@ body.emerg #faixa{display:flex}
   <div class="top">
     <div class="logo"><span class="av" aria-hidden="true"></span><h1>COMANDO <b>LIVE</b></h1></div>
     <span class="pill" id="pLive"><span class="dot"></span><span>live…</span></span>
+    <button class="pc" id="pTaty" title="Taty ao vivo (Gemini)"><span class="pf taty">🎙</span><span class="st">Taty ao vivo<small id="pTatyTx">Desligada</small></span><span class="ld" id="pTatyLd"></span></button>
+    <button class="pc" id="pSE" title="StreamElements (alertas)"><span class="pf se">⚡</span><span class="st">StreamElements<small id="pSETx">…</small></span><span class="ld" id="pSELd"></span></button>
     <div class="plats" id="plats" aria-label="Plataformas"></div>
     <button class="pc" id="pDisc" title="Taty do Discord"><span class="pf discord">D</span><span class="st">Discord<small id="pDiscTx">…</small></span><span class="ld" id="pDiscLd"></span></button>
     <span class="sp"></span>
@@ -292,6 +294,10 @@ body.emerg #faixa{display:flex}
       <div class="row" style="align-items:center">
         <button id="btnLive" type="button">🎙 Ligar Taty ao vivo</button>
         <span id="liveSt" class="liveSt">Desligada</span>
+      </div>
+      <div class="row" style="align-items:center;margin:6px 0 0;gap:8px">
+        <label for="liveTema" class="muted" style="white-space:nowrap">🎯 Tema da live:</label>
+        <input id="liveTema" maxlength="300" placeholder="ex.: colheita de soja na fazenda nova · meta 100 follows" style="flex:1 1 240px;width:auto">
       </div>
       <div class="row" id="liveSaidaLin" style="align-items:center;margin:6px 0 0;gap:8px">
         <label for="liveSaida" class="muted" style="white-space:nowrap">🔊 Voz dela sai em:</label>
@@ -659,6 +665,11 @@ header{background:rgba(11,14,20,.82);border-bottom:1px solid var(--ln);box-shado
 .logo .av{border-radius:10px;clip-path:none;border:1px solid var(--ln2);background-color:#161B27}
 .logo h1{font-family:Rajdhani,Inter,sans-serif;font-size:22px}.logo h1 b{color:var(--cy);text-shadow:0 0 14px rgba(34,211,238,.45)}
 .pc{border-radius:10px;background:var(--pn);border:1px solid var(--ln)}
+.pf.taty,.pf.se{display:inline-grid;place-items:center;width:24px;height:24px;font-size:14px;background:#1c1d24}
+.pc .ld.r{background:#ff4d4f;box-shadow:0 0 8px #ff4d4f}
+.pc .ld.pisca{animation:piscaLd 1s ease-in-out infinite}
+@keyframes piscaLd{0%,100%{opacity:1}50%{opacity:.25}}
+#pTaty.ok,#pSE.ok{border-color:rgba(70,200,120,.45)}#pTaty.ruim,#pSE.ruim{border-color:rgba(255,77,79,.55)}
 .pc .ld.v{background:var(--ok);box-shadow:0 0 8px var(--ok)}.pc .ld.a{background:var(--warn)}
 #btnEmerg{border-radius:10px;background:#DC2626;border:1px solid #F87171;box-shadow:0 0 0 3px rgba(239,68,68,.18),0 8px 24px rgba(239,68,68,.35);font:700 15px Inter,sans-serif;letter-spacing:.06em}
 #btnEmerg:hover{background:#EF4444}
@@ -1873,6 +1884,53 @@ if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getI
 </script>
 <script src="live/eventos-live.js"></script>
 <script src="live/vts.js"></script>
+<script>
+// ---------- indicadores do topo: Taty ao vivo (Gemini) e StreamElements ----------
+(function () {
+  const $e = (id) => document.getElementById(id);
+  const minutos = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? 'agora' : m < 60 ? 'há ' + m + ' min' : 'há ' + Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+  function pinta(btn, ld, tx, cor, texto, piscar, dica) {
+    $e(ld).className = 'ld ' + cor + (piscar ? ' pisca' : ''); $e(tx).textContent = texto;
+    $e(btn).classList.toggle('ok', cor === 'v'); $e(btn).classList.toggle('ruim', cor === 'r'); $e(btn).title = dica;
+  }
+  function taty() {
+    const L = window.TatyLive; if (!L || !L.conexao) return;
+    const c = L.conexao();
+    if (c.estado === 'ok') pinta('pTaty', 'pTatyLd', 'pTatyTx', 'v', 'Conectado' + (c.naCall ? ' · Discord' : ''), false, 'Conectada ' + minutos(Date.now() - c.desde) + ' · clique para detalhes');
+    else if (c.estado === 'conectando') pinta('pTaty', 'pTatyLd', 'pTatyTx', 'a', 'Reconectando...', true, 'Conectando ao Gemini · clique para tentar de novo agora');
+    else if (c.estado === 'caiu') pinta('pTaty', 'pTatyLd', 'pTatyTx', 'r', 'Desconectado', false, 'A conexão caiu · clique para reconectar');
+    else pinta('pTaty', 'pTatyLd', 'pTatyTx', '', c.pausada ? 'Pausada (Discord)' : 'Desligada', false, 'Clique para ligar a Taty ao vivo');
+  }
+  function se() {
+    const E = window.TatyEventos; if (!E) return;
+    const s = E.status;
+    if (s === 'ok') pinta('pSE', 'pSELd', 'pSETx', 'v', 'SE Conectado', false, 'Recebendo alertas · clique para ver o último');
+    else if (s === 'conectando' || s === 'reconectando') pinta('pSE', 'pSELd', 'pSETx', 'a', 'Conectando...', true, 'Conectando ao StreamElements · clique para tentar de novo agora');
+    else pinta('pSE', 'pSELd', 'pSETx', 'r', 'SE Offline', false, (s === 'sem_jwt' ? 'Falta o Secret STREAMELEMENTS_JWT no servidor' : s === 'erro' ? 'O StreamElements recusou o JWT' : 'Desconectado') + ' · clique para reconectar');
+  }
+  $e('pTaty').onclick = () => {
+    const L = window.TatyLive; if (!L || !L.conexao) return;
+    const c = L.conexao();
+    if (c.estado === 'ok') toast('Taty conectada ' + minutos(Date.now() - c.desde) + ' · modo ' + (c.modo === 'chamar' ? 'só quando chamar "Taty"' : 'livre') + (c.naCall ? ' · na call do Discord "' + c.canal + '"' : ''));
+    else { toast(c.estado === 'conectando' ? 'Tentando reconectar agora…' : 'Ligando a Taty ao vivo…'); L.reconectarAgora(); }
+    taty();
+  };
+  $e('pSE').onclick = () => {
+    const E = window.TatyEventos; if (!E) return;
+    if (E.status === 'ok') {
+      const u = E.ultimo;
+      toast(u ? 'Último alerta: ' + (E.frase ? E.frase(u) : u.tipo) + ' · ' + minutos(Date.now() - (E.ultimoEm || Date.now())) : 'StreamElements conectado · nenhum alerta desde que abriu o painel');
+    } else { toast('Reconectando ao StreamElements…'); E.reconectar(); }
+    se();
+  };
+  // tema da live: fica salvo neste PC e vai pra Taty (no contexto e ao conectar)
+  const tema = $e('liveTema');
+  try { tema.value = localStorage.getItem('tatyTema') || ''; } catch (_) {}
+  let tTema = 0;
+  tema.addEventListener('input', () => { clearTimeout(tTema); tTema = setTimeout(() => { try { localStorage.setItem('tatyTema', tema.value.trim()); } catch (_) {} if (window.TatyLive && TatyLive.temaMudou) TatyLive.temaMudou(); }, 1200); });
+  setInterval(() => { taty(); se(); }, 1000); taty(); se();
+})();
+</script>
 <script>
 document.getElementById('btnVts').onclick = () => TatyVTS.ligar();
 document.getElementById('btnVtsSair').onclick = () => TatyVTS.desligar();
