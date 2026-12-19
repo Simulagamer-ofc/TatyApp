@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Taty — Overlay Interativo para OBS</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: transparent;
+    }
+
+    /* Fundos configuráveis do palco */
+    .bg-mode-transparent {
+      background:
+        linear-gradient(45deg, rgba(148,163,184,0.12) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(148,163,184,0.12) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(148,163,184,0.12) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(148,163,184,0.12) 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+      background-color: #0b0f17;
+    }
+    .bg-mode-obs {
+      background: transparent !important;
+    }
+    .bg-mode-chroma {
+      background: #00ff00 !important;
+    }
+    .bg-mode-dark {
+      background: radial-gradient(circle at 50% 80%, #1e1b2e 0%, #090b10 100%) !important;
+    }
+
+    /* Animação contínua de respiração */
+    @keyframes breathing {
+      0%, 100% { transform: translateY(0) scaleY(1); }
+      50% { transform: translateY(-6px) scaleY(1.015); }
+    }
+
+    /* Inclinação de cabeça e pulinho ao falar */
+    @keyframes talkBounce {
+      0%, 100% { transform: translateY(0) rotate(0deg) scale(1, 1); }
+      25% { transform: translateY(-10px) rotate(-1.5deg) scale(0.98, 1.03); }
+      50% { transform: translateY(-2px) rotate(1.2deg) scale(1.02, 0.98); }
+      75% { transform: translateY(-8px) rotate(-1deg) scale(0.99, 1.02); }
+    }
+
+    /* Efeito Squish & Stretch */
+    @keyframes squishJump {
+      0% { transform: translateY(0) scale(1, 1); }
+      18% { transform: translateY(4px) scale(1.08, 0.9); }
+      42% { transform: translateY(-38px) scale(0.94, 1.08); }
+      68% { transform: translateY(0) scale(1.05, 0.94); }
+      84% { transform: translateY(-10px) scale(0.98, 1.02); }
+      100% { transform: translateY(0) scale(1, 1); }
+    }
+
+    /* Caminhada suave */
+    @keyframes walkBob {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-12px) rotate(2deg); }
+    }
+
+    /* Comemorar */
+    @keyframes celebrate {
+      0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+      20% { transform: translateY(-28px) rotate(-4deg) scale(1.04); }
+      40% { transform: translateY(0) rotate(3deg) scale(0.97, 1.03); }
+      60% { transform: translateY(-22px) rotate(4deg) scale(1.04); }
+      80% { transform: translateY(0) rotate(-2deg) scale(0.98, 1.02); }
+    }
+
+    /* Pensando */
+    @keyframes thinking {
+      0%, 100% { transform: translateY(0) rotate(2deg); }
+      50% { transform: translateY(-4px) rotate(5deg); }
+    }
+
+    /* Movimento dos braços ao acenar na Raid */
+    @keyframes waveArm {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-18deg); }
+      50% { transform: rotate(8deg); }
+      75% { transform: rotate(-18deg); }
+    }
+
+    /* Partículas (confete, corações, brilho dourado) */
+    @keyframes particleFly {
+      0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(0.6) rotate(0deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(var(--tx), var(--ty)) scale(1.25) rotate(var(--rot));
+      }
+    }
+
+    /* Balão de fala */
+    @keyframes bubblePop {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.85); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+
+    .anim-idle { animation: breathing 3.2s ease-in-out infinite; }
+    .anim-talking { animation: talkBounce 0.55s ease-in-out infinite; }
+    .anim-walking { animation: walkBob 0.42s ease-in-out infinite; }
+    .anim-celebrate { animation: celebrate 0.9s ease-in-out infinite; }
+    .anim-thinking { animation: thinking 2.6s ease-in-out infinite; }
+    .anim-jump { animation: squishJump 0.72s cubic-bezier(0.22, 1, 0.36, 1) 1; }
+
+    .taty-wrapper {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      transition: left 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+      will-change: left;
+      z-index: 20;
+    }
+
+    .taty-flip {
+      transform: scaleX(-1);
+      transition: transform 0.2s ease;
+    }
+
+    .speech-bubble {
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      margin-bottom: 14px;
+      min-width: 190px;
+      max-width: 320px;
+      animation: bubblePop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      z-index: 30;
+    }
+
+    .particle {
+      position: absolute;
+      pointer-events: none;
+      font-size: 22px;
+      z-index: 40;
+      animation: particleFly 1.35s ease-out forwards;
+    }
+
+    /* Scrollbar discreta do painel lateral */
+    .panel-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .panel-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+
+    /* Brilho dourado para Sub */
+    .golden-aura {
+      filter: drop-shadow(0 0 18px rgba(250, 204, 21, 0.95)) drop-shadow(0 0 36px rgba(234, 179, 8, 0.7));
+    }
+
+    /* Estilo dos olhos SVG ao piscar */
+    .svg-eye-open { transition: opacity 0.06s ease; }
+    .svg-eye-closed { transition: opacity 0.06s ease; }
+
+    /* Ocultar painel no Modo OBS */
+    body.obs-mode #control-panel,
+    body.obs-mode #toggle-panel-btn {
+      opacity: 0;
+      pointer-events: none;
+    }
+    body.obs-mode:hover #toggle-panel-btn {
+      opacity: 0.75;
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body class="bg-mode-transparent text-slate-100">
+
+  <!-- PALCO PRINCIPAL DA LIVE -->
+  <main id="stage" class="relative w-full h-full overflow-hidden">
+    <!-- Banner discreto de Alerta no topo (quando disparado) -->
+    <div id="alert-banner" class="hidden absolute top-6 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl border border-white/20 bg-slate-900/90 backdrop-blur-md shadow-2xl flex items-center gap-3">
+      <span id="alert-icon" class="text-2xl">✨</span>
+      <div>
+        <div id="alert-title" class="text-sm font-extrabold uppercase tracking-wider text-amber-300">Novo Follow!</div>
+        <div id="alert-text" class="text-xs text-slate-200">Obrigado por acompanhar a live!</div>
+      </div>
+    </div>
+
+    <!-- Container da Taty (se move na horizontal) -->
+    <div id="taty-positioner" class="taty-wrapper" style="left: 50%;">
+      <!-- Balão de Fala acima da cabeça -->
+      <div id="speech-bubble" class="hidden speech-bubble bg-white/95 text-slate-900 rounded-2xl px-4 py-3 shadow-2xl border-2 border-rose-900/20">
+        <div class="flex items-center gap-1.5 mb-1">
+          <span class="w-2 h-2 rounded-full bg-rose-700 animate-pulse"></span>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-rose-800">Taty</span>
+        </div>
+        <p id="speech-text" class="text-sm font-medium leading-snug break-words">Oi, pessoal! Bem-vindos à live!</p>
+        <!-- Pontinha do balão -->
+        <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-white/95 rotate-45 border-r-2 border-b-2 border-rose-900/20"></div>
+      </div>
+
+      <!-- Container de efeitos/partículas ancorado na Taty -->
+      <div id="particle-anchor" class="absolute inset-0 pointer-events-none"></div>
+
+      <!-- Wrapper de direção (espelha ao andar para a esquerda) -->
+      <div id="taty-direction" class="flex justify-center items-end">
+        <!-- Wrapper de animação CSS (respiração, pulo, fala, caminhada) -->
+        <div id="taty-animator" class="anim-idle relative w-[240px] sm:w-[270px] h-[340px] sm:h-[380px] flex items-end justify-center origin-bottom">
+          
+          <!-- Imagem PNG customizada (mostrada quando o usuário faz upload) -->
+          <img
+            id="taty-custom-img"
+            src="taty/taty-corpo-inteiro.png"
+            alt="Taty Avatar PNG"
+            class="max-h-full max-w-full object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.55)]"
+          />
+
+          <!-- AVATAR SVG ESTILIZADO PLACEHOLDER DA TATY -->
+          <!-- Cabelo curto preto chanel, óculos de armação preta, jaqueta de couro preta e batom vinho -->
+          <svg
+            id="taty-svg"
+            viewBox="0 0 260 360"
+            class="hidden w-full h-full drop-shadow-[0_14px_24px_rgba(0,0,0,0.55)]"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <linearGradient id="leatherGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#2b2f38" />
+                <stop offset="45%" stop-color="#171920" />
+                <stop offset="100%" stop-color="#0d0e12" />
+              </linearGradient>
+              <linearGradient id="hairGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#232630" />
+                <stop offset="50%" stop-color="#111318" />
+                <stop offset="100%" stop-color="#090a0d" />
+              </linearGradient>
+              <linearGradient id="skinGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f7dfd2" />
+                <stop offset="100%" stop-color="#e8c3b0" />
+              </linearGradient>
+            </defs>
+
+            <!-- Parte de trás do cabelo chanel -->
+            <path d="M74 96 C62 128, 60 172, 74 196 C92 204, 168 204, 186 196 C200 172, 198 128, 186 96 Z" fill="#0b0c10" />
+
+            <!-- Tronco / Blusa escura por baixo da jaqueta -->
+            <path d="M90 218 L170 218 L182 346 L78 346 Z" fill="#18181b" />
+
+            <!-- Braço Esquerdo -->
+            <g id="svg-arm-left" style="transform-origin: 86px 225px;">
+              <path d="M88 218 L52 292 L72 302 L100 242 Z" fill="url(#leatherGrad)" stroke="#090a0d" stroke-width="2" />
+              <circle cx="59" cy="300" r="10" fill="url(#skinGrad)" />
+            </g>
+
+            <!-- Braço Direito -->
+            <g id="svg-arm-right" style="transform-origin: 174px 225px;">
+              <path d="M172 218 L208 292 L188 302 L160 242 Z" fill="url(#leatherGrad)" stroke="#090a0d" stroke-width="2" />
+              <circle cx="201" cy="300" r="10" fill="url(#skinGrad)" />
+            </g>
+
+            <!-- Jaqueta de Couro Preta (corpo e lapelas) -->
+            <path d="M86 212 C76 216, 70 232, 70 250 L76 346 L118 346 L112 222 Z" fill="url(#leatherGrad)" stroke="#050608" stroke-width="2" />
+            <path d="M174 212 C184 216, 190 232, 190 250 L184 346 L142 346 L148 222 Z" fill="url(#leatherGrad)" stroke="#050608" stroke-width="2" />
+            <!-- Lapelas -->
+            <polygon points="104,212 122,256 92,248" fill="#232730" stroke="#3f4654" stroke-width="1" />
+            <polygon points="156,212 138,256 168,248" fill="#232730" stroke="#3f4654" stroke-width="1" />
+            <!-- Zíper prateado e detalhes metálicos -->
+            <line x1="112" y1="228" x2="117" y2="342" stroke="#94a3b8" stroke-width="2.2" stroke-dasharray="3,2" />
+            <line x1="148" y1="228" x2="143" y2="342" stroke="#94a3b8" stroke-width="2.2" stroke-dasharray="3,2" />
+            <circle cx="96" cy="222" r="2.6" fill="#cbd5e1" />
+            <circle cx="164" cy="222" r="2.6" fill="#cbd5e1" />
+
+            <!-- Pescoço e colar delicado -->
+            <rect x="116" y="182" width="28" height="40" rx="10" fill="url(#skinGrad)" />
+            <path d="M114 216 Q130 229 146 216" fill="none" stroke="#cbd5e1" stroke-width="1.6" />
+            <circle cx="130" cy="224" r="3.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8" />
+
+            <!-- Cabeça / Rosto -->
+            <g id="svg-head" style="transform-origin: 130px 168px;">
+              <!-- Brincos de argola prateada -->
+              <circle cx="88" cy="148" r="6" fill="none" stroke="#cbd5e1" stroke-width="2.5" />
+              <circle cx="172" cy="148" r="6" fill="none" stroke="#cbd5e1" stroke-width="2.5" />
+
+              <!-- Formato do rosto -->
+              <path d="M90 112 C90 78, 170 78, 170 112 C170 156, 150 186, 130 188 C110 186, 90 156, 90 112 Z" fill="url(#skinGrad)" />
+
+              <!-- Blush suave -->
+              <ellipse cx="106" cy="148" rx="9" ry="4.5" fill="#f43f5e" opacity="0.22" />
+              <ellipse cx="154" cy="148" rx="9" ry="4.5" fill="#f43f5e" opacity="0.22" />
+
+              <!-- Sobrancelhas -->
+              <path id="svg-brow-l" d="M100 116 Q112 110 122 116" fill="none" stroke="#18181b" stroke-width="2.8" stroke-linecap="round" />
+              <path id="svg-brow-r" d="M138 116 Q148 110 160 116" fill="none" stroke="#18181b" stroke-width="2.8" stroke-linecap="round" />
+
+              <!-- Olhos Abertos -->
+              <g id="svg-eyes-open" class="svg-eye-open">
+                <!-- Esquerdo -->
+                <ellipse cx="111" cy="130" rx="8" ry="6.5" fill="#ffffff" />
+                <circle cx="111" cy="130" r="4.8" fill="#5c3424" />
+                <circle cx="111" cy="130" r="2.6" fill="#18100c" />
+                <circle cx="113" cy="128" r="1.6" fill="#ffffff" />
+                <!-- Direito -->
+                <ellipse cx="149" cy="130" rx="8" ry="6.5" fill="#ffffff" />
+                <circle cx="149" cy="130" r="4.8" fill="#5c3424" />
+                <circle cx="149" cy="130" r="2.6" fill="#18100c" />
+                <circle cx="151" cy="128" r="1.6" fill="#ffffff" />
+              </g>
+
+              <!-- Olhos Fechados (Piscar) -->
+              <g id="svg-eyes-closed" class="svg-eye-closed" opacity="0">
+                <path d="M102 131 Q111 136 120 131" fill="none" stroke="#18181b" stroke-width="3" stroke-linecap="round" />
+                <path d="M140 131 Q149 136 158 131" fill="none" stroke="#18181b" stroke-width="3" stroke-linecap="round" />
+              </g>
+
+              <!-- Óculos de Armação Preta -->
+              <g>
+                <rect x="97" y="119" width="28" height="21" rx="6" fill="rgba(255,255,255,0.08)" stroke="#0f1115" stroke-width="3.4" />
+                <rect x="135" y="119" width="28" height="21" rx="6" fill="rgba(255,255,255,0.08)" stroke="#0f1115" stroke-width="3.4" />
+                <line x1="125" y1="127" x2="135" y2="127" stroke="#0f1115" stroke-width="3.2" />
+                <line x1="89" y1="124" x2="97" y2="125" stroke="#0f1115" stroke-width="3" />
+                <line x1="163" y1="125" x2="171" y2="124" stroke="#0f1115" stroke-width="3" />
+                <!-- Reflexo sutil na lente -->
+                <path d="M102 123 L107 136" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-linecap="round" />
+                <path d="M140 123 L145 136" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-linecap="round" />
+              </g>
+
+              <!-- Nariz sutil -->
+              <path d="M130 140 L128 150 Q130 152 133 150" fill="none" stroke="#c89c86" stroke-width="1.8" stroke-linecap="round" />
+
+              <!-- Boca com Batom Vinho -->
+              <!-- Estado Normal / Sorriso leve -->
+              <g id="svg-mouth-idle">
+                <path d="M118 164 Q130 172 142 164 Q130 160 118 164 Z" fill="#6b1128" />
+                <path d="M121 164 Q130 168 139 164" fill="none" stroke="#4a0819" stroke-width="1" />
+              </g>
+              <!-- Estado Falando (Boca aberta) -->
+              <g id="svg-mouth-talk" opacity="0">
+                <ellipse cx="130" cy="166" rx="10" ry="7.5" fill="#4a0819" stroke="#6b1128" stroke-width="3" />
+                <ellipse cx="130" cy="169" rx="6" ry="3.2" fill="#be123c" />
+              </g>
+              <!-- Estado Surpresa -->
+              <g id="svg-mouth-surprised" opacity="0">
+                <ellipse cx="130" cy="166" rx="6.5" ry="8" fill="#4a0819" stroke="#6b1128" stroke-width="3" />
+              </g>
+
+              <!-- Cabelo Curto Preto Chanel (frente e mechas laterais) -->
+              <path d="M84 128 C78 88, 96 60, 130 58 C164 60, 182 88, 176 128 C184 156, 178 184, 166 192 C172 164, 170 130, 158 106 C146 92, 134 92, 128 104 C118 88, 98 96, 94 126 C92 150, 96 174, 98 192 C82 184, 76 156, 84 128 Z" fill="url(#hairGrad)" />
+              <!-- Franja lateral -->
+              <path d="M128 60 C112 72, 102 92, 92 114 C108 100, 126 92, 146 88 C138 78, 134 68, 128 60 Z" fill="#181b22" />
+              <!-- Brilho sutil no cabelo -->
+              <path d="M104 78 Q130 68 156 78" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="4" stroke-linecap="round" />
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Botão flutuante para abrir/recolher o painel -->
+    <button
+      id="toggle-panel-btn"
+      onclick="togglePanel()"
+      class="fixed top-4 right-4 z-[60] px-4 py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/15 text-xs font-bold text-white shadow-xl backdrop-blur-md transition flex items-center gap-2"
+    >
+      <span id="toggle-panel-icon">⚙️</span>
+      <span id="toggle-panel-label">Controles</span>
+    </button>
+
+    <!-- PAINEL DE CONTROLE LATERAL RECOLHÍVEL -->
+    <aside
+      id="control-panel"
+      class="fixed top-16 right-4 bottom-4 w-[320px] max-w-[calc(100vw-2rem)] z-50 rounded-2xl bg-slate-950/90 border border-white/15 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden transition-transform duration-300"
+    >
+      <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between bg-white/5">
+        <div>
+          <h1 class="text-sm font-extrabold tracking-tight text-white">Taty Overlay Studio</h1>
+          <p class="text-[11px] text-slate-400">Pronto para Fonte de Navegador (OBS)</p>
+        </div>
+        <button
+          onclick="toggleObsMode()"
+          class="px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-[11px] font-bold text-white transition"
+          title="Esconde o painel e deixa o fundo transparente"
+        >
+          Modo OBS
+        </button>
+      </div>
+
+      <div class="p-4 space-y-5 overflow-y-auto panel-scroll flex-1">
+        <!-- 1. Fundo do Palco -->
+        <section>
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Fundo do Palco</h2>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button onclick="setBgMode('transparent')" class="px-2 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold transition">Quadriculado</button>
+            <button onclick="setBgMode('chroma')" class="px-2 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-[11px] font-semibold transition">Chroma Verde</button>
+            <button onclick="setBgMode('dark')" class="px-2 py-2 rounded-lg bg-indigo-900 hover:bg-indigo-800 text-[11px] font-semibold transition">Escuro</button>
+          </div>
+          <button onclick="setBgMode('obs')" class="mt-1.5 w-full px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold transition">
+            Transparente Real (OBS)
+          </button>
+        </section>
+
+        <!-- 2. Movimentação -->
+        <section>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Movimentação</h2>
+            <span id="walk-status" class="text-[10px] font-semibold text-emerald-400 hidden">Auto Ativo</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 mb-2">
+            <button onclick="moveTaty(20)" class="px-2 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold transition">⬅ Esquerda</button>
+            <button onclick="moveTaty(50)" class="px-2 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold transition">Centro</button>
+            <button onclick="moveTaty(80)" class="px-2 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold transition">Direita ➡</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btn-auto-walk" onclick="toggleAutoWalk()" class="px-2 py-2 rounded-lg bg-sky-700 hover:bg-sky-600 text-xs font-semibold transition">Caminhar Sozinha</button>
+            <button onclick="stopTaty()" class="px-2 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold transition">⏹ Parar</button>
+          </div>
+        </section>
+
+        <!-- 3. Expressões & Estados -->
+        <section>
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Expressões & Estados</h2>
+          <div class="grid grid-cols-3 gap-1.5 mb-2">
+            <button onclick="setState('idle')" class="px-2 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold transition">Normal</button>
+            <button onclick="setState('talking')" class="px-2 py-2 rounded-lg bg-rose-800 hover:bg-rose-700 text-[11px] font-semibold transition">Falando</button>
+            <button onclick="triggerBlink()" class="px-2 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold transition">Piscar</button>
+            <button onclick="setState('happy')" class="px-2 py-2 rounded-lg bg-amber-700 hover:bg-amber-600 text-[11px] font-semibold transition">Comemorar</button>
+            <button onclick="setState('surprised')" class="px-2 py-2 rounded-lg bg-purple-700 hover:bg-purple-600 text-[11px] font-semibold transition">Surpresa</button>
+            <button onclick="setState('thinking')" class="px-2 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold transition">Pensando</button>
+          </div>
+
+          <!-- Balão de Fala Editável -->
+          <div class="space-y-1.5 mt-2">
+            <input
+              id="speech-input"
+              type="text"
+              value="Oi, pessoal! Bem-vindos à live!"
+              placeholder="Digite a fala da Taty..."
+              class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-white/15 text-xs text-white focus:outline-none focus:border-rose-500"
+            />
+            <div class="grid grid-cols-2 gap-1.5">
+              <button onclick="speakBubble()" class="px-2 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-[11px] font-semibold transition">Mostrar Fala</button>
+              <button onclick="hideBubble()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold transition">Ocultar Balão</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Alertas da Live -->
+        <section>
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Simular Alertas da Live</h2>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button onclick="triggerAlert('follow')" class="px-2.5 py-2 rounded-lg bg-pink-700 hover:bg-pink-600 text-xs font-semibold transition">💖 Follow</button>
+            <button onclick="triggerAlert('sub')" class="px-2.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-semibold transition">⭐ Sub / Inscrição</button>
+            <button onclick="triggerAlert('donate')" class="px-2.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold transition">💸 Donate / Chat</button>
+            <button onclick="triggerAlert('raid')" class="px-2.5 py-2 rounded-lg bg-violet-700 hover:bg-violet-600 text-xs font-semibold transition">🚀 Raid</button>
+          </div>
+        </section>
+
+        <!-- 5. Áudio / Microfone / Simulador de Voz -->
+        <section>
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Sincronia de Voz</h2>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btn-mic" onclick="toggleMic()" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold transition">🎙 Ligar Microfone</button>
+            <button id="btn-sim-voice" onclick="toggleVoiceSim()" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold transition">🔊 Simular Voz</button>
+          </div>
+          <div class="mt-2 h-2 w-full rounded-full bg-slate-900 overflow-hidden border border-white/10">
+            <div id="audio-meter" class="h-full w-0 bg-gradient-to-r from-emerald-400 to-rose-500 transition-all duration-75"></div>
+          </div>
+        </section>
+
+        <!-- 6. Upload de PNGs Customizados -->
+        <section>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Seus PNGs da Taty</h2>
+            <button onclick="resetCustomPngs()" class="text-[10px] text-rose-400 hover:underline">Voltar à imagem da Taty</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+            <label class="cursor-pointer px-2 py-2 rounded-lg bg-slate-900 border border-dashed border-white/20 hover:border-rose-400 text-center transition">
+              <span>Idle (Parada)</span>
+              <input type="file" accept="image/png,image/webp,image/gif" class="hidden" onchange="handlePngUpload(event, 'idle')" />
+            </label>
+            <label class="cursor-pointer px-2 py-2 rounded-lg bg-slate-900 border border-dashed border-white/20 hover:border-rose-400 text-center transition">
+              <span>Talking (Falando)</span>
+              <input type="file" accept="image/png,image/webp,image/gif" class="hidden" onchange="handlePngUpload(event, 'talking')" />
+            </label>
+            <label class="cursor-pointer px-2 py-2 rounded-lg bg-slate-900 border border-dashed border-white/20 hover:border-rose-400 text-center transition">
+              <span>Blink (Piscando)</span>
+              <input type="file" accept="image/png,image/webp,image/gif" class="hidden" onchange="handlePngUpload(event, 'blink')" />
+            </label>
+            <label class="cursor-pointer px-2 py-2 rounded-lg bg-slate-900 border border-dashed border-white/20 hover:border-rose-400 text-center transition">
+              <span>Happy (Feliz)</span>
+              <input type="file" accept="image/png,image/webp,image/gif" class="hidden" onchange="handlePngUpload(event, 'happy')" />
+            </label>
+            <label class="cursor-pointer px-2 py-2 rounded-lg bg-slate-900 border border-dashed border-white/20 hover:border-rose-400 text-center transition">
+              <span>Surprised (Surpresa)</span>
+              <input type="file" accept="image/png,image/webp,image/gif" class="hidden" onchange="handlePngUpload(event, 'surprised')" />
+            </label>
+            <label class="cursor-pointer px-2 py-2 rounded-lg bg-slate-900 border border-dashed border-white/20 hover:border-rose-400 text-center transition">
+              <span>Walking (Andando)</span>
+              <input type="file" accept="image/png,image/webp,image/gif" class="hidden" onchange="handlePngUpload(event, 'walking')" />
+            </label>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-2 leading-relaxed">
+            Dica: você pode adicionar <code class="text-rose-300">?obs=1</code> no final do link no OBS para já abrir em modo transparente e sem painel.
+          </p>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // Elementos principais
+    const body = document.body;
+    const panel = document.getElementById('control-panel');
+    const toggleLabel = document.getElementById('toggle-panel-label');
+    const positioner = document.getElementById('taty-positioner');
+    const directionEl = document.getElementById('taty-direction');
+    const animator = document.getElementById('taty-animator');
+    const customImg = document.getElementById('taty-custom-img');
+    const svgAvatar = document.getElementById('taty-svg');
+    const speechBubble = document.getElementById('speech-bubble');
+    const speechText = document.getElementById('speech-text');
+    const speechInput = document.getElementById('speech-input');
+    const particleAnchor = document.getElementById('particle-anchor');
+    const alertBanner = document.getElementById('alert-banner');
+    const alertIcon = document.getElementById('alert-icon');
+    const alertTitle = document.getElementById('alert-title');
+    const alertText = document.getElementById('alert-text');
+    const audioMeter = document.getElementById('audio-meter');
+
+    // Partes do SVG
+    const eyesOpen = document.getElementById('svg-eyes-open');
+    const eyesClosed = document.getElementById('svg-eyes-closed');
+    const mouthIdle = document.getElementById('svg-mouth-idle');
+    const mouthTalk = document.getElementById('svg-mouth-talk');
+    const mouthSurprised = document.getElementById('svg-mouth-surprised');
+    const armRight = document.getElementById('svg-arm-right');
+
+    // Estado interno
+    let currentPos = 50;
+    let currentState = 'idle';
+    let autoWalkInterval = null;
+    let isPanelOpen = true;
+    // Imagem da Taty (a original enviada, sem redesenho)
+    const IMG_TATY = new URLSearchParams(location.search).get('img') || 'taty/taty-corpo-inteiro.png';
+    let customPngs = { idle: IMG_TATY };
+    let hasCustomPng = true;
+    let micStream = null;
+    let micRaf = null;
+    let voiceSimInterval = null;
+    let alertTimeout = null;
+
+    // Alternar painel lateral
+    function togglePanel() {
+      if (body.classList.contains('obs-mode')) {
+        body.classList.remove('obs-mode');
+        setBgMode('transparent');
+        isPanelOpen = true;
+        panel.style.transform = 'translateX(0)';
+        toggleLabel.textContent = 'Controles';
+        return;
+      }
+      isPanelOpen = !isPanelOpen;
+      panel.style.transform = isPanelOpen ? 'translateX(0)' : 'translateX(120%)';
+      toggleLabel.textContent = isPanelOpen ? 'Ocultar' : 'Controles';
+    }
+
+    // Modo OBS (fundo transparente real + oculta painel)
+    function toggleObsMode() {
+      body.classList.add('obs-mode');
+      setBgMode('obs');
+      toggleLabel.textContent = 'Sair do Modo OBS';
+    }
+
+    // Trocar fundo do palco
+    function setBgMode(mode) {
+      body.classList.remove('bg-mode-transparent', 'bg-mode-obs', 'bg-mode-chroma', 'bg-mode-dark');
+      body.classList.add(`bg-mode-${mode}`);
+    }
+
+    // Atualizar imagem PNG se existir, caso contrário usa o SVG
+    function renderVisual(stateKey) {
+      if (hasCustomPng) {
+        const src = customPngs[stateKey] || customPngs['idle'] || Object.values(customPngs)[0];
+        if (src) {
+          customImg.src = src;
+          customImg.classList.remove('hidden');
+          svgAvatar.classList.add('hidden');
+          return;
+        }
+      }
+      customImg.classList.add('hidden');
+      svgAvatar.classList.remove('hidden');
+
+      // Atualiza boca e olhos do SVG
+      mouthIdle.style.opacity = (stateKey === 'talking' || stateKey === 'surprised') ? '0' : '1';
+      mouthTalk.style.opacity = (stateKey === 'talking' || stateKey === 'happy') ? '1' : '0';
+      mouthSurprised.style.opacity = (stateKey === 'surprised') ? '1' : '0';
+
+      if (stateKey === 'blink') {
+        eyesOpen.style.opacity = '0';
+        eyesClosed.style.opacity = '1';
+      } else {
+        eyesOpen.style.opacity = '1';
+        eyesClosed.style.opacity = '0';
+      }
+    }
+
+    // Definir estado/expressão
+    function setState(state) {
+      currentState = state;
+      animator.classList.remove('anim-idle', 'anim-talking', 'anim-walking', 'anim-celebrate', 'anim-thinking', 'anim-jump', 'golden-aura');
+      armRight.style.animation = '';
+
+      if (state === 'idle') {
+        animator.classList.add('anim-idle');
+        renderVisual('idle');
+      } else if (state === 'talking') {
+        animator.classList.add('anim-talking');
+        renderVisual('talking');
+      } else if (state === 'walking') {
+        animator.classList.add('anim-walking');
+        renderVisual('walking');
+      } else if (state === 'happy') {
+        animator.classList.add('anim-celebrate');
+        renderVisual('happy');
+      } else if (state === 'surprised') {
+        animator.classList.add('anim-jump');
+        renderVisual('surprised');
+        setTimeout(() => {
+          if (currentState === 'surprised') setState('idle');
+        }, 1600);
+      } else if (state === 'thinking') {
+        animator.classList.add('anim-thinking');
+        renderVisual('idle');
+      }
+    }
+
+    // Piscar natural
+    function triggerBlink() {
+      if (currentState === 'walking') return;
+      renderVisual('blink');
+      setTimeout(() => {
+        renderVisual(currentState);
+      }, 150);
+    }
+
+    // Loop de piscar automático aleatório
+    function scheduleAutoBlink() {
+      const delay = 2600 + Math.random() * 3400;
+      setTimeout(() => {
+        if (currentState !== 'walking') {
+          triggerBlink();
+        }
+        scheduleAutoBlink();
+      }, delay);
+    }
+
+    // Mover a Taty horizontalmente
+    function moveTaty(percent) {
+      if (percent === currentPos) return;
+      const goingLeft = percent < currentPos;
+      directionEl.classList.toggle('taty-flip', goingLeft);
+      currentPos = percent;
+
+      setState('walking');
+      positioner.style.left = `${percent}%`;
+
+      setTimeout(() => {
+        directionEl.classList.remove('taty-flip');
+        if (currentState === 'walking') setState('idle');
+      }, 2400);
+    }
+
+    // Modo Caminhar Sozinha
+    function toggleAutoWalk() {
+      const btn = document.getElementById('btn-auto-walk');
+      const status = document.getElementById('walk-status');
+      if (autoWalkInterval) {
+        clearInterval(autoWalkInterval);
+        autoWalkInterval = null;
+        btn.classList.remove('bg-emerald-600');
+        btn.classList.add('bg-sky-700');
+        status.classList.add('hidden');
+        return;
+      }
+      btn.classList.remove('bg-sky-700');
+      btn.classList.add('bg-emerald-600');
+      status.classList.remove('hidden');
+
+      const walkStep = () => {
+        const nextPos = 18 + Math.random() * 64;
+        moveTaty(Math.round(nextPos));
+      };
+      walkStep();
+      autoWalkInterval = setInterval(walkStep, 5200);
+    }
+
+    function stopTaty() {
+      if (autoWalkInterval) toggleAutoWalk();
+      setState('idle');
+    }
+
+    // Balão de fala
+    function showBubble(text, autoHideMs = 0) {
+      speechText.textContent = text;
+      speechBubble.classList.remove('hidden');
+      if (autoHideMs > 0) {
+        setTimeout(() => {
+          speechBubble.classList.add('hidden');
+        }, autoHideMs);
+      }
+    }
+
+    function speakBubble() {
+      const text = speechInput.value.trim() || 'Oi, pessoal!';
+      showBubble(text);
+      setState('talking');
+    }
+
+    function hideBubble() {
+      speechBubble.classList.add('hidden');
+      if (currentState === 'talking') setState('idle');
+    }
+
+    // Partículas (confete, corações, estrelas)
+    function spawnParticles(emojis, count = 16) {
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement('span');
+        el.className = 'particle';
+        el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+        el.style.left = `${40 + Math.random() * 20}%`;
+        el.style.top = `${25 + Math.random() * 20}%`;
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 70 + Math.random() * 120;
+        el.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+        el.style.setProperty('--ty', `${Math.sin(angle) * dist - 70}px`);
+        el.style.setProperty('--rot', `${(Math.random() - 0.5) * 260}deg`);
+        particleAnchor.appendChild(el);
+        setTimeout(() => el.remove(), 1400);
+      }
+    }
+
+    // Banner de alerta
+    function showBanner(icon, title, text) {
+      clearTimeout(alertTimeout);
+      alertIcon.textContent = icon;
+      alertTitle.textContent = title;
+      alertText.textContent = text;
+      alertBanner.classList.remove('hidden');
+      alertTimeout = setTimeout(() => {
+        alertBanner.classList.add('hidden');
+      }, 4200);
+    }
+
+    // Simular Alertas da Live
+    function triggerAlert(type) {
+      if (type === 'follow') {
+        showBanner('💖', 'Novo Follow!', 'Valeu demais por seguir a live!');
+        spawnParticles(['💖', '🎉', '✨', '🎊'], 18);
+        setState('happy');
+        showBubble('Obaaa! Valeu pelo follow! 💖', 3800);
+        setTimeout(() => setState('idle'), 3200);
+      } else if (type === 'sub') {
+        showBanner('⭐', 'Novo Sub / Inscrição!', 'Agora você faz parte da família!');
+        animator.classList.add('golden-aura');
+        spawnParticles(['⭐', '✨', '💛', '👑'], 20);
+        setState('happy');
+        animator.classList.add('golden-aura');
+        showBubble('Uau! Muito obrigada pelo Sub! ⭐', 4200);
+        setTimeout(() => {
+          animator.classList.remove('golden-aura');
+          setState('idle');
+        }, 3800);
+      } else if (type === 'donate') {
+        showBanner('💸', 'Donate / Super Chat!', '"Você manda muito bem nessa live!"');
+        spawnParticles(['💸', '✨', '💎', '🎉'], 16);
+        setState('surprised');
+        showBubble('Caramba! Obrigada pelo apoio! 💸', 4200);
+      } else if (type === 'raid') {
+        showBanner('🚀', 'Raid Chegando!', 'Pessoal da Raid, sejam muito bem-vindos!');
+        currentPos = 10;
+        positioner.style.transition = 'none';
+        positioner.style.left = '-10%';
+        void positioner.offsetWidth; // força reflow
+        positioner.style.transition = 'left 2.0s cubic-bezier(0.22, 1, 0.36, 1)';
+        positioner.style.left = '50%';
+        currentPos = 50;
+        setState('walking');
+        spawnParticles(['🚀', '🔥', '🎉', '✨'], 22);
+        setTimeout(() => {
+          setState('happy');
+          armRight.style.animation = 'waveArm 0.6s ease-in-out 4';
+          showBubble('Sejam bem-vindos à live, pessoal da Raid! 🚀', 4200);
+          setTimeout(() => setState('idle'), 2800);
+        }, 2000);
+      }
+    }
+
+    // Upload de PNGs locais
+    function handlePngUpload(event, key) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        customPngs[key] = e.target.result;
+        hasCustomPng = true;
+        renderVisual(currentState);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetCustomPngs() {
+      customPngs = { idle: IMG_TATY };
+      hasCustomPng = true;
+      renderVisual(currentState);
+    }
+
+    // Microfone real (Web Audio API)
+    async function toggleMic() {
+      const btn = document.getElementById('btn-mic');
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+        cancelAnimationFrame(micRaf);
+        audioMeter.style.width = '0%';
+        btn.textContent = '🎙 Ligar Microfone';
+        btn.classList.remove('bg-emerald-700');
+        setState('idle');
+        return;
+      }
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = ctx.createMediaStreamSource(micStream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+
+        btn.textContent = '🛑 Parar Microfone';
+        btn.classList.add('bg-emerald-700');
+
+        const loop = () => {
+          analyser.getByteFrequencyData(data);
+          const avg = data.reduce((a, b) => a + b, 0) / data.length;
+          const pct = Math.min(100, Math.round(avg * 2.2));
+          audioMeter.style.width = `${pct}%`;
+
+          if (pct > 18 && currentState !== 'talking') {
+            setState('talking');
+          } else if (pct <= 12 && currentState === 'talking') {
+            setState('idle');
+          }
+          micRaf = requestAnimationFrame(loop);
+        };
+        loop();
+      } catch (err) {
+        showBanner('⚠️', 'Microfone bloqueado', 'Permita o acesso ao microfone ou use o Simulador de Voz.');
+      }
+    }
+
+    // Simulador de voz sem microfone
+    function toggleVoiceSim() {
+      const btn = document.getElementById('btn-sim-voice');
+      if (voiceSimInterval) {
+        clearInterval(voiceSimInterval);
+        voiceSimInterval = null;
+        audioMeter.style.width = '0%';
+        btn.textContent = '🔊 Simular Voz';
+        btn.classList.remove('bg-rose-700');
+        setState('idle');
+        return;
+      }
+      btn.textContent = '⏹ Parar Simulação';
+      btn.classList.add('bg-rose-700');
+      voiceSimInterval = setInterval(() => {
+        const talking = Math.random() > 0.25;
+        const level = talking ? (35 + Math.random() * 60) : (2 + Math.random() * 8);
+        audioMeter.style.width = `${level}%`;
+        if (talking && currentState !== 'talking') setState('talking');
+        if (!talking && currentState === 'talking') setState('idle');
+      }, 220);
+    }
+
+    // Inicialização ao carregar a página
+    window.addEventListener('load', () => {
+      renderVisual('idle');
+      scheduleAutoBlink();
+      // Se abrir com ?obs=1 na URL, ativa Modo OBS automaticamente
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('obs') === '1') {
+        toggleObsMode();
+      }
+    });
+  </script>
+</body>
+</html>
