@@ -690,8 +690,9 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   }
   function avisarFalantePonte() {
     if (!PONTE.naCall || !falantePonte || falantePonte === falanteAvisado) return;
-    if (!ws || ws.readyState !== 1 || !pronto || tocando || Date.now() - falanteEm < 1500) return;
+    if (!ws || ws.readyState !== 1 || !pronto || tocando || Date.now() - falanteEm < 300) return;   // 0,3 s: troca rápida de quem fala não confunde ela
     falanteAvisado = falantePonte; falanteEm = Date.now();
+    log('sistema', '🎧 ' + falantePonte + ' está falando', true); fecharLinha();
     ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[DISCORD] ' + falantePonte + ' está falando' }] }], turnComplete: false } }));
   }
   setInterval(() => { if (L.ativo && !PONTE.ws) ponteLigar(); if (!L.ativo && PONTE.ws) ponteDesligar(); }, 3000);
