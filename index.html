@@ -578,6 +578,12 @@ body.emerg #faixa{display:flex}
       </div>
     </div>
     <div class="card">
+      <h2>Taty no VTube Studio</h2>
+      <p class="muted">Com o VTube Studio aberto neste PC (API ligada, porta 8001), a Taty mexe o modelo Live2D: boca pela voz dela, piscar, olhar, acenos quando você fala, cabeça pensativa e expressões nos eventos da live.</p>
+      <p id="vtsStatus" class="muted">VTube Studio: desligado</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="g s" id="btnVts">Conectar</button><button class="g s" id="btnVtsSair">Desconectar</button></div>
+    </div>
+    <div class="card">
       <h2>Resumo da última live</h2>
       <p class="muted">Quando a live acaba, a Taty monta um resumo pronto pra postar no Discord.</p>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button class="g" id="btnResumo">Ver resumo</button><button class="g" id="btnResumoCp" hidden>Copiar</button></div>
@@ -1866,6 +1872,11 @@ if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getI
 }
 </script>
 <script src="live/eventos-live.js"></script>
+<script src="live/vts.js"></script>
+<script>
+document.getElementById('btnVts').onclick = () => TatyVTS.ligar();
+document.getElementById('btnVtsSair').onclick = () => TatyVTS.desligar();
+</script>
 <script src="live/taty-live.js"></script>
 </body>
 </html>

@@ -192,6 +192,9 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       ganho = ctx.createGain();
       const destino = ctx.createMediaStreamDestination();
       player.connect(ganho).connect(destino);
+      const medidor = ctx.createAnalyser(); medidor.fftSize = 512; player.connect(medidor);   // volume real da voz (boca do modelo no VTube Studio)
+      const amostras = new Float32Array(medidor.fftSize);
+      if (window.TatyVTS) TatyVTS.nivel = () => { medidor.getFloatTimeDomainData(amostras); let s = 0; for (let i = 0; i < amostras.length; i++) s += amostras[i] * amostras[i]; return Math.sqrt(s / amostras.length); };
       audioEl = new Audio(); audioEl.autoplay = true; audioEl.srcObject = destino.stream;   // pelo <audio>: o cancelamento de eco reconhece a voz dela
       player.port.onmessage = (e) => { tocando = e.data.type === 'playing'; };
     }
@@ -399,7 +402,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (completo && (turnoTexto.trim() || turnoOuvi.trim())) evento({ tipo: 'fim', texto: turnoTexto.trim().slice(-400), ouviu: turnoOuvi.trim().slice(-300), quem: A.apelido() });
     turnoTexto = ''; turnoOuvi = ''; eventoFalaPendente = 0; fecharLinha();
   }
-  function evento(d) { api({ acao: 'live_evento', ...d }).catch(() => {}); }
+  function evento(d) { api({ acao: 'live_evento', ...d }).catch(() => {}); if (window.TatyVTS) { try { TatyVTS.estado(d); } catch (_) {} } }
 
   // ---------- ferramentas ----------
   const EXPRS = ['neutro', 'rindo', 'surpreso', 'bravo', 'feliz', 'triste', 'pensativo', 'piscando'];
@@ -513,6 +516,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   function livre() { const agora = Date.now(); return pronto && !bloqueio && agora > falaAte + 700 && agora - ultimaFalaStreamer > 2500 && !turnoOuvi; }
   // evento novo: entra na fila por prioridade (monetização primeiro); a Taty agradece quando o streamer não estiver falando
   function aoEvento(ev) {
+    if (window.TatyVTS && ev) { try { TatyVTS.evento(ev); } catch (_) {} }
     if (!L.ativo || bloqueio || !ev) return;
     filaEventos.push(ev);
     filaEventos.sort((a, b) => (a.prioridade || 3) - (b.prioridade || 3) || a.em - b.em);
