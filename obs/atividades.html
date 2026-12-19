@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Atividades da live · SG</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Feed de atividades para o OBS (Fonte de Navegador, fundo transparente):
+  follows, subs, presentes, bits, doações, Super Chats, membros, raids e resgates — Twitch e YouTube.
+  Lê os eventos que o Comando Live recebe do StreamElements (o mesmo aviso que faz a Taty reagir no overlay).
+  Opções no link (?a=1&b=2):
+    sala=...        a mesma sala do overlay da Taty (obrigatório)
+    max=7           quantos itens na lista
+    some=0          some depois de N segundos (0 = fica na lista)
+    tam=1           tamanho do texto
+    ordem=novo      novo = o mais novo em cima · antigo = o mais novo embaixo
+    so=             só alguns tipos, ex.: so=sub,bits,doacao,raid
+    teste=1         exemplos para posicionar no OBS
+-->
+<style>
+  :root { --tam: 1; }
+  html, body { margin: 0; background: transparent; overflow: hidden; height: 100%; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; font-size: calc(19px * var(--tam)); color: #fff; }
+  #lista { display: flex; flex-direction: column; gap: calc(7px * var(--tam)); padding: 8px; box-sizing: border-box; }
+  body.antigo #lista { position: absolute; bottom: 0; left: 0; right: 0; }
+  .a { display: flex; align-items: center; gap: .6em; padding: .5em .75em; border-radius: .6em; background: rgba(12, 12, 18, .78);
+       border-left: .25em solid var(--cor, #9146ff); box-shadow: 0 4px 14px rgba(0,0,0,.35); text-shadow: 0 1px 2px rgba(0,0,0,.7);
+       animation: entra .5s cubic-bezier(.2,.9,.3,1.25) both; transition: opacity .6s, transform .6s; }
+  .a.grande { background: linear-gradient(90deg, color-mix(in srgb, var(--cor) 38%, transparent), rgba(12,12,18,.82)); }
+  .a.sai { opacity: 0; transform: translateX(-30px); }
+  .emoji { font-size: 1.45em; line-height: 1; flex: 0 0 auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+  .tx { min-width: 0; flex: 1; line-height: 1.25; }
+  .quem { font-weight: 800; }
+  .oque { opacity: .92; }
+  .valor { font-weight: 800; color: #ffd54f; margin-left: .25em; white-space: nowrap; }
+  .msg { display: block; font-size: .78em; opacity: .8; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plat { width: .95em; height: .95em; flex: 0 0 auto; opacity: .9; }
+  @keyframes entra { from { opacity: 0; transform: translateX(-40px) scale(.94); } 60% { transform: translateX(4px) scale(1.02); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div id="lista"></div>
+<script>
+'use strict';
+const P = new URLSearchParams(location.search);
+const SALA = (P.get('sala') || 'sg').replace(/[^a-z0-9_-]/gi, '');
+const MAX = Math.max(1, Math.min(20, Number(P.get('max')) || 7));
+const SOME = Math.max(0, Number(P.get('some')) || 0);
+const ANTIGO = P.get('ordem') === 'antigo';
+const SO = new Set((P.get('so') || '').split(',').map((s) => s.trim()).filter(Boolean));
+const SB_URL = 'https://gfvtudfdhooavcchdpnm.supabase.co', SB_PUB = 'sb_publishable_BxbOeMIvyAlyTkCMy3sUWg__PpRKnYK';
+document.documentElement.style.setProperty('--tam', String(Math.max(.5, Math.min(3, Number(P.get('tam')) || 1))));
+if (ANTIGO) document.body.classList.add('antigo');
+const lista = document.getElementById('lista');
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reais = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
+const PLAT = {
+  twitch: '<svg class="plat" viewBox="0 0 24 24"><path fill="#9146ff" d="M4.3 2 3 5.4V20h5v2.7h2.8L13.5 20h4L23 14.5V2H4.3Zm16.8 11.6-3.1 3.1h-5l-2.7 2.7v-2.7H6.1V3.9h15v9.7ZM18 7.2h-1.9v5.4H18V7.2Zm-5.1 0H11v5.4h1.9V7.2Z"/></svg>',
+  youtube: '<svg class="plat" viewBox="0 0 24 24"><path fill="#ff0033" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8Z"/><path fill="#fff" d="M9.6 15.6 15.8 12 9.6 8.4v7.2Z"/></svg>',
+};
+// como cada evento aparece: emoji, cor, frase e se é "grande" (destacado)
+function descrever(h) {
+  const v = Number(h.valor) || 0;
+  switch (h.evento) {
+    case 'follow':       return { e: '💜', cor: '#b388ff', oque: v > 1 ? `e mais ${v - 1} seguiram o canal` : 'seguiu o canal' };
+    case 'inscrito':     return { e: '🔔', cor: '#ff5252', oque: 'se inscreveu no canal' };
+    case 'sub':          return { e: '⭐', cor: '#9146ff', oque: v > 1 ? 'renovou o sub' : 'assinou o canal', valor: v > 1 ? `${v} meses` : '', grande: true };
+    case 'sub_presente': return { e: '🎁', cor: '#e040fb', oque: v > 1 ? 'presenteou subs' : 'deu um sub de presente', valor: v > 1 ? `${v} subs` : '', grande: true };
+    case 'bits':         return { e: '💎', cor: '#40c4ff', oque: 'mandou bits', valor: `${v} bits`, grande: v >= 100 };
+    case 'doacao':       return { e: '💸', cor: '#00e676', oque: 'doou', valor: reais(v), grande: true };
+    case 'superchat':    return { e: '💰', cor: '#ffb300', oque: 'mandou Super Chat', valor: v ? reais(v) : '', grande: true };
+    case 'membro':       return { e: '🎖️', cor: '#2ba640', oque: 'virou membro do canal', grande: true };
+    case 'raid':         return { e: '🚀', cor: '#ff6d00', oque: 'chegou com uma raid', valor: v ? `${v} pessoas` : '', grande: true };
+    case 'resgate':      return { e: '🎯', cor: '#ffd740', oque: h.texto ? `resgatou "${h.texto}"` : 'resgatou uma recompensa' };
+  }
+  return null;
+}
+function mostrar(h, animar = true) {
+  if (SO.size && !SO.has(h.evento)) return;
+  const d = descrever(h); if (!d) return;
+  const el = document.createElement('div');
+  el.className = 'a' + (d.grande ? ' grande' : ''); el.style.setProperty('--cor', d.cor);
+  if (!animar) el.style.animation = 'none';
+  const plat = h.p === 'youtube' || h.evento === 'superchat' || h.evento === 'membro' || h.evento === 'inscrito' ? 'youtube' : h.p === 'twitch' || ['bits', 'sub', 'sub_presente', 'raid'].includes(h.evento) ? 'twitch' : '';
+  const msg = h.texto && ['doacao', 'superchat', 'bits'].includes(h.evento) ? String(h.texto).replace(/\bcheer\d+\b/gi, '').trim() : '';
+  el.innerHTML = `<span class="emoji">${d.e}</span><span class="tx"><span class="quem">${esc(h.quem || 'Alguém')}</span> <span class="oque">${esc(d.oque)}</span>${d.valor ? ` <span class="valor">${esc(d.valor)}</span>` : ''}${msg ? `<span class="msg">"${esc(msg.slice(0, 90))}"</span>` : ''}</span>${PLAT[plat] || ''}`;
+  if (ANTIGO) lista.appendChild(el); else lista.prepend(el);
+  while (lista.children.length > MAX) (ANTIGO ? lista.firstElementChild : lista.lastElementChild).remove();
+  if (SOME) setTimeout(() => { el.classList.add('sai'); setTimeout(() => el.remove(), 650); }, SOME * 1000);
+  guardar(h);
+}
+// guarda os últimos neste OBS: reabrir a cena não zera a lista
+const CHAVE = 'atividades_' + SALA;
+function guardar(h) { try { const l = JSON.parse(localStorage.getItem(CHAVE) || '[]'); l.push(h); localStorage.setItem(CHAVE, JSON.stringify(l.slice(-MAX))); } catch (_) {} }
+function restaurar() { if (SOME) return; try { const l = JSON.parse(localStorage.getItem(CHAVE) || '[]'); localStorage.setItem(CHAVE, '[]'); for (const h of l) mostrar(h, false); } catch (_) {} }
+
+// lê os avisos de evento (os mesmos que fazem a Taty reagir no overlay)
+let ultimoId = 0, iniciado = false;
+async function buscar() {
+  try {
+    const base = `${SB_URL}/rest/v1/iris_voz?select=id,estado,texto&sala=eq.${encodeURIComponent(SALA)}&estado=eq.hud`, h = { apikey: SB_PUB };
+    if (!iniciado) { const j = await (await fetch(base + '&order=id.desc&limit=1', { headers: h })).json(); ultimoId = (j[0] && j[0].id) || 0; iniciado = true; }
+    else {
+      const l = await (await fetch(base + `&id=gt.${ultimoId}&order=id.asc&limit=20`, { headers: h })).json();
+      for (const r of l) { ultimoId = Math.max(ultimoId, r.id); let o; try { o = JSON.parse(r.texto || '{}'); } catch (_) { continue; } if (o.tipo === 'evento') mostrar(o); }
+    }
+  } catch (_) { /* sem internet: tenta de novo */ }
+  setTimeout(buscar, 2000);
+}
+function teste() {
+  const ex = [
+    { evento: 'follow', quem: 'Ana Souza', p: 'twitch' }, { evento: 'sub', quem: 'FazendeiroPro', valor: 6, p: 'twitch' },
+    { evento: 'doacao', quem: 'Beto', valor: 10, texto: 'Bora, SG!' }, { evento: 'bits', quem: 'joao_gamer', valor: 100, texto: 'cheer100 trator novo!' },
+    { evento: 'superchat', quem: 'Carla YT', valor: 25, texto: 'Valeu pela live!' }, { evento: 'raid', quem: 'CanalAmigo', valor: 42 },
+    { evento: 'membro', quem: 'Duda' }, { evento: 'sub_presente', quem: 'Generoso', valor: 5 }, { evento: 'resgate', quem: 'Leo', texto: 'Hidratar' },
+  ];
+  let i = 0; const vai = () => mostrar({ ...ex[i++ % ex.length], tipo: 'evento' });
+  for (let k = 0; k < 3; k++) vai(); setInterval(vai, 3000);
+}
+if (P.get('teste') === '1') teste(); else { restaurar(); buscar(); }
+</script>
+</body>
+</html>

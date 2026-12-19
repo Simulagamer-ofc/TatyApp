@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Chat multistream · SG</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Chat multistream para o OBS (Fonte de Navegador, fundo transparente).
+  • Twitch: lê o chat direto da Twitch, como um espectador anônimo (sem chave, instantâneo, com emotes).
+  • YouTube: lê pelo servidor da Taty (que já tem o YouTube conectado), sem chave nesta página.
+  Opções no link (?a=1&b=2):
+    twitch=simulagamer   canal da Twitch (deixe vazio pra não usar: twitch=)
+    yt=1                 0 = sem YouTube
+    max=14               quantas mensagens na tela
+    some=0               some depois de N segundos (0 = nunca)
+    tam=1                tamanho do texto (1 = normal, 1.3 = maior)
+    comandos=0           1 = mostra mensagens que começam com "!"
+    bots=streamelements,nightbot,moobot,fossabot,streamlabs   nomes que não aparecem
+    fundo=1              0 = sem a caixinha escura atrás de cada mensagem
+    teste=1              mostra mensagens de exemplo (pra posicionar no OBS)
+-->
+<style>
+  :root { --tam: 1; }
+  html, body { margin: 0; background: transparent; overflow: hidden; height: 100%; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; font-size: calc(20px * var(--tam)); color: #fff; }
+  #lista { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: calc(6px * var(--tam)); padding: 8px; box-sizing: border-box; max-height: 100%; }
+  .m { display: flex; align-items: flex-start; gap: .45em; padding: .38em .6em; border-radius: .55em; line-height: 1.32; word-break: break-word;
+       background: rgba(12, 12, 18, .72); border-left: .22em solid #9146ff; text-shadow: 0 1px 2px rgba(0,0,0,.7);
+       animation: entra .35s cubic-bezier(.2,.9,.3,1.2) both; transition: opacity .6s, transform .6s; }
+  body.semfundo .m { background: transparent; padding-left: .3em; }
+  .m.yt { border-left-color: #ff0033; }
+  .m.taty { background: linear-gradient(90deg, rgba(120, 40, 90, .78), rgba(12, 12, 18, .72)); border-left-color: #ff5fa2; }
+  .m.super { background: linear-gradient(90deg, rgba(255, 170, 0, .35), rgba(12, 12, 18, .78)); border-left-color: #ffb300; }
+  .m.sai { opacity: 0; transform: translateX(-30px); }
+  .ic { flex: 0 0 auto; width: 1.05em; height: 1.05em; margin-top: .15em; }
+  .corpo { min-width: 0; }
+  .nome { font-weight: 700; margin-right: .1em; }
+  .tag { display: inline-block; font-size: .62em; font-weight: 800; letter-spacing: .04em; padding: .1em .38em; border-radius: .35em; margin-right: .1em; vertical-align: .15em; color: #111; }
+  .tag.dono { background: #ff4d4f; color: #fff; } .tag.mod { background: #00c853; } .tag.vip { background: #e040fb; color: #fff; }
+  .tag.sub { background: #9146ff; color: #fff; } .tag.membro { background: #2ba640; color: #fff; } .tag.ia { background: #ff5fa2; color: #fff; }
+  .valor { font-weight: 800; color: #ffd54f; margin-right: .3em; }
+  .emote { height: 1.45em; vertical-align: middle; margin: -.2em .05em; }
+  @keyframes entra { from { opacity: 0; transform: translateX(-24px) scale(.97); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div id="lista"></div>
+<script>
+'use strict';
+const P = new URLSearchParams(location.search);
+const CANAL = (P.has('twitch') ? P.get('twitch') : 'simulagamer').toLowerCase().replace(/[^a-z0-9_]/g, '');
+const COM_YT = P.get('yt') !== '0';
+const MAX = Math.max(3, Math.min(40, Number(P.get('max')) || 14));
+const SOME = Math.max(0, Number(P.get('some')) || 0);
+const COMANDOS = P.get('comandos') === '1';
+const BOTS = new Set((P.get('bots') || 'streamelements,nightbot,moobot,fossabot,streamlabs,wizebot,soundalerts').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean));
+const TATY = new Set(['taty_ia', 'taty']);
+const FUNC = 'https://gfvtudfdhooavcchdpnm.supabase.co/functions/v1/sg-ia';
+document.documentElement.style.setProperty('--tam', String(Math.max(.5, Math.min(3, Number(P.get('tam')) || 1))));
+if (P.get('fundo') === '0') document.body.classList.add('semfundo');
+const lista = document.getElementById('lista');
+
+const ICON = {
+  twitch: '<svg class="ic" viewBox="0 0 24 24"><path fill="#9146ff" d="M4.3 2 3 5.4V20h5v2.7h2.8L13.5 20h4L23 14.5V2H4.3Zm16.8 11.6-3.1 3.1h-5l-2.7 2.7v-2.7H6.1V3.9h15v9.7ZM18 7.2h-1.9v5.4H18V7.2Zm-5.1 0H11v5.4h1.9V7.2Z"/></svg>',
+  youtube: '<svg class="ic" viewBox="0 0 24 24"><path fill="#ff0033" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8Z"/><path fill="#fff" d="M9.6 15.6 15.8 12 9.6 8.4v7.2Z"/></svg>',
+};
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CORES = ['#ff7eb6', '#7cc4ff', '#ffd166', '#8ef6a8', '#c3a6ff', '#ffa36c', '#6ee7f9', '#f6a5ff'];
+const corDe = (nome) => { let h = 0; for (const c of nome) h = (h * 31 + c.charCodeAt(0)) >>> 0; return CORES[h % CORES.length]; };
+// cor da Twitch muito escura some no fundo escuro: clareia
+function legivel(cor, nome) {
+  const m = /^#([0-9a-f]{6})$/i.exec(cor || ''); if (!m) return corDe(nome);
+  const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  if (lum >= 0.45) return cor;
+  if (lum < 0.22) return corDe(nome);                      // preto/azul-marinho: troca por uma cor viva
+  const k = 0.45 / Math.max(lum, 0.05), f = (v) => Math.min(255, Math.round(v * k + 40));
+  return `rgb(${f(r)},${f(g)},${f(b)})`;
+}
+
+// ---------- tela ----------
+function mostrar(o) {
+  // o = { plat, id, uid, nome, cor, cargos:[], texto (html já seguro), taty, super, valor }
+  const el = document.createElement('div');
+  el.className = 'm' + (o.plat === 'youtube' ? ' yt' : '') + (o.taty ? ' taty' : '') + (o.super ? ' super' : '');
+  if (o.id) el.dataset.id = o.id; if (o.uid) el.dataset.uid = o.uid;
+  const tags = (o.taty ? ['ia'] : o.cargos).map((c) => `<span class="tag ${c}">${{ dono: 'DONO', mod: 'MOD', vip: 'VIP', sub: 'SUB', membro: 'MEMBRO', ia: 'IA' }[c] || c.toUpperCase()}</span> `).join('');
+  el.innerHTML = ICON[o.plat] + `<div class="corpo">${tags}<span class="nome" style="color:${o.taty ? '#ff8fc0' : o.cor}">${esc(o.nome)}</span> ${o.valor ? `<span class="valor">${esc(o.valor)}</span> ` : ''}<span class="txt">${o.texto}</span></div>`;
+  lista.appendChild(el);
+  while (lista.children.length > MAX) lista.firstElementChild.remove();
+  if (SOME) setTimeout(() => sumir(el), SOME * 1000);
+}
+function sumir(el) { if (!el.isConnected) return; el.classList.add('sai'); setTimeout(() => el.remove(), 650); }
+const apagar = (sel) => document.querySelectorAll(sel).forEach(sumir);
+
+// ---------- Twitch (chat direto, anônimo) ----------
+function emotesTwitch(texto, tag) {
+  const pts = Array.from(texto); if (!tag) return esc(texto);
+  const trocas = [];
+  for (const parte of tag.split('/')) { const [id, pos] = parte.split(':'); if (!pos) continue; for (const p of pos.split(',')) { const [a, b] = p.split('-').map(Number); trocas.push({ a, b, id }); } }
+  trocas.sort((x, y) => x.a - y.a);
+  let html = '', i = 0;
+  for (const t of trocas) {
+    if (t.a < i) continue;
+    html += esc(pts.slice(i, t.a).join(''));
+    html += `<img class="emote" alt="${esc(pts.slice(t.a, t.b + 1).join(''))}" src="https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(t.id)}/default/dark/2.0">`;
+    i = t.b + 1;
+  }
+  return html + esc(pts.slice(i).join(''));
+}
+function lerTags(s) { const o = {}; for (const kv of s.split(';')) { const i = kv.indexOf('='); o[kv.slice(0, i)] = (kv.slice(i + 1) || '').replace(/\\s/g, ' ').replace(/\\:/g, ';').replace(/\\\\/g, '\\'); } return o; }
+let twEspera = 1000;
+function twitch() {
+  if (!CANAL) return;
+  const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  ws.onopen = () => { twEspera = 1000; ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands'); ws.send('PASS SCHMOOPIIE'); ws.send('NICK justinfan' + Math.floor(10000 + Math.random() * 80000)); ws.send('JOIN #' + CANAL); };
+  ws.onmessage = (e) => {
+    for (const linha of String(e.data).split('\r\n')) {
+      if (!linha) continue;
+      if (linha.startsWith('PING')) { ws.send('PONG :tmi.twitch.tv'); continue; }
+      let resto = linha, tags = {};
+      if (resto[0] === '@') { const i = resto.indexOf(' '); tags = lerTags(resto.slice(1, i)); resto = resto.slice(i + 1); }
+      const m = /^:(?:([^!\s]+)![^\s]*|\S+) (PRIVMSG|CLEARMSG|CLEARCHAT|USERNOTICE) #\S+(?: :(.*))?$/.exec(resto);
+      if (!m) continue;
+      const [, login = '', cmd, texto = ''] = m;
+      if (cmd === 'CLEARMSG') { if (tags['target-msg-id']) apagar(`.m[data-id="${CSS.escape(tags['target-msg-id'])}"]`); continue; }
+      if (cmd === 'CLEARCHAT') { if (tags['target-user-id']) apagar(`.m[data-uid="${CSS.escape('tw' + tags['target-user-id'])}"]`); else apagar('.m:not(.yt)'); continue; }
+      if (cmd !== 'PRIVMSG') continue;
+      const usuario = login.toLowerCase();
+      if (BOTS.has(usuario)) continue;
+      let t = texto; const acao = /^\u0001ACTION (.*)\u0001$/.exec(t); if (acao) t = acao[1];
+      if (Number(tags.bits) > 0) { const s2 = t.replace(/(^|\s)[A-Za-z]+\d+(?=\s|$)/g, '$1').replace(/\s+/g, ' ').trim(); if (s2 !== t) { t = s2; tags.emotes = ''; } }   // tira "Cheer100" do texto (o valor já aparece)
+      if (!COMANDOS && t.trim().startsWith('!')) continue;
+      const b = tags.badges || '', cargos = [];
+      if (/broadcaster\//.test(b)) cargos.push('dono'); else if (/moderator\//.test(b)) cargos.push('mod');
+      if (/vip\//.test(b)) cargos.push('vip'); if (/(subscriber|founder)\//.test(b)) cargos.push('sub');
+      const nome = tags['display-name'] || login;
+      mostrar({ plat: 'twitch', id: tags.id, uid: 'tw' + (tags['user-id'] || ''), nome, cor: legivel(tags.color, nome), cargos, texto: emotesTwitch(t, tags.emotes),
+        taty: TATY.has(usuario), super: Number(tags.bits) > 0, valor: Number(tags.bits) > 0 ? `💎 ${tags.bits} bits` : '' });
+    }
+  };
+  ws.onclose = () => { setTimeout(twitch, twEspera); twEspera = Math.min(30000, twEspera * 2); };
+  ws.onerror = () => {};
+}
+
+// ---------- YouTube (pelo servidor da Taty) ----------
+let ytDesde = -1, ytVistos = new Set();
+async function youtube() {
+  try {
+    const j = await (await fetch(`${FUNC}?acao=obs_chat_yt&desde=${Math.max(0, ytDesde)}`, { cache: 'no-store' })).json();
+    if (j && j.ok) {
+      const primeira = ytDesde < 0;
+      for (const id of j.apagadas || []) apagar(`.m.yt[data-id="${CSS.escape(id)}"]`);
+      for (const m of j.msgs || []) {
+        if (ytVistos.has(m.id)) continue; ytVistos.add(m.id);
+        if (primeira && j.msgs.indexOf(m) < j.msgs.length - 6) continue;      // ao abrir: só as últimas
+        if (BOTS.has(m.autor.toLowerCase())) continue;
+        if (!COMANDOS && m.texto.trim().startsWith('!')) continue;
+        const sup = /superChat|superSticker/i.test(m.tipo), memb = /newSponsor|membershipGifting|giftMembership/i.test(m.tipo);
+        mostrar({ plat: 'youtube', id: m.id, nome: m.autor, cor: corDe(m.autor), cargos: m.cargos ? m.cargos.split(',') : [], texto: esc(m.texto || (memb ? 'virou membro! 🎉' : '')),
+          taty: TATY.has(m.autor.toLowerCase().replace(/\s+/g, '_')), super: sup || memb, valor: sup && m.valor ? '💰 ' + m.valor : '' });
+      }
+      ytDesde = Math.max(ytDesde, j.n || 0);
+      if (ytVistos.size > 600) ytVistos = new Set([...ytVistos].slice(-300));
+    }
+  } catch (_) { /* sem internet: tenta de novo */ }
+  setTimeout(youtube, 4000);
+}
+
+// ---------- exemplo pra posicionar no OBS ----------
+function teste() {
+  const ex = [
+    { plat: 'twitch', nome: 'Simulagamer', cargos: ['dono'], texto: 'Bora, chat! Hoje é colheita 🚜' },
+    { plat: 'youtube', nome: 'Ana Souza', cargos: ['membro'], texto: 'Boa noite do YouTube!' },
+    { plat: 'twitch', nome: 'taty_ia', taty: true, cargos: [], texto: 'Boa noite, Ana! Chegou na hora do trator.' },
+    { plat: 'twitch', nome: 'FazendeiroPro', cargos: ['mod', 'sub'], texto: 'esse mapa é muito bom' },
+    { plat: 'youtube', nome: 'Beto', cargos: [], super: true, valor: '💰 R$ 10,00', texto: 'Valeu pela live!' },
+    { plat: 'twitch', nome: 'joao_gamer', cargos: ['vip'], super: true, valor: '💎 100 bits', texto: 'Cheer pro trator novo' },
+  ];
+  let i = 0; const vai = () => { const o = ex[i++ % ex.length]; mostrar({ ...o, cor: corDe(o.nome), texto: esc(o.texto) }); };
+  for (let k = 0; k < 4; k++) vai(); setInterval(vai, 2500);
+}
+
+if (P.get('teste') === '1') teste();
+else { twitch(); if (COM_YT) youtube(); }
+</script>
+</body>
+</html>
