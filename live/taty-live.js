@@ -57,7 +57,10 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   function soChamar() { const e = A.est(); return e && typeof e.soChamar === 'boolean' ? e.soChamar : !!A.aud().escuta; }
   let modoChamar = false;                      // modo com que a conexão atual foi aberta
   let pelaVoz = false;                         // só quando chamar, do jeito novo: o Gemini ouve tudo e reconhece o nome (sem mutar o microfone)
-  let proativo = true;                         // o Google aceita ela decidir ficar quieta? (se recusar, volta pro jeito antigo)
+  let proativo = true;
+  let vadAjustado = true, idiomaFixo = true;    // fim de fala mais paciente e transcrição em pt-BR (se o Google recusar algum, reconecta sem ele)
+  const IDIOMA = `IDIOMA (regra nº 1): o streamer e as pessoas da call falam EXCLUSIVAMENTE português do Brasil (pt-BR). Interprete qualquer fala, sotaque ou ruído como pt-BR e responda sempre em pt-BR. Nunca escreva nem fale tokens internos ou marcações como <ctrl…>.\n\n`;
+  const limparCtrl = (t) => String(t || '').replace(/<\s*ctrl\s*\d+\s*>/gi, '').replace(/<\/?(?:ctrl|eos|bos|pad)[^>]*>/gi, '');                         // o Google aceita ela decidir ficar quieta? (se recusar, volta pro jeito antigo)
   let turnoMudo = false;                       // ela tentou responder sem ser chamada: essa resposta não sai
   let naoRenovar = false;   // "era só isso" / "só volta quando eu chamar": a despedida dela não reabre a conversa
   let conversaAte = 0;                         // depois que ela responde (ou que chamam ela), 30 s em que não precisa repetir o nome
@@ -294,12 +297,13 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       meu.send(JSON.stringify({ setup: {
         model: 'models/' + modelo,
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: setup.voz } } } },
-        systemInstruction: { parts: [{ text: setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') }], role: 'user' },
+        systemInstruction: { parts: [{ text: IDIOMA + setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') }], role: 'user' },
         tools: setup.ferramentas,
-        inputAudioTranscription: {}, outputAudioTranscription: {},
+        inputAudioTranscription: idiomaFixo ? { languageCodes: ['pt-BR'] } : {}, outputAudioTranscription: {},
         contextWindowCompression: { slidingWindow: {} },
         sessionResumption: handle ? { handle } : {},
-        ...(modoChamar && !pelaVoz ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } } : {}),
+        ...(modoChamar && !pelaVoz ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } }
+          : vadAjustado ? { realtimeInputConfig: { automaticActivityDetection: { endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 700, prefixPaddingMs: 200 } } } : {}),   // espera 0,7 s de silêncio: não corta nas pausas
         ...(pelaVoz ? { proactivity: { proactiveAudio: true } } : {}),   // ela ouve tudo e decide ficar quieta quando não é com ela
       } }));
     };
@@ -315,7 +319,9 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       const eraPronto = pronto; pronto = false;
       if (!eraPronto && handle && tentativas >= 1) handle = null;   // a sessão antiga não aceitou o jeito novo de ouvir: começa uma nova
       console.warn('[Taty ao vivo] conexão fechada', e.code, e.reason);
-      if (/proactiv/i.test(e.reason || '') && proativo) { proativo = false; reconectar(0); return; }   // sem esse recurso: volta pro jeito antigo (reconhecedor do Chrome)
+      if (/proactiv/i.test(e.reason || '') && proativo) { proativo = false; reconectar(0); return; }
+      if (!eraPronto && idiomaFixo && /language|transcription/i.test(e.reason || '')) { idiomaFixo = false; console.warn('[Taty ao vivo] idioma fixo recusado, seguindo sem ele'); reconectar(0); return; }
+      if (!eraPronto && vadAjustado && /sensitiv|silence|prefix|activity|realtime_?input/i.test(e.reason || '')) { vadAjustado = false; console.warn('[Taty ao vivo] ajuste de fim de fala recusado, seguindo com o padrão'); reconectar(0); return; }   // sem esse recurso: volta pro jeito antigo (reconhecedor do Chrome)
       if (!eraPronto && /model|not found|not supported|unsupported/i.test(e.reason || '') && modeloIdx + 1 < setup.modelos.length) { modeloIdx++; reconectar(0); return; }
       reconectar(eraPronto ? 300 : 1500, e.reason);
     };
@@ -365,7 +371,8 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       }
       if (sc.outputTranscription && sc.outputTranscription.text && !bloqueio && !turnoMudo) {
         const primeiro = !turnoTexto;
-        turnoTexto += sc.outputTranscription.text; log('taty', sc.outputTranscription.text);
+        const fala = limparCtrl(sc.outputTranscription.text);           // tira <ctrl46> e afins antes de mostrar
+        if (fala.trim() || turnoTexto) { turnoTexto += fala; if (fala.trim()) log('taty', fala); }
         eventoFalaPendente = 1;
         if (primeiro) enviarFala();
       }
@@ -395,7 +402,8 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   }
   // a legenda do Google às vezes vira "<noise>" ou outro alfabeto quando é só barulho: não mostra nem usa isso
   function limparOuvido(t) {
-    let x = String(t || '').replace(/<\s*noise\s*>/gi, ' ');
+    let x = limparCtrl(t).replace(/<\s*noise\s*>/gi, ' ');
+    x = x.split(/(\s+)/).filter((w) => !/[\u0100-\u024F\u1E00-\u1EFF]/.test(w)).join('');   // palavras com letras que não existem em português (ă ș č ė ł ő…): é o Google "ouvindo" outro idioma
     if (/[\u0590-\u08FF\u0400-\u04FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\u0530-\u058F]/.test(x) && !/[A-Za-zÀ-ÿ]{2}/.test(x)) return '';
     x = x.replace(/[\u0590-\u08FF\u0400-\u04FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\u0530-\u058F]+/g, ' ');
     return /[A-Za-zÀ-ÿ0-9]/.test(x) ? x.replace(/\s{2,}/g, ' ') : '';
@@ -429,7 +437,12 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       const d = new Date(), f = (o) => new Intl.DateTimeFormat('pt-BR', o).format(d), h = d.getHours();
       return { dia_da_semana: f({ weekday: 'long' }), data: f({ day: '2-digit', month: 'long', year: 'numeric' }), hora: f({ hour: '2-digit', minute: '2-digit' }), periodo: h < 5 ? 'madrugada' : h < 12 ? 'manhã' : h < 18 ? 'tarde' : 'noite' };
     }
-    if (nome === 'save_user_fact') return api({ acao: 'memoria', op: 'add', texto: String(a.fact || ''), cat: String(a.category || '') });
+    if (nome === 'save_user_fact') {                                // grava em segundo plano: a resposta volta na hora e a fala não espera o banco
+      const fato = String(a.fact || '').trim().slice(0, 300);
+      if (!fato) return { ok: false, error: 'Fato vazio.' };
+      api({ acao: 'memoria', op: 'add', texto: fato, cat: String(a.category || '') }).then((j) => { if (j && j.ok === false) log('sistema', '⚠️ não consegui guardar na memória: ' + (j.erro || j.error || ''), true); }).catch(() => log('sistema', '⚠️ não consegui guardar na memória agora (sem conexão).', true));
+      return { ok: true, salvo: fato };
+    }
     if (nome === 'read_live_chat') return api({ acao: 'chat_recente', n: Math.round(Number(a.limit) || 15), p: String(a.platform || 'ambas') }).catch(() => ({ ok: false, error: 'Sem conexão com o servidor agora.' }));
     if (nome === 'set_listen_mode') { const on = a.mode === 'only_when_called'; if (on) { encerrarConversa('só quando chamar'); fecharPorta(); } const j = await api({ acao: 'escuta', on: on ? 1 : 0, quem: 'voz' }).catch(() => ({ ok: false })); if (j && j.estado && A.aplicarEstado) A.aplicarEstado(j.estado); return { ok: !!j.ok, modo: on ? 'só quando chamar' : 'livre' }; }
     if (nome === 'search_web') {
@@ -527,7 +540,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   function linhaEvento(ev) {
     const F = window.TatyEventos && window.TatyEventos.frase ? window.TatyEventos.frase(ev) : ev.nome + ' ' + ev.tipo;
     const msg = String(ev.mensagem || '').replace(/\b[A-Za-z]+\d+\b/g, '').replace(/\s{2,}/g, ' ').trim();
-    return `[EVENTO ${String(ev.tipo).toUpperCase()}${ev.teste ? ' · TESTE' : ''}] ${F}.${msg && ev.tipo !== 'resgate' ? ` Mensagem: "${msg.slice(0, 160)}".` : ''} Agradeça em uma frase curta e natural, pelo nome.`;
+    return `[EVENTO ${String(ev.tipo).toUpperCase()}${ev.teste ? ' · TESTE' : ''}] ${F}.${msg && ev.tipo !== 'resgate' ? ` Mensagem: "${msg.slice(0, 160)}".` : ''} (Alerta da live.) Agradeça agora, em uma frase curta e animada, chamando pelo nome. É um alerta novo: não continue o assunto anterior.`;
   }
   // estado atual da transmissão (título, jogo, tempo, espectadores, métricas da sessão): entra de leve, sem pedir resposta
   async function injetarContexto() {
