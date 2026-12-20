@@ -962,7 +962,7 @@ $('retOk').onclick = async () => {
 async function ciclo() {
   clearTimeout(ciclo.t);
   const live = !!(window.TatyLive && (TatyLive.ativo || (TatyLive.pausada && TatyLive.pausada())));
-  if (SENHA && !$('app').hidden && (!document.hidden || live) && !ciclo.rodando) {
+  if (SENHA && !$('app').hidden && !ciclo.rodando) {                    // aba escondida também (devagar): o Macro Deck consegue ligar a Taty
     ciclo.rodando = true;
     try {
       const j = await api({ acao: 'feed', desde: ultimoChat, ...(live ? { vozpc: '1' } : {}) });
@@ -975,7 +975,7 @@ async function ciclo() {
     } catch (_) { }
     ciclo.rodando = false;
   }
-  ciclo.t = setTimeout(ciclo, 2000);
+  ciclo.t = setTimeout(ciclo, document.hidden && !live ? 5000 : 2000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ciclo(); });
 

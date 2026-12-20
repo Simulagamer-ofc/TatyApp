@@ -215,7 +215,10 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       audioEl = new Audio(); audioEl.autoplay = true; audioEl.srcObject = destino.stream;   // pelo <audio>: o cancelamento de eco reconhece a voz dela
       player.port.onmessage = (e) => { tocando = e.data.type === 'playing'; };
     }
-    if (ctx.state === 'suspended') await ctx.resume();
+    if (ctx.state === 'suspended') {                 // ligado pelo Macro Deck sem ninguém clicar na página: o Chrome pode segurar o som
+      await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1500))]);
+      if (ctx.state === 'suspended') { A.toast('Clique uma vez em qualquer lugar do Comando Live para liberar o som da Taty.'); const libera = () => { ctx.resume(); document.removeEventListener('pointerdown', libera); }; document.addEventListener('pointerdown', libera); }
+    }
     if (A.aud().saida && audioEl.setSinkId) await audioEl.setSinkId(A.aud().saida).catch(() => {});
     await audioEl.play().catch(() => {});
     volume();
@@ -507,7 +510,23 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (e.avatar && e.avatar.pausado) return 'Taty pausada';
     return '';
   }
+  // ---------- ligar / desligar pelo Macro Deck ----------
+  // Chega pela Ponte (na hora) ou pelo servidor (no próximo ciclo do painel). Cada comando tem um número: nunca repete.
+  let comandoVisto = Number((() => { try { return localStorage.getItem('tatyLiveCmd'); } catch (_) { return 0; } })()) || 0;
+  function comandoLive(acao, n) {
+    if (n) { if (n <= comandoVisto) return; comandoVisto = n; try { localStorage.setItem('tatyLiveCmd', String(n)); } catch (_) {} }
+    if (acao === 'alternar') acao = L.ativo ? 'desligar' : 'ligar';
+    if (acao === 'ligar' && !L.ativo) { pausadaDiscord = false; A.toast('Macro Deck: ligando a Taty ao vivo…'); ligar(); }
+    else if (acao === 'desligar' && L.ativo) { A.toast('Macro Deck: Taty ao vivo desligada.'); desligar(); }
+  }
+  L.comando = comandoLive;
   function aoFeed(j) {
+    const c = j && j.estado && j.estado.liveCmd;
+    if (c && c.n > comandoVisto) {
+      if (!comandoVisto) { comandoVisto = c.n; try { localStorage.setItem('tatyLiveCmd', String(c.n)); } catch (_) {} }   // primeira vez neste aparelho: não executa comando velho
+      else if ((Number(j.agora) || Date.now()) - c.n < 45000) comandoLive(c.acao, c.n);
+      else { comandoVisto = c.n; try { localStorage.setItem('tatyLiveCmd', String(c.n)); } catch (_) {} }
+    }
     discordServidor = !!(j && j.estado && j.estado.discord);
     if (L.ativo || pausadaDiscord) decidirDiscord();
     if (!L.ativo) return;
@@ -653,13 +672,13 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   function ponteVoz(buf) { const w = PONTE.ws; if (w && w.readyState === 1 && w.bufferedAmount < 1 << 21) try { w.send(buf.slice(0)); } catch (_) {} }
   function ponteLigar() {
     clearTimeout(ponteTimer);
-    if (!L.ativo || PONTE.ws) return;
+    if (!painelAberto() || PONTE.ws) return;
     let w; try { w = new WebSocket('ws://127.0.0.1:18788/ponte'); } catch (_) { ponteTimer = setTimeout(ponteLigar, 8000); return; }
     w.binaryType = 'arraybuffer'; PONTE.ws = w;
-    w.onopen = () => { PONTE.conectada = true; log('taty', '🔌 Ponte Discord conectada', true); fecharLinha(); };
+    w.onopen = () => { PONTE.conectada = true; if (L.ativo) { log('taty', '🔌 Ponte Discord conectada', true); fecharLinha(); } };
     w.onmessage = (m) => {
       if (typeof m.data !== 'string') {                          // som da call: entra como se fosse o microfone
-        if (!PONTE.naCall) return;
+        if (!PONTE.naCall || !L.ativo) return;
         const a = new Int16Array(m.data); let e = 0; for (let i = 0; i < a.length; i++) e += a[i] * a[i];
         aoCapturar(m.data, Math.sqrt(e / Math.max(1, a.length)) / 32768); avisarFalantePonte(); return;
       }
@@ -668,8 +687,9 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       else if (j.t === 'falante' && j.nome) { falantePonte = j.nome; avisarFalantePonte(); }
       else if (j.t === 'silenciar') { limparAudio(); toast('Taty silenciada por ' + j.min + ' min (Macro Deck).'); }
       else if (j.t === 'resposta' && !j.ok && j.erro) toast(j.erro);
+      else if (j.t === 'live') comandoLive(j.acao, Number(j.n) || 0);
     };
-    w.onclose = () => { const tinha = PONTE.naCall; PONTE.ws = null; PONTE.conectada = false; if (tinha) ponteCall({ canal: null }); if (L.ativo) ponteTimer = setTimeout(ponteLigar, 5000); };
+    w.onclose = () => { const tinha = PONTE.naCall; PONTE.ws = null; PONTE.conectada = false; if (tinha) ponteCall({ canal: null }); if (painelAberto()) ponteTimer = setTimeout(ponteLigar, 5000); };
     w.onerror = () => {};
   }
   function ponteDesligar() { clearTimeout(ponteTimer); const w = PONTE.ws; PONTE.ws = null; PONTE.conectada = false; PONTE.naCall = false; try { w && w.close(); } catch (_) {} volume(); }
@@ -677,8 +697,8 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     const antes = PONTE.naCall, canalAntes = PONTE.canal;
     PONTE.naCall = !!j.canal; PONTE.canal = j.canal || ''; PONTE.pessoas = j.pessoas || [];
     volume();
-    if (PONTE.naCall && !antes) { limparAudio(); toast('Taty na call do Discord "' + PONTE.canal + '": agora ela ouve a call e fala por lá.'); log('taty', '🎧 na call do Discord: ' + PONTE.canal, true); fecharLinha(); falanteAvisado = ''; }
-    if (!PONTE.naCall && antes) { toast('A Taty saiu da call do Discord: voltou a ouvir o seu microfone.'); log('taty', '🎧 saiu da call do Discord', true); fecharLinha(); callAvisada = ''; }
+    if (PONTE.naCall && !antes && L.ativo) { limparAudio(); toast('Taty na call do Discord "' + PONTE.canal + '": agora ela ouve a call e fala por lá.'); log('taty', '🎧 na call do Discord: ' + PONTE.canal, true); fecharLinha(); falanteAvisado = ''; }
+    if (!PONTE.naCall && antes && L.ativo) { toast('A Taty saiu da call do Discord: voltou a ouvir o seu microfone.'); log('taty', '🎧 saiu da call do Discord', true); fecharLinha(); callAvisada = ''; }
     // conta pra ela (em silêncio) onde está e com quem
     const chave = PONTE.naCall ? PONTE.canal + '|' + PONTE.pessoas.join(',') : '';
     if (chave && chave !== callAvisada && ws && ws.readyState === 1 && pronto) {
@@ -695,7 +715,8 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     log('sistema', '🎧 ' + falantePonte + ' está falando', true); fecharLinha();
     ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[DISCORD] ' + falantePonte + ' está falando' }] }], turnComplete: false } }));
   }
-  setInterval(() => { if (L.ativo && !PONTE.ws) ponteLigar(); if (!L.ativo && PONTE.ws) ponteDesligar(); }, 3000);
+  function painelAberto() { const a = document.getElementById('app'); return !!(a && !a.hidden); }
+  setInterval(() => { if (painelAberto() && !PONTE.ws) ponteLigar(); if (!painelAberto() && PONTE.ws) ponteDesligar(); }, 3000);
 
   // ---------- botão ----------
   document.addEventListener('DOMContentLoaded', init);
