@@ -92,7 +92,7 @@
     VER.stream = st; VER.video = document.createElement('video'); VER.video.muted = true; VER.video.playsInline = true; VER.video.srcObject = st; try { await VER.video.play(); } catch (_) {}
     VER.canvas = document.createElement('canvas');
     st.getVideoTracks()[0].addEventListener('ended', () => pararVer('fechou'));
-    VER.desde = Date.now(); VER.ultimoComent = 0; VER.comentarios = 0;
+    VER.desde = Date.now(); VER.ultimoComent = 0; VER.comentarios = 0; VER.ultimoQuadro = 0;
     VER.timer = setInterval(() => { mandarQuadro(); comentarTela(false); }, 1000);
     avisarVer();
     log('sistema', '👁 a Thalita está vendo a tela que você compartilhou', true);
@@ -101,9 +101,10 @@
   function avisarVer() { if (VER.stream && ws && ws.readyState === 1 && pronto) ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[AVISO — não responda agora] O streamer está compartilhando uma tela com você: as imagens chegam ao vivo (1 por segundo). Quando ele perguntar ou quando fizer sentido no modo de conversa atual, comente o que está vendo, curto e natural.' }] }], turnComplete: false } })); }
   function mandarQuadro() {
     const v = VER.video; if (!v || !ws || ws.readyState !== 1 || !pronto || !v.videoWidth) return;
-    const larg = Math.min(768, v.videoWidth), alt = Math.round(v.videoHeight * larg / v.videoWidth);
+    if (Date.now() - (VER.ultimoQuadro || 0) < 1900) return; VER.ultimoQuadro = Date.now();   // economia: 1 imagem a cada 2 s
+    const larg = Math.min(640, v.videoWidth), alt = Math.round(v.videoHeight * larg / v.videoWidth);
     VER.canvas.width = larg; VER.canvas.height = alt; VER.canvas.getContext('2d').drawImage(v, 0, 0, larg, alt);
-    const data = VER.canvas.toDataURL('image/jpeg', 0.6).split(',')[1]; if (!data) return;
+    const data = VER.canvas.toDataURL('image/jpeg', 0.5).split(',')[1]; if (!data) return;
     ws.send(JSON.stringify({ realtimeInput: { video: { data, mimeType: 'image/jpeg' } } })); VER.enviadas++;
   }
   function pararVer(porque) {
@@ -200,6 +201,24 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     buffer.push({ t: agora, pcm, alto });
     while (buffer.length && agora - buffer[0].t > 12000) buffer.shift();
   }
+  // ECONOMIA: o silêncio também é cobrado pelo Google. Com a economia ligada, só vai áudio quando tem som de voz
+  // (com 0,3 s de antes e 1,5 s de depois, pro Google perceber o começo e o fim da fala). Ela continua ouvindo tudo o que você fala.
+  const ECON = { mins: [], minAgora: 1, nBloco: 0, ultimaVoz: 0, enviando: false, pre: [], enviados: 0, poupados: 0 };
+  const economia = () => ler('tatyEconomia') !== '0';
+  function portaoEconomia(pcm, rms, agora) {
+    ECON.minAgora = Math.min(ECON.minAgora, rms); ECON.maxRms = Math.max(ECON.maxRms || 0, rms);
+    if (++ECON.nBloco >= 25) { ECON.mins.push(ECON.minAgora); if (ECON.mins.length > 15) ECON.mins.shift(); ECON.minAgora = 1; ECON.nBloco = 0; }   // ruído de fundo = menor volume dos últimos ~15 s
+    const piso = ECON.mins.length ? Math.min(...ECON.mins) : 0.002, limiar = Math.max(0.006, piso * 3);
+    if (rms > limiar) ECON.ultimaVoz = agora;
+    if (agora - ECON.ultimaVoz < 1500) {
+      if (!ECON.enviando) { ECON.enviando = true; for (const b of ECON.pre) { enviarBloco(b); ECON.enviados++; } ECON.pre = []; }
+      enviarBloco(pcm); ECON.enviados++;
+    } else {
+      if (ECON.enviando) { ECON.enviando = false; ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); }
+      ECON.pre.push(pcm); if (ECON.pre.length > 8) ECON.pre.shift(); ECON.poupados++;
+    }
+  }
+  L.economiaInfo = () => ({ enviados: ECON.enviados, poupados: ECON.poupados, enviando: ECON.enviando, maxRms: ECON.maxRms, piso: ECON.mins.length ? Math.min(...ECON.mins) : 0 });
   function enviarBloco(pcm) { ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(pcm), mimeType: 'audio/pcm;rate=16000' } } })); }
   function abrirPorta(texto) {
     if (!pronto || bloqueio || !ws || ws.readyState !== 1 || porta) return;
@@ -388,7 +407,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (agora - ultimoAlto > FIM_MS) fecharPorta();
     } else {
       if (!pronto || bloqueio || !ws || ws.readyState !== 1) return;
-      enviarBloco(pcm);
+      if (economia()) portaoEconomia(pcm, rms, agora); else enviarBloco(pcm);
     }
     if (tocando && rms > 0.045 && (!modoChamar || porta || (pelaVoz && Date.now() < conversaAte))) { if (++blocosAltos >= 3) abaixar(); } else blocosAltos = 0;   // no modo chamar, o eco dela não abaixa a própria voz   // barge-in: abaixa a voz dela na hora
   }
@@ -774,6 +793,8 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   // ---------- desligar ----------
   function desligar() {
     clearTimeout(vigia); vigia = 0; faltas = 0; soltarTela(); if (VER.stream) pararVer('desligou');
+    if (ECON.enviados + ECON.poupados > 250) log('sistema', '💰 economia desta vez: ' + Math.round(100 * ECON.poupados / (ECON.enviados + ECON.poupados)) + '% do áudio era silêncio e não foi cobrado', true);
+    ECON.enviados = 0; ECON.poupados = 0; ECON.enviando = false; ECON.pre = [];
     if (!L.ativo) return;
     L.ativo = false; pronto = false; botao(); sessaoDesde = 0;
     const w = ws; ws = null; try { w && w.close(); } catch (_) {}
