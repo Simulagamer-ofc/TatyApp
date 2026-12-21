@@ -1725,7 +1725,7 @@ function discordUI() {
     if (canais.some((c) => c.id === atual)) sel.value = atual;
   }
   $('dcEntrar').disabled = !d.bot; $('dcSair').disabled = !d.bot || !d.naCall; $('dcReiniciar').disabled = !d.bot; $('dcDesligar').disabled = !d.bot;
-  $('dcSt').textContent = !d.bot ? 'Desligada. Para ligar: dois cliques no “Iniciar_Taty.vbs” no PC (ela roda escondida, sem janela).' : d.naCall ? 'Enquanto ela estiver na call, a Taty ao vivo daqui fica pausada pra não falar em dobro.' : 'Escolha o canal e toque em Entrar na call.';
+  $('dcSt').textContent = !d.bot ? 'Desligada. Para ligar: abra o programa Taty pelo ícone da Área de Trabalho.' : d.naCall ? 'Enquanto ela estiver na call, a Taty ao vivo daqui fica pausada pra não falar em dobro.' : 'Escolha o canal e toque em Entrar na call.';
 }
 async function discordCmd(cmd) {
   const canal = $('dcCanal').value;
