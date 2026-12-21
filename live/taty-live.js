@@ -20,8 +20,91 @@
   L.VOZES = ['Kore', 'Aoede', 'Leda', 'Laomedeia', 'Sulafat', 'Zephyr', 'Despina', 'Callirrhoe', 'Autonoe', 'Erinome', 'Vindemiatrix', 'Achernar', 'Gacrux', 'Pulcherrima'];
   const ler = (k) => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } };
   let testesOff = false;   // vira true quando o Google recusou um teste nesta ligada
-  const teste = () => testesOff ? { voz: '', busca: false, emocao: false } : { voz: L.VOZES.includes(ler('tatyVoz')) ? ler('tatyVoz') : '', busca: ler('tatyBusca') === '1', emocao: ler('tatyEmocao') === '1' };
-  L.testesAtivos = () => { const t = teste(); return !!(t.voz || t.busca || t.emocao); };
+  const teste = () => testesOff ? { voz: '', busca: false, emocao: false, outra: false } : { voz: L.VOZES.includes(ler('tatyVoz')) ? ler('tatyVoz') : '', busca: ler('tatyBusca') === '1', emocao: false, outra: !!OUTRA.canal };   // Emoção na voz: o Google recusou no teste do Simula (tirada da tela)
+  // VIGIA DOS TESTES: se com algum teste ligado ela OUVE que foi chamada e não responde (2 vezes seguidas), desliga um teste por vez e conta qual foi
+  const VIGIA_MS = 9000; let vigia = 0, faltas = 0;
+  function vigiar() { if (!L.testesAtivos()) return; clearTimeout(vigia); vigia = setTimeout(semResposta, VIGIA_MS); }
+  function respondeu() { clearTimeout(vigia); vigia = 0; faltas = 0; }
+  function semResposta() {
+    vigia = 0; if (!L.ativo || !L.testesAtivos()) return;
+    faltas++; log('sistema', '🧪 ela ouviu que foi chamada e não respondeu (' + faltas + 'ª vez)', true);
+    if (faltas < 2) return;
+    faltas = 0; const t = teste();
+    if (!t.emocao && !t.busca && !t.voz && t.outra) { OUTRA.canal = ''; outraConectar(); log('sistema', '🧪 DESLIGUEI o chat da outra live: com ele ela ouvia e não respondia.', true); A.toast('Parei de acompanhar a outra live: com ela a Thalita não respondia.'); handle = null; L.reconectarAgora(true); return; }
+    const [chave, nome] = t.emocao ? ['tatyEmocao', 'Emoção na voz'] : t.busca ? ['tatyBusca', 'Pesquisa do Google embutida'] : ['tatyVoz', 'Voz escolhida'];
+    try { localStorage.setItem(chave, ''); } catch (_) {}
+    const caixa = document.getElementById({ tatyEmocao: 'liveEmocao', tatyBusca: 'liveBusca', tatyVoz: 'liveVoz' }[chave]); if (caixa) { if (caixa.type === 'checkbox') caixa.checked = false; else caixa.value = ''; }
+    log('sistema', '🧪 DESLIGUEI "' + nome + '": com ele ligado ela ouvia e não respondia. Reconectando…', true);
+    A.toast('Desliguei o teste "' + nome + '": com ele a Thalita ouvia e não respondia.');
+    L.ultimoTesteDesligado = nome; handle = null; L.reconectarAgora(true);
+  }
+  L.vigiaTeste = () => vigia;   // usado pelos testes
+
+  // ===== CHAT DE OUTRA LIVE (Twitch, só leitura, sem conta) =====
+  var OUTRA = { canal: '', msgs: [], ws: null, timer: 0 };
+  const FERR_OUTRA = { functionDeclarations: [{ name: 'read_other_live_chat', description: 'Lê as últimas mensagens do chat de OUTRA live da Twitch que o streamer pediu para você acompanhar (não é o chat da live dele).', parameters: { type: 'OBJECT', properties: { limit: { type: 'INTEGER', description: 'Quantas mensagens (até 40).' } } } }] };
+  function canalDe(t) { t = String(t || '').trim(); const m = t.match(/twitch\.tv\/([A-Za-z0-9_]{3,25})/i); const c = m ? m[1] : t.replace(/^[@#]/, ''); return /^[A-Za-z0-9_]{3,25}$/.test(c) ? c.toLowerCase() : ''; }
+  function outraConectar() {
+    try { OUTRA.ws && OUTRA.ws.close(); } catch (_) {}
+    clearTimeout(OUTRA.timer); if (!OUTRA.canal) return;
+    const w = new WebSocket('wss://irc-ws.chat.twitch.tv:443'); OUTRA.ws = w;
+    w.onopen = () => { w.send('CAP REQ :twitch.tv/tags'); w.send('PASS SCHMOOPIIE'); w.send('NICK justinfan' + (10000 + Math.floor(Math.random() * 80000))); w.send('JOIN #' + OUTRA.canal); };
+    w.onmessage = (e) => { for (const ln of String(e.data).split('\r\n')) {
+      if (ln.startsWith('PING')) { w.send('PONG :tmi.twitch.tv'); continue; }
+      const m = ln.match(/^@(\S+) :([^!]+)!\S+ PRIVMSG #\S+ :(.*)$/); if (!m) continue;
+      const nome = (m[1].match(/(?:^|;)display-name=([^;]*)/) || [])[1] || m[2];
+      OUTRA.msgs.push({ nome, texto: m[3].slice(0, 300), em: Date.now() }); if (OUTRA.msgs.length > 60) OUTRA.msgs.shift();
+    } };
+    w.onclose = () => { if (OUTRA.ws === w && OUTRA.canal) OUTRA.timer = setTimeout(outraConectar, 5000); };
+  }
+  L.acompanharOutra = (texto) => {
+    const c = texto ? canalDe(texto) : '';
+    if (texto && !c) return { ok: false, erro: 'Não entendi o canal. Cole o link da Twitch (twitch.tv/nome) ou só o nome.' };
+    OUTRA.canal = c; OUTRA.msgs = []; outraConectar();
+    if (L.ativo) { handle = null; L.reconectarAgora(true); }   // a ferramenta nova só vale numa conexão nova
+    log('sistema', c ? '📺 acompanhando o chat da live de ' + c : '📺 parei de acompanhar a outra live', true);
+    return { ok: true, canal: c };
+  };
+  L.outraCanal = () => OUTRA.canal; L.outraMsgs = () => OUTRA.msgs.slice();
+
+  // ===== ASSISTIR UMA TELA (o streamer compartilha uma janela/aba; vai 1 imagem por segundo) =====
+  const VER = { stream: null, video: null, canvas: null, timer: 0, enviadas: 0 };
+  L.vendo = () => !!VER.stream; L.framesEnviados = () => VER.enviadas;
+  L.assistir = async () => {
+    if (VER.stream) { pararVer('parou'); return { ok: true, vendo: false }; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { A.toast('Este aparelho não deixa compartilhar a tela (no celular não dá). Use no PC.'); return { ok: false }; }
+    let st; try { st = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { max: 5 } }, audio: false }); } catch (_) { return { ok: false }; }
+    VER.stream = st; VER.video = document.createElement('video'); VER.video.muted = true; VER.video.playsInline = true; VER.video.srcObject = st; try { await VER.video.play(); } catch (_) {}
+    VER.canvas = document.createElement('canvas');
+    st.getVideoTracks()[0].addEventListener('ended', () => pararVer('fechou'));
+    VER.timer = setInterval(mandarQuadro, 1000);
+    avisarVer();
+    log('sistema', '👁 a Thalita está vendo a tela que você compartilhou', true);
+    return { ok: true, vendo: true };
+  };
+  function avisarVer() { if (VER.stream && ws && ws.readyState === 1 && pronto) ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[AVISO — não responda agora] O streamer está compartilhando uma tela com você: as imagens chegam ao vivo (1 por segundo). Quando ele perguntar ou quando fizer sentido no modo de conversa atual, comente o que está vendo, curto e natural.' }] }], turnComplete: false } })); }
+  function mandarQuadro() {
+    const v = VER.video; if (!v || !ws || ws.readyState !== 1 || !pronto || !v.videoWidth) return;
+    const larg = Math.min(768, v.videoWidth), alt = Math.round(v.videoHeight * larg / v.videoWidth);
+    VER.canvas.width = larg; VER.canvas.height = alt; VER.canvas.getContext('2d').drawImage(v, 0, 0, larg, alt);
+    const data = VER.canvas.toDataURL('image/jpeg', 0.6).split(',')[1]; if (!data) return;
+    ws.send(JSON.stringify({ realtimeInput: { video: { data, mimeType: 'image/jpeg' } } })); VER.enviadas++;
+  }
+  function pararVer(porque) {
+    clearInterval(VER.timer); VER.timer = 0;
+    try { VER.stream && VER.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+    VER.stream = null; VER.video = null;
+    if (porque) log('sistema', '👁 parou de ver a tela', true);
+    const b = document.getElementById('btnVer'); if (b) b.textContent = '👁 Ela assistir uma tela';
+  }
+  L.pararVer = pararVer;
+  // TELA ACESA: com a Taty ligada, o celular não bloqueia a tela (tela bloqueada = o celular corta o microfone da página)
+  let travaTela = null;
+  async function manterTela() { try { if (L.ativo && 'wakeLock' in navigator && document.visibilityState === 'visible' && !travaTela) { travaTela = await navigator.wakeLock.request('screen'); travaTela.addEventListener('release', () => { travaTela = null; }); } } catch (_) { travaTela = null; } }
+  function soltarTela() { try { travaTela && travaTela.release(); } catch (_) {} travaTela = null; }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') manterTela(); });
+  L.telaPresa = () => !!travaTela;   // usado pelos testes
+  L.testesAtivos = () => { const t = teste(); return !!(t.voz || t.busca || t.emocao || t.outra); };
   let ctx = null, player = null, ganho = null, audioEl = null, micStream = null, micNode = null;
   let falaAte = 0, ultimaFalaStreamer = 0, tocando = false, blocosAltos = 0, timerAbaixado = 0;
   let turnoTexto = '', turnoOuvi = '', ultimoEventoFala = 0, eventoFalaPendente = 0;
@@ -53,7 +136,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   // Ligado: o áudio do microfone NÃO vai pro Gemini. O reconhecimento de voz do Chrome escuta aqui no PC;
   // só quando a frase tem o nome da Taty o áudio daquela frase é enviado. Frase sem o nome é descartada aqui.
   const NOMES = ['taty', 'tati', 'tathy', 'tatie', 'tatty', 'tatti', 'tate', 'tathi', 'tadi', 'tatiana', 'tarte', 'tache', 'tatche', 'tachi', 'tatchi', 'tady', 'thati', 'thaty',
-    'thalita', 'talita', 'thalyta', 'talyta', 'tallita', 'thalitta', 'talitta', 'thalitah', 'talitha'];   // nome novo: Thalita (Taty virou apelido)
+    'thalita', 'talita', 'thalyta', 'talyta', 'tallita', 'thalitta', 'talitta', 'thalitah', 'talitha', 'talete', 'talite', 'thalete', 'thalite'];   // nome novo: Thalita (Taty virou apelido)
   const normaliza = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   function idxNome(texto) {
     const e = A.est() || {}, extra = String(e.palavras || '').split(',').map(normaliza).filter(Boolean);
@@ -70,14 +153,15 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   let proativo = true;
   let vadAjustado = true, idiomaFixo = true, semPensar = false, emocao = false;   // emocao: recurso do Google de voz com emoção (desligado: não testado ao vivo)   // (desligado: com ele a sessão de voz não respondia)   // semPensar: ela responde sem "pensar" antes (bem mais rápido)
   let sessaoDesde = 0, caiuSozinha = false, ultimoMicAlto = 0, nomeValido = false;   // indicador do topo · proteção do nome
+  const CELULAR = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);   // no celular o microfone é mais baixo: deixa o Google perceber o começo da fala com a sensibilidade normal
   const MIC_ALTO = 0.045;                        // acima do ruído normal do microfone (mesmo limite do barge-in)
   L.conexao = () => ({
     estado: !L.ativo ? (caiuSozinha ? 'caiu' : 'off') : (pronto && ws && ws.readyState === 1 ? 'ok' : 'conectando'),
     desde: sessaoDesde, modo: modoChamar ? 'chamar' : 'livre', naCall: !!(L.ponte && L.ponte.naCall), canal: (L.ponte && L.ponte.canal) || '', pausada: pausadaDiscord,
   });
-  L.reconectarAgora = () => {                    // botão do topo: liga se estiver desligada; se estiver presa reconectando, tenta de novo já
+  L.reconectarAgora = (forcar) => {              // botão do topo: liga se estiver desligada; se estiver presa reconectando, tenta de novo já
     if (!L.ativo) { pausadaDiscord = false; return ligar(); }
-    if (pronto && ws && ws.readyState === 1) return;
+    if (pronto && ws && ws.readyState === 1 && !forcar) return;
     tentativas = 0; const w = ws; ws = null; try { w && w.close(); } catch (_) {} reconectar(0, 'pedido no botão');
   };
   // tema da live (o streamer escreve no painel): vai junto com o contexto, sem ele precisar repetir
@@ -312,7 +396,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     novoAtivo = ''; testesOff = false;
     let escolhido = ''; try { escolhido = localStorage.getItem('tatyModelo') || ''; } catch (_) {}
     if (L.MODELOS_NOVOS.includes(escolhido)) { setup.modelos = [escolhido, ...setup.modelos]; novoAtivo = escolhido; }
-    L.ativo = true; botao();
+    L.ativo = true; botao(); manterTela();
     if (A.ouvindo()) A.pararRec();   // a escuta antiga sai de cena
     cursor = A.ultimoChat();
     ultimoFeed = 0;
@@ -332,13 +416,13 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         model: 'models/' + modelo,
         generationConfig: { responseModalities: ['AUDIO'], ...(semPensar ? { thinkingConfig: { thinkingBudget: 0 } } : {}), speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: teste().voz || setup.voz } } } },
         systemInstruction: { parts: [{ text: IDIOMA + NOME + setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') + (temaLive() ? '\n\nTEMA DA LIVE DE HOJE (o streamer escreveu): ' + temaLive() : '') }], role: 'user' },
-        tools: teste().busca ? [...setup.ferramentas, { googleSearch: {} }] : setup.ferramentas,
+        tools: [...setup.ferramentas, ...(teste().busca ? [{ googleSearch: {} }] : []), ...(teste().outra ? [FERR_OUTRA] : [])],
         inputAudioTranscription: idiomaFixo ? { languageCodes: ['pt-BR'] } : {}, outputAudioTranscription: {},
         contextWindowCompression: { slidingWindow: {} },
         sessionResumption: handle ? { handle } : {},
         ...(emocao || teste().emocao ? { enableAffectiveDialog: true } : {}),
         ...(modoChamar && !pelaVoz ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } }
-          : vadAjustado ? { realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 450, prefixPaddingMs: 300 } } } : {}),   // espera 0,45 s de silêncio (não corta nas pausas curtas) e só conta como fala voz de verdade, não ruído de call (não interrompe ela à toa)
+          : vadAjustado ? { realtimeInputConfig: { automaticActivityDetection: { ...(CELULAR ? {} : { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW' }), endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 800, prefixPaddingMs: 300 } } } : {}),   // espera 0,8 s de silêncio (versão de teste) (não corta nas pausas curtas) e só conta como fala voz de verdade, não ruído de call (não interrompe ela à toa)
         ...(pelaVoz ? { proactivity: { proactiveAudio: true } } : {}),   // ela ouve tudo e decide ficar quieta quando não é com ela
       } }));
     };
@@ -352,13 +436,16 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     meu.onclose = (e) => {
       if (meu !== ws || !L.ativo) return;
       const eraPronto = pronto; pronto = false;
+      if (VER.stream && /video|image|jpeg/i.test(e.reason || '')) { pararVer('recusou'); A.toast('O Google não aceitou as imagens da tela agora. Parei de mandar.'); }
       if (!eraPronto && novoAtivo && modeloIdx === 0 && setup.modelos.length > 1) {   // o modelo novo não aceitou a conexão: volta pro estável sem mexer em mais nada
         console.warn('[Taty ao vivo] modelo novo recusado', e.code, e.reason); novoAtivo = ''; modeloIdx = 1; handle = null;
         A.toast('O modelo novo não funcionou agora. Voltei pro modelo de sempre.'); reconectar(0); return;
       }
       if (!eraPronto && !testesOff && L.testesAtivos()) {   // algum recurso de teste foi recusado: tira todos e conecta do jeito de sempre
+        const quais = (() => { const t = teste(); return [t.busca && 'Pesquisa do Google embutida', t.voz && 'Voz ' + t.voz, t.outra && 'Chat da outra live'].filter(Boolean).join(' e '); })();
         console.warn('[Taty ao vivo] recurso de teste recusado', e.code, e.reason); testesOff = true; handle = null;
-        A.toast('Um recurso de teste não funcionou agora. Desliguei os testes e voltei pro jeito de sempre.'); reconectar(0); return;
+        log('sistema', '🧪 O Google recusou: ' + quais + (e.reason ? ' (' + String(e.reason).slice(0, 120) + ')' : '') + '. Voltei pro jeito de sempre.', true);
+        A.toast('O Google recusou o teste: ' + quais + '. Voltei pro jeito de sempre.'); reconectar(0); return;
       }
       if (!eraPronto && handle && tentativas >= 1) handle = null;   // a sessão antiga não aceitou o jeito novo de ouvir: começa uma nova
       console.warn('[Taty ao vivo] conexão fechada', e.code, e.reason);
@@ -387,6 +474,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   function receber(m, conexao, anterior) {
     if (m.setupComplete) {
       if (novoAtivo && modeloIdx === 0 && !pronto && !L.avisouNovo) { L.avisouNovo = true; A.toast('Taty conectada no modelo novo (' + novoAtivo + ').'); }
+      setTimeout(() => { avisarVer(); if (OUTRA.canal && ws && ws.readyState === 1) ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[AVISO — não responda agora] O streamer pediu para você acompanhar a live de ' + OUTRA.canal + ' na Twitch. Quando ele perguntar do chat de lá, use read_other_live_chat.' }] }], turnComplete: false } })); }, 1500);
       pronto = true; tentativas = 0; renovando = false; caiuSozinha = false; if (!sessaoDesde) sessaoDesde = Date.now(); ultimoContexto = Date.now() - 235000;   // manda o contexto da live uns segundos depois de conectar
       if (anterior && anterior !== conexao) try { anterior.close(); } catch (_) {}
       status(modoChamar ? 'Ao vivo · só quando chamar "Taty"' + (pelaVoz ? ' (ela ouve e reconhece o nome)' : '') : 'Ao vivo · te escutando', 'ok');
@@ -404,7 +492,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
           turnoOuvi += ouvido; log('eu', ouvido);
           if (pelaVoz && !nomeValido && idxNome(trecho) >= 0) {
             if (tocando && Date.now() - ultimoMicAlto > 1500) log('sistema', '🔇 ouvi "Taty" enquanto ela falava, mas seu microfone estava baixo: era a voz dela vazando (ignorado)', true);
-            else { nomeValido = true; naoRenovar = false; conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); }   // chamou "Taty": abre a conversa
+            else { nomeValido = true; naoRenovar = false; conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); if (!vigia) vigiar(); }   // chamou "Taty": abre a conversa
           }
         }
       }
@@ -416,6 +504,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         const d = part.inlineData;
         if (!d || !d.data || !/^audio\//.test(d.mimeType || '')) continue;
         if (bloqueio || turnoMudo) continue;                      // PARAR TUDO / Silenciar / não era com ela: a voz não sai
+        if (vigia) respondeu();
         const buf = deB64(d.data);
         falaAte = Math.max(Date.now(), falaAte) + (buf.byteLength / 2 / 24000) * 1000;
         if (PONTE.naCall) ponteVoz(buf);                         // a voz vai pra call do Discord
@@ -439,7 +528,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (sc.turnComplete) ponteMandar({ t: 'fim' });
       if (sc.turnComplete) { fecharTurno(true); if (naoRenovar) { conversaAte = 0; naoRenovar = false; } else conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); }
     }
-    if (m.toolCall && m.toolCall.functionCalls) ferramentas(m.toolCall.functionCalls);
+    if (m.toolCall && m.toolCall.functionCalls) { if (vigia) respondeu(); ferramentas(m.toolCall.functionCalls); }
     if (m.toolCallCancellation) for (const id of m.toolCallCancellation.ids || []) canceladas.add(id);
     if (m.sessionResumptionUpdate && m.sessionResumptionUpdate.resumable && m.sessionResumptionUpdate.newHandle) handle = m.sessionResumptionUpdate.newHandle;
     if (m.goAway && !renovando) {                                   // o Google vai encerrar a sessão: renova sem cortar
@@ -503,6 +592,11 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       log('sistema', '🔎 pesquisando: ' + q, true); evento({ tipo: 'pensando', ms: 9000 });   // o overlay mostra ela pensando
       const j = await Promise.race([api({ acao: 'search_web', q }), new Promise((r) => setTimeout(() => r({ ok: false, erro: 'A busca demorou demais. Diga que não conseguiu ver agora.' }), 9000))]).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor agora.' }));
       return j && j.ok ? { ok: true, resultado: j.resultado } : { ok: false, error: (j && (j.erro || j.error)) || 'A busca falhou agora.' };
+    }
+    if (nome === 'read_other_live_chat') {
+      if (!OUTRA.canal) return { ok: false, error: 'Nenhuma outra live está sendo acompanhada.' };
+      const n = Math.max(1, Math.min(40, Math.round(Number(a.limit) || 15)));
+      return { ok: true, canal: OUTRA.canal, mensagens: OUTRA.msgs.slice(-n).map((x) => ({ autor: x.nome, texto: x.texto, ha_segundos: Math.round((Date.now() - x.em) / 1000) })), aviso: OUTRA.msgs.length ? undefined : 'Ninguém escreveu ainda desde que comecei a acompanhar.' };
     }
     if (nome === 'send_chat_message') return escreverNoChat(String(a.platform || ''), String(a.text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 280));
     return { ok: false, error: 'Ferramenta desconhecida: ' + nome };
@@ -653,6 +747,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 
   // ---------- desligar ----------
   function desligar() {
+    clearTimeout(vigia); vigia = 0; faltas = 0; soltarTela(); if (VER.stream) pararVer('desligou');
     if (!L.ativo) return;
     L.ativo = false; pronto = false; botao(); sessaoDesde = 0;
     const w = ws; ws = null; try { w && w.close(); } catch (_) {}
