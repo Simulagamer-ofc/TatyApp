@@ -224,7 +224,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     volume();
     // microfone que já vem tratado (Voicemeeter, cabo virtual, Krisp...): o Chrome não trata de novo (filtro em cima de filtro deixa a voz robótica e o Google entende errado)
     const tratado = /voicemeeter|vb-audio|vaio|cable|voicemod|broadcast|krisp/i.test(A.aud().micNome || '');
-    const audio = { echoCancellation: true, noiseSuppression: !tratado, autoGainControl: !tratado, channelCount: 1 };
+    const audio = { echoCancellation: !tratado, noiseSuppression: !tratado, autoGainControl: !tratado, channelCount: 1 };   // tratado = já limpo (ex.: NVIDIA Broadcast): sem mais filtros do Chrome
     if (A.acharDisp) await A.acharDisp().catch(() => {});   // o Chrome pode ter trocado o código do aparelho: reencontra pelo nome
     if (A.aud().mic) audio.deviceId = { exact: A.aud().mic };
     try { micStream = await navigator.mediaDevices.getUserMedia({ audio }); }
