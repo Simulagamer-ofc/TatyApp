@@ -58,7 +58,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   let modoChamar = false;                      // modo com que a conexão atual foi aberta
   let pelaVoz = false;                         // só quando chamar, do jeito novo: o Gemini ouve tudo e reconhece o nome (sem mutar o microfone)
   let proativo = true;
-  let vadAjustado = true, idiomaFixo = true;
+  let vadAjustado = true, idiomaFixo = true, semPensar = true;   // semPensar: ela responde sem "pensar" antes (bem mais rápido)
   let sessaoDesde = 0, caiuSozinha = false, ultimoMicAlto = 0, nomeValido = false;   // indicador do topo · proteção do nome
   const MIC_ALTO = 0.045;                        // acima do ruído normal do microfone (mesmo limite do barge-in)
   L.conexao = () => ({
@@ -315,14 +315,14 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     meu.onopen = () => {
       meu.send(JSON.stringify({ setup: {
         model: 'models/' + modelo,
-        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: setup.voz } } } },
+        generationConfig: { responseModalities: ['AUDIO'], ...(semPensar ? { thinkingConfig: { thinkingBudget: 0 } } : {}), speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: setup.voz } } } },
         systemInstruction: { parts: [{ text: IDIOMA + setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') + (temaLive() ? '\n\nTEMA DA LIVE DE HOJE (o streamer escreveu): ' + temaLive() : '') }], role: 'user' },
         tools: setup.ferramentas,
         inputAudioTranscription: idiomaFixo ? { languageCodes: ['pt-BR'] } : {}, outputAudioTranscription: {},
         contextWindowCompression: { slidingWindow: {} },
         sessionResumption: handle ? { handle } : {},
         ...(modoChamar && !pelaVoz ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } }
-          : vadAjustado ? { realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 550, prefixPaddingMs: 300 } } } : {}),   // espera 0,55 s de silêncio (não corta nas pausas curtas) e só conta como fala voz de verdade, não ruído de call (não interrompe ela à toa)
+          : vadAjustado ? { realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 450, prefixPaddingMs: 300 } } } : {}),   // espera 0,45 s de silêncio (não corta nas pausas curtas) e só conta como fala voz de verdade, não ruído de call (não interrompe ela à toa)
         ...(pelaVoz ? { proactivity: { proactiveAudio: true } } : {}),   // ela ouve tudo e decide ficar quieta quando não é com ela
       } }));
     };
@@ -339,6 +339,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (!eraPronto && handle && tentativas >= 1) handle = null;   // a sessão antiga não aceitou o jeito novo de ouvir: começa uma nova
       console.warn('[Taty ao vivo] conexão fechada', e.code, e.reason);
       if (/proactiv/i.test(e.reason || '') && proativo) { proativo = false; reconectar(0); return; }
+      if (!eraPronto && semPensar && /think/i.test(e.reason || '')) { semPensar = false; console.warn('[Taty ao vivo] modo sem pensar recusado, seguindo com o padrão'); reconectar(0); return; }
       if (!eraPronto && idiomaFixo && /language|transcription/i.test(e.reason || '')) { idiomaFixo = false; console.warn('[Taty ao vivo] idioma fixo recusado, seguindo sem ele'); reconectar(0); return; }
       if (!eraPronto && vadAjustado && /sensitiv|silence|prefix|activity|realtime_?input/i.test(e.reason || '')) { vadAjustado = false; console.warn('[Taty ao vivo] ajuste de fim de fala recusado, seguindo com o padrão'); reconectar(0); return; }   // sem esse recurso: volta pro jeito antigo (reconhecedor do Chrome)
       if (!eraPronto && /model|not found|not supported|unsupported/i.test(e.reason || '') && modeloIdx + 1 < setup.modelos.length) { modeloIdx++; reconectar(0); return; }

@@ -13,7 +13,7 @@ const TAXA_ENTRADA = 24000;
 const CAPACIDADE = TAXA_ENTRADA * 120; // 2 minutos de áudio
 // Reserva antes de tocar (não picota quando a voz chega no limite da velocidade da fala).
 // Se engasgar no meio de uma frase, a reserva cresce sozinha (até +0,35 s); frases sem engasgo vão diminuindo de volta.
-const COLCHAO_S = 0.25, ESPERA_S = 0.3;        // começo de frase: junta 250 ms (espera no máximo 300 ms: frase curtinha)
+const COLCHAO_S = 0.15, ESPERA_S = 0.2;        // começo de frase: junta 150 ms (espera no máximo 200 ms); se engasgar, a reserva cresce sozinha
 const COLCHAO_MEIO_S = 0.35, ESPERA_MEIO_S = 0.45;   // buraco no meio da frase: junta mais antes de voltar
 const EXTRA_MAX = 0.35;
 
