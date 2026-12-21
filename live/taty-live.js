@@ -448,6 +448,11 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     meu.onclose = (e) => {
       if (meu !== ws || !L.ativo) return;
       const eraPronto = pronto; pronto = false;
+      if (/credits? (are )?depleted|prepayment|billing|quota|RESOURCE_EXHAUSTED|exceeded your current/i.test(e.reason || '')) {   // acabou o crédito/cota do Google: não é culpa de teste nenhum
+        log('sistema', '💳 O Google recusou por falta de crédito/cota: ' + String(e.reason || '').slice(0, 160), true);
+        A.toast('Acabou o crédito do Google (AI Studio). A Taty não consegue falar até recarregar em aistudio.google.com → Billing.');
+        caiuSozinha = true; desligar(); status('Sem crédito no Google', 'ruim'); return;
+      }
       if (VER.stream && /video|image|jpeg/i.test(e.reason || '')) { pararVer('recusou'); A.toast('O Google não aceitou as imagens da tela agora. Parei de mandar.'); }
       if (!eraPronto && novoAtivo && modeloIdx === 0 && setup.modelos.length > 1) {   // o modelo novo não aceitou a conexão: volta pro estável sem mexer em mais nada
         console.warn('[Taty ao vivo] modelo novo recusado', e.code, e.reason); novoAtivo = ''; modeloIdx = 1; handle = null;
