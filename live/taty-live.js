@@ -68,8 +68,19 @@
   L.outraCanal = () => OUTRA.canal; L.outraMsgs = () => OUTRA.msgs.slice();
 
   // ===== ASSISTIR UMA TELA (o streamer compartilha uma janela/aba; vai 1 imagem por segundo) =====
-  const VER = { stream: null, video: null, canvas: null, timer: 0, enviadas: 0 };
-  L.vendo = () => !!VER.stream; L.framesEnviados = () => VER.enviadas;
+  const VER = { stream: null, video: null, canvas: null, timer: 0, enviadas: 0, desde: 0, ultimoComent: 0, comentarios: 0 };
+  // comentar sozinha: de tempos em tempos (escolhido no painel) ela olha a tela e comenta SE tiver algo legal; se não, fica quieta
+  const intervaloComent = () => { const v = Number(ler('tatyComentar') || 60); return [0, 30, 60, 120, 300].includes(v) ? v : 60; };
+  L.comentarAgora = () => comentarTela(true);   // usado pelos testes
+  function comentarTela(forcar) {
+    const iv = intervaloComent() * 1000, agora = Date.now();
+    if (!VER.stream || !ws || ws.readyState !== 1 || !pronto) return false;
+    if (!forcar && (!iv || agora - Math.max(VER.ultimoComent, VER.desde) < iv || !livre() || agora < conversaAte || VER.enviadas < 3)) return false;
+    VER.ultimoComent = agora; VER.comentarios++; falaAte = agora + 1500;
+    ws.send(JSON.stringify({ realtimeInput: { text: '[OLHANDO A TELA] Olhe as últimas imagens da tela compartilhada. Se aconteceu algo legal, engraçado, tenso ou importante, comente em UMA frase curta e natural, como co-host reagindo. Se não tem nada de especial, NÃO diga nada (fique em silêncio). Não repita comentário que você já fez.' } }));
+    return true;
+  }
+  L.vendo = () => !!VER.stream; L.framesEnviados = () => VER.enviadas; L.comentarios = () => VER.comentarios;
   L.assistir = async () => {
     if (VER.stream) { pararVer('parou'); return { ok: true, vendo: false }; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { A.toast('Este aparelho não deixa compartilhar a tela (no celular não dá). Use no PC.'); return { ok: false }; }
@@ -77,7 +88,8 @@
     VER.stream = st; VER.video = document.createElement('video'); VER.video.muted = true; VER.video.playsInline = true; VER.video.srcObject = st; try { await VER.video.play(); } catch (_) {}
     VER.canvas = document.createElement('canvas');
     st.getVideoTracks()[0].addEventListener('ended', () => pararVer('fechou'));
-    VER.timer = setInterval(mandarQuadro, 1000);
+    VER.desde = Date.now(); VER.ultimoComent = 0; VER.comentarios = 0;
+    VER.timer = setInterval(() => { mandarQuadro(); comentarTela(false); }, 1000);
     avisarVer();
     log('sistema', '👁 a Thalita está vendo a tela que você compartilhou', true);
     return { ok: true, vendo: true };
@@ -119,7 +131,7 @@ MODO "SÓ QUANDO CHAMAR" (agora)
 - Você ouve tudo o que o streamer fala, mas SÓ responde quando ele te chamar pelo nome ("Thalita" ou o apelido "Taty") ou quando ele estiver claramente continuando a conversa com você logo depois da sua resposta.
 - Se ele estiver falando com o chat, com amigos, sozinho, lendo algo, cantando ou jogando, fique em SILÊNCIO TOTAL: não diga nada, nem "hum", nem "tô aqui".
 - Na dúvida se foi com você, fique quieta.
-- Exceção: mensagens "[EVENTO ...]" e "[CHAT ... chamou você]" são sempre com você: responda.
+- Exceção: mensagens "[EVENTO ...]" e "[CHAT ... chamou você]" são sempre com você: responda. "[OLHANDO A TELA]" também é com você: comente só se tiver algo legal; se não, fique quieta.
 - Quando ele se despedir ("era só isso", "tchau", "pode descansar"), dê uma despedida curtinha e volte a ficar quieta até ouvir seu nome de novo.`;
   const JEITO = `
 

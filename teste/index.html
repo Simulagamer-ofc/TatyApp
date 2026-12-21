@@ -323,6 +323,8 @@ body.emerg #faixa{display:flex}
         <input id="outraLive" placeholder="link da Twitch (twitch.tv/canal) ou o nome" style="flex:1 1 200px;width:auto">
         <button id="btnOutra" type="button">Acompanhar chat</button>
         <button id="btnVer" type="button">👁 Ela assistir uma tela</button>
+        <label for="verComentar" class="muted" style="white-space:nowrap">comentar sozinha:</label>
+        <select id="verComentar" style="width:auto"><option value="0">não (só se eu perguntar)</option><option value="30">a cada 30 s</option><option value="60">a cada 1 min</option><option value="120">a cada 2 min</option><option value="300">a cada 5 min</option></select>
       </div>
       <div class="row" id="liveSaidaLin" style="align-items:center;margin:6px 0 0;gap:8px">
         <label for="liveSaida" class="muted" style="white-space:nowrap">🔊 Voz dela sai em:</label>
@@ -1965,7 +1967,9 @@ if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getI
   busca.addEventListener('change', () => { try { localStorage.setItem('tatyBusca', busca.checked ? '1' : ''); } catch (_) {} aviso(); });
   emo.addEventListener('change', () => { try { localStorage.setItem('tatyEmocao', emo.checked ? '1' : ''); } catch (_) {} aviso(); });
   // outra live (chat) e assistir tela — só na versão de teste
-  const outIn = $e('outraLive'), outBt = $e('btnOutra'), verBt = $e('btnVer');
+  const outIn = $e('outraLive'), outBt = $e('btnOutra'), verBt = $e('btnVer'), verCom = $e('verComentar');
+  try { verCom.value = localStorage.getItem('tatyComentar') || '60'; } catch (_) {}
+  verCom.addEventListener('change', () => { try { localStorage.setItem('tatyComentar', verCom.value); } catch (_) {} });
   const outBotao = () => { outBt.textContent = TatyLive.outraCanal && TatyLive.outraCanal() ? 'Parar de acompanhar' : 'Acompanhar chat'; };
   outBt.addEventListener('click', () => { if (!window.TatyLive) return; if (TatyLive.outraCanal()) { TatyLive.acompanharOutra(''); outIn.value = ''; } else { const r = TatyLive.acompanharOutra(outIn.value); if (!r.ok) TatyApp.toast(r.erro); else TatyApp.toast('Acompanhando o chat de ' + r.canal + '. Pergunte pra ela: "o que estão falando lá?"'); } outBotao(); });
   verBt.addEventListener('click', async () => { if (!window.TatyLive) return; if (!TatyLive.ativo) { TatyApp.toast('Ligue a Taty ao vivo primeiro.'); return; } const r = await TatyLive.assistir(); verBt.textContent = r && r.vendo ? '⏹ Parar de mostrar a tela' : '👁 Ela assistir uma tela'; });
