@@ -20,7 +20,7 @@
   L.VOZES = ['Kore', 'Aoede', 'Leda', 'Laomedeia', 'Sulafat', 'Zephyr', 'Despina', 'Callirrhoe', 'Autonoe', 'Erinome', 'Vindemiatrix', 'Achernar', 'Gacrux', 'Pulcherrima'];
   const ler = (k) => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } };
   let testesOff = false;   // vira true quando o Google recusou um teste nesta ligada
-  const teste = () => testesOff ? { voz: '', busca: false, emocao: false } : { voz: L.VOZES.includes(ler('tatyVoz')) ? ler('tatyVoz') : '', busca: ler('tatyBusca') === '1', emocao: ler('tatyEmocao') === '1' };
+  const teste = () => testesOff ? { voz: '', busca: false, emocao: false } : { voz: L.VOZES.includes(ler('tatyVoz')) ? ler('tatyVoz') : '', busca: ler('tatyBusca') === '1', emocao: false };   // Emoção na voz: o Google recusou no teste do Simula (tirada da tela)
   // VIGIA DOS TESTES: se com algum teste ligado ela OUVE que foi chamada e não responde (2 vezes seguidas), desliga um teste por vez e conta qual foi
   const VIGIA_MS = 9000; let vigia = 0, faltas = 0;
   function vigiar() { if (!L.testesAtivos()) return; clearTimeout(vigia); vigia = setTimeout(semResposta, VIGIA_MS); }
@@ -381,8 +381,10 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         A.toast('O modelo novo não funcionou agora. Voltei pro modelo de sempre.'); reconectar(0); return;
       }
       if (!eraPronto && !testesOff && L.testesAtivos()) {   // algum recurso de teste foi recusado: tira todos e conecta do jeito de sempre
+        const quais = (() => { const t = teste(); return [t.busca && 'Pesquisa do Google embutida', t.voz && 'Voz ' + t.voz].filter(Boolean).join(' e '); })();
         console.warn('[Taty ao vivo] recurso de teste recusado', e.code, e.reason); testesOff = true; handle = null;
-        A.toast('Um recurso de teste não funcionou agora. Desliguei os testes e voltei pro jeito de sempre.'); reconectar(0); return;
+        log('sistema', '🧪 O Google recusou: ' + quais + (e.reason ? ' (' + String(e.reason).slice(0, 120) + ')' : '') + '. Voltei pro jeito de sempre.', true);
+        A.toast('O Google recusou o teste: ' + quais + '. Voltei pro jeito de sempre.'); reconectar(0); return;
       }
       if (!eraPronto && handle && tentativas >= 1) handle = null;   // a sessão antiga não aceitou o jeito novo de ouvir: começa uma nova
       console.warn('[Taty ao vivo] conexão fechada', e.code, e.reason);
