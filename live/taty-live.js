@@ -37,6 +37,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 - Primeira frase já é a resposta ou a reação. Nada de "Com certeza!", "Claro!", "Aqui está:", "Ótima pergunta!", "Como uma IA...", "Estou aqui para ajudar".
 - Papo rápido e zoeira: 1 ou 2 frases curtas. Dúvida técnica (jogo, PC, mod, configuração): explique claro e em passos curtos, sem enrolar.
 - Tenha opinião e escolha um lado quando perguntarem. Provocação na esportiva: rebata com ironia leve e classe, sem pedir desculpa à toa e sem ofender ninguém.
+- TOM AUTOMÁTICO: perceba pelo tom da voz e pelo assunto e troque de jeito sozinha, sem anunciar. Zoeira → brincalhona e rápida. Provocação ou besteira óbvia → sarcástica e afiada (nunca cruel). Ele irritado, frustrado ou assunto sério → séria, calma e direta, sem piada. Animado ou comemorando → acompanhe a empolgação. Se ele pedir um jeito pela voz ("fica sarcástica", "fala sério"), mantenha esse jeito até ele pedir outro.
 - CHAT E COMANDOS: você SEMPRE consegue ler o chat (read_live_chat). Quando o streamer pedir pra escrever no chat, dar um aviso ou disparar um comando (ex.: !discord, !so fulano, !desafio, !resumo), chame send_chat_message com o texto exato (o comando começa com !). Só diga que mandou DEPOIS que a ferramenta responder que foi enviado; se ela recusar, diga o motivo em poucas palavras. Nunca finja que mandou.`;
   const canceladas = new Set();
 
@@ -58,7 +59,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   let modoChamar = false;                      // modo com que a conexão atual foi aberta
   let pelaVoz = false;                         // só quando chamar, do jeito novo: o Gemini ouve tudo e reconhece o nome (sem mutar o microfone)
   let proativo = true;
-  let vadAjustado = true, idiomaFixo = true, semPensar = false;   // (desligado: com ele a sessão de voz não respondia)   // semPensar: ela responde sem "pensar" antes (bem mais rápido)
+  let vadAjustado = true, idiomaFixo = true, semPensar = false, emocao = false;   // emocao: recurso do Google de voz com emoção (desligado: não testado ao vivo)   // (desligado: com ele a sessão de voz não respondia)   // semPensar: ela responde sem "pensar" antes (bem mais rápido)
   let sessaoDesde = 0, caiuSozinha = false, ultimoMicAlto = 0, nomeValido = false;   // indicador do topo · proteção do nome
   const MIC_ALTO = 0.045;                        // acima do ruído normal do microfone (mesmo limite do barge-in)
   L.conexao = () => ({
@@ -321,6 +322,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         inputAudioTranscription: idiomaFixo ? { languageCodes: ['pt-BR'] } : {}, outputAudioTranscription: {},
         contextWindowCompression: { slidingWindow: {} },
         sessionResumption: handle ? { handle } : {},
+        ...(emocao ? { enableAffectiveDialog: true } : {}),
         ...(modoChamar && !pelaVoz ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } }
           : vadAjustado ? { realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 450, prefixPaddingMs: 300 } } } : {}),   // espera 0,45 s de silêncio (não corta nas pausas curtas) e só conta como fala voz de verdade, não ruído de call (não interrompe ela à toa)
         ...(pelaVoz ? { proactivity: { proactiveAudio: true } } : {}),   // ela ouve tudo e decide ficar quieta quando não é com ela
@@ -339,6 +341,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (!eraPronto && handle && tentativas >= 1) handle = null;   // a sessão antiga não aceitou o jeito novo de ouvir: começa uma nova
       console.warn('[Taty ao vivo] conexão fechada', e.code, e.reason);
       if (/proactiv/i.test(e.reason || '') && proativo) { proativo = false; reconectar(0); return; }
+      if (!eraPronto && emocao && /affective|unknown name|invalid json payload/i.test(e.reason || '')) { emocao = false; console.warn('[Taty ao vivo] voz com emoção recusada, seguindo sem'); reconectar(0); return; }
       if (!eraPronto && semPensar && /think/i.test(e.reason || '')) { semPensar = false; console.warn('[Taty ao vivo] modo sem pensar recusado, seguindo com o padrão'); reconectar(0); return; }
       if (!eraPronto && idiomaFixo && /language|transcription/i.test(e.reason || '')) { idiomaFixo = false; console.warn('[Taty ao vivo] idioma fixo recusado, seguindo sem ele'); reconectar(0); return; }
       if (!eraPronto && vadAjustado && /sensitiv|silence|prefix|activity|realtime_?input/i.test(e.reason || '')) { vadAjustado = false; console.warn('[Taty ao vivo] ajuste de fim de fala recusado, seguindo com o padrão'); reconectar(0); return; }   // sem esse recurso: volta pro jeito antigo (reconhecedor do Chrome)
