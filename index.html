@@ -1318,7 +1318,7 @@ $('autoList').addEventListener('input', (e) => { const i = e.target.dataset.ai; 
 $('autoList').addEventListener('click', (e) => { const i = e.target.dataset.ra; if (i === undefined) return; P.mensagens.automaticas.splice(+i, 1); listaAuto(); sujo(); });
 $('btnAddAuto').onclick = () => { P.mensagens.automaticas.push({ texto: '', min: 20 }); listaAuto(); sujo(); [...$('autoList').querySelectorAll('.auto input')].at(-2)?.focus(); };
 // ---------- áudio deste aparelho (salvo só aqui) ----------
-const AUD_PAD = { mic: '', escuta: false, auto: true, bipe: true, eco: true, chamar: 'taty, tati, tatiana, tate', fim: 'era só isso\né só isso\nsó isso por enquanto\npor enquanto é isso\ntchau\nvaleu taty\nfalou taty\naté mais\npode descansar', espera: 60, aqui: false, saida: '', vol: 100 };
+const AUD_PAD = { mic: '', escuta: false, auto: true, bipe: true, eco: true, chamar: 'thalita, talita, taty, tati, tatiana, tate', fim: 'era só isso\né só isso\nsó isso por enquanto\npor enquanto é isso\ntchau\nvaleu taty\nfalou taty\naté mais\npode descansar', espera: 60, aqui: false, saida: '', vol: 100 };
 let AUD = { ...AUD_PAD };
 try { AUD = { ...AUD_PAD, ...JSON.parse(localStorage.getItem('taty_audio') || '{}') }; } catch (_) {}
 function salvarAud() { try { localStorage.setItem('taty_audio', JSON.stringify(AUD)); } catch (_) {} }
@@ -1475,7 +1475,7 @@ function micVisual(m) {
     : !maos ? 'Ouvindo…' : conversando ? 'Conversando · diga “tchau” para encerrar' : 'Escutando · chame “Taty”';
 }
 if (!SR) { $('btnMic').disabled = true; $('micTxt').textContent = 'Use o Chrome ou o Edge para falar'; $('maos').disabled = true; }
-const NOMES_TATY = ['taty', 'tati', 'tathy', 'tatie', 'tatty', 'tatti', 'tate', 'tathi', 'tadi', 'tatiana'];
+const NOMES_TATY = ['taty', 'tati', 'tathy', 'tatie', 'tatty', 'tatti', 'tate', 'tathi', 'tadi', 'tatiana', 'thalita', 'talita', 'thalyta', 'talyta'];
 function idxChamar(pal) {
   const ch = [...new Set([...listaChamar(), ...NOMES_TATY, ...String((EST && EST.palavras) || '').split(',').map((x) => limpo(x).trim()).filter(Boolean)])];
   for (let i = 0; i < pal.length; i++) { const w = palavra(pal[i]); if (w && (ch.includes(w) || (i + 1 < pal.length && (ch.includes(w + ' ' + palavra(pal[i + 1])) || ch.includes(w + palavra(pal[i + 1])))))) return i; }

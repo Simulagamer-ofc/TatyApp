@@ -27,7 +27,7 @@
   const CHAMAR = `
 
 MODO "SÓ QUANDO CHAMAR" (agora)
-- Você ouve tudo o que o streamer fala, mas SÓ responde quando ele te chamar pelo nome ("Taty", "Tati") ou quando ele estiver claramente continuando a conversa com você logo depois da sua resposta.
+- Você ouve tudo o que o streamer fala, mas SÓ responde quando ele te chamar pelo nome ("Thalita" ou o apelido "Taty") ou quando ele estiver claramente continuando a conversa com você logo depois da sua resposta.
 - Se ele estiver falando com o chat, com amigos, sozinho, lendo algo, cantando ou jogando, fique em SILÊNCIO TOTAL: não diga nada, nem "hum", nem "tô aqui".
 - Na dúvida se foi com você, fique quieta.
 - Exceção: mensagens "[EVENTO ...]" e "[CHAT ... chamou você]" são sempre com você: responda.
@@ -45,7 +45,8 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   // ---------- MODO "SÓ QUANDO CHAMAR" (trava real, antes do Gemini) ----------
   // Ligado: o áudio do microfone NÃO vai pro Gemini. O reconhecimento de voz do Chrome escuta aqui no PC;
   // só quando a frase tem o nome da Taty o áudio daquela frase é enviado. Frase sem o nome é descartada aqui.
-  const NOMES = ['taty', 'tati', 'tathy', 'tatie', 'tatty', 'tatti', 'tate', 'tathi', 'tadi', 'tatiana', 'tarte', 'tache', 'tatche', 'tachi', 'tatchi', 'tady', 'thati', 'thaty'];
+  const NOMES = ['taty', 'tati', 'tathy', 'tatie', 'tatty', 'tatti', 'tate', 'tathi', 'tadi', 'tatiana', 'tarte', 'tache', 'tatche', 'tachi', 'tatchi', 'tady', 'thati', 'thaty',
+    'thalita', 'talita', 'thalyta', 'talyta', 'tallita', 'thalitta', 'talitta', 'thalitah', 'talitha'];   // nome novo: Thalita (Taty virou apelido)
   const normaliza = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   function idxNome(texto) {
     const e = A.est() || {}, extra = String(e.palavras || '').split(',').map(normaliza).filter(Boolean);
@@ -75,6 +76,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   // tema da live (o streamer escreve no painel): vai junto com o contexto, sem ele precisar repetir
   const temaLive = () => { try { return (localStorage.getItem('tatyTema') || '').trim().slice(0, 300); } catch (_) { return ''; } };
   L.temaMudou = () => { if (L.ativo && pronto) setTimeout(injetarContexto, 300); };    // fim de fala mais paciente e transcrição em pt-BR (se o Google recusar algum, reconecta sem ele)
+  const NOME = `SEU NOME: Thalita. "Taty" é o seu apelido (onde as instruções dizem Taty, é você). Atenda quando chamarem "Thalita" ou "Taty". Se perguntarem seu nome, diga Thalita (e que pode chamar de Taty).\n\n`;
   const IDIOMA = `IDIOMA (regra nº 1): o streamer e as pessoas da call falam EXCLUSIVAMENTE português do Brasil (pt-BR). Interprete qualquer fala, sotaque ou ruído como pt-BR e responda sempre em pt-BR. Nunca escreva nem fale tokens internos ou marcações como <ctrl…>.\n\n`;
   const limparCtrl = (t) => String(t || '').replace(/<\s*ctrl\s*\d+\s*>/gi, '').replace(/<\/?(?:ctrl|eos|bos|pad)[^>]*>/gi, '');                         // o Google aceita ela decidir ficar quieta? (se recusar, volta pro jeito antigo)
   let turnoMudo = false;                       // ela tentou responder sem ser chamada: essa resposta não sai
@@ -120,7 +122,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   // fim de papo: "era só isso", "só aquilo", "por enquanto é só", "pode descansar", "tchau"
   function ehFim(t) {
     const x = normaliza(t).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
-    return /\bera so (isso|aquilo)\b|\be so (isso|aquilo)( mesmo)?( por (enquanto|hoje|agora))?( (valeu|obrigad[oa]|brigad[oa]|taty|tati|ta|ok|pessoal|galera))*$|\be so (isso|aquilo) que eu queria\b|(^| )(ta |ok |beleza )?so (isso|aquilo)( mesmo)?( valeu| obrigad[oa]| brigad[oa])?$|\bpor (enquanto|hoje|agora) (e|eh|era) so\b|\bpode descansar\b|\b(tchau|xau)\b|\b(valeu|falou) (taty|tati|tatiana)$|\bate (mais|depois|logo)( (taty|tati))?$/.test(x);
+    return /\bera so (isso|aquilo)\b|\be so (isso|aquilo)( mesmo)?( por (enquanto|hoje|agora))?( (valeu|obrigad[oa]|brigad[oa]|taty|tati|ta|ok|pessoal|galera))*$|\be so (isso|aquilo) que eu queria\b|(^| )(ta |ok |beleza )?so (isso|aquilo)( mesmo)?( valeu| obrigad[oa]| brigad[oa])?$|\bpor (enquanto|hoje|agora) (e|eh|era) so\b|\bpode descansar\b|\b(tchau|xau)\b|\b(valeu|falou) (taty|tati|tatiana|thalita|talita)$|\bate (mais|depois|logo)( (taty|tati|thalita|talita))?$/.test(x);
   }
   // avisa o servidor: daqui pra frente, só quando chamar "Taty"
   function pedirSoChamar() { api({ acao: 'escuta', on: 1, quem: 'voz' }).then((j) => { if (j && j.estado) A.aplicarEstado && A.aplicarEstado(j.estado); }).catch(() => {}); }
@@ -322,7 +324,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       meu.send(JSON.stringify({ setup: {
         model: 'models/' + modelo,
         generationConfig: { responseModalities: ['AUDIO'], ...(semPensar ? { thinkingConfig: { thinkingBudget: 0 } } : {}), speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: setup.voz } } } },
-        systemInstruction: { parts: [{ text: IDIOMA + setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') + (temaLive() ? '\n\nTEMA DA LIVE DE HOJE (o streamer escreveu): ' + temaLive() : '') }], role: 'user' },
+        systemInstruction: { parts: [{ text: IDIOMA + NOME + setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') + (temaLive() ? '\n\nTEMA DA LIVE DE HOJE (o streamer escreveu): ' + temaLive() : '') }], role: 'user' },
         tools: setup.ferramentas,
         inputAudioTranscription: idiomaFixo ? { languageCodes: ['pt-BR'] } : {}, outputAudioTranscription: {},
         contextWindowCompression: { slidingWindow: {} },
@@ -566,7 +568,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (cmd) texto = cmd[2].trim(); else if (texto.startsWith('!')) return;
     if (texto.length < 2) return;
     const s = sa(texto), agora = Date.now(), k = plat + ':' + String(r.autor).toLowerCase();
-    if (cmd || /\b(taty|tati|tatiana)\b/.test(s)) {
+    if (cmd || /\b(taty|tati|tatiana|thalita|talita|thalyta|talyta)\b/.test(s)) {
       if (agora - (porAutor.get(k) || 0) < 15000) return;
       porAutor.set(k, agora);
       return enfileirar({ plat, autor: r.autor, texto, chamou: true, em: agora });
