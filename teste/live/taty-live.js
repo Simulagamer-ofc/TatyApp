@@ -84,6 +84,110 @@
   };
   L.ultimoLink = () => ultimoLink;
 
+  // ===== OBS PELA VOZ (obs-websocket 5, no PC; não gasta crédito) =====
+  const OBS = { ws: null, ok: false, pend: new Map(), n: 0, erro: '' };
+  const obsCfg = () => ({ url: ler('tatyObsUrl') || 'ws://127.0.0.1:4455', senha: ler('tatyObsSenha') });
+  async function sha256b64(t) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return btoa(String.fromCharCode(...new Uint8Array(h))); }
+  L.obsConectar = () => new Promise((res) => {
+    try { OBS.ws && OBS.ws.close(); } catch (_) {}
+    OBS.ok = false; OBS.erro = '';
+    const c = obsCfg(); let w; try { w = new WebSocket(c.url, 'obswebsocket.json'); } catch (_) { OBS.erro = 'Endereço do OBS inválido.'; return res(false); }
+    OBS.ws = w; const t = setTimeout(() => { OBS.erro = OBS.erro || 'O OBS não respondeu. Confira se ele está aberto e com o WebSocket ligado (Ferramentas → Configurações do servidor WebSocket).'; try { w.close(); } catch (_) {} res(false); }, 6000);
+    w.onmessage = async (e) => {
+      let m; try { m = JSON.parse(e.data); } catch (_) { return; }
+      if (m.op === 0) { const d = { rpcVersion: 1, eventSubscriptions: 0 }; const au = m.d && m.d.authentication; if (au) { if (!c.senha) { OBS.erro = 'O OBS pede senha: coloque a senha do WebSocket no painel.'; } d.authentication = await sha256b64((await sha256b64(c.senha + au.salt)) + au.challenge); } w.send(JSON.stringify({ op: 1, d })); }
+      else if (m.op === 2) { OBS.ok = true; clearTimeout(t); log('sistema', '🎬 OBS conectado', true); res(true); }
+      else if (m.op === 7) { const p = OBS.pend.get(m.d.requestId); if (p) { OBS.pend.delete(m.d.requestId); p(m.d); } }
+    };
+    w.onclose = (e) => { if (OBS.ws !== w) return; if (!OBS.ok && e.code === 4009) OBS.erro = 'Senha do OBS errada.'; OBS.ok = false; clearTimeout(t); res(false); };
+    w.onerror = () => {};
+  });
+  L.obsEstado = () => ({ ok: OBS.ok, erro: OBS.erro });
+  function obsPedir(tipo, dados) { return new Promise((res) => { if (!OBS.ok || !OBS.ws || OBS.ws.readyState !== 1) return res(null); const id = 'r' + (++OBS.n); OBS.pend.set(id, res); OBS.ws.send(JSON.stringify({ op: 6, d: { requestType: tipo, requestId: id, requestData: dados || {} } })); setTimeout(() => { if (OBS.pend.has(id)) { OBS.pend.delete(id); res(null); } }, 5000); }); }
+  const nrm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  function melhorNome(lista, pedido) { const p = nrm(pedido); if (!p) return ''; return lista.find((x) => nrm(x) === p) || lista.find((x) => nrm(x).includes(p)) || lista.find((x) => p.split(' ').every((w) => nrm(x).includes(w))) || lista.find((x) => p.includes(nrm(x)) && nrm(x).length > 2) || ''; }
+  async function obsAcao(a) {
+    if (!OBS.ok) { await L.obsConectar(); if (!OBS.ok) return { ok: false, error: OBS.erro || 'OBS não conectado. Conecte no painel (🎬 OBS).' }; }
+    const acao = String(a.action || ''), nome = String(a.name || '');
+    const resp = (r, extra) => r && r.requestStatus && r.requestStatus.result ? { ok: true, ...extra } : { ok: false, error: (r && r.requestStatus && r.requestStatus.comment) || 'O OBS não aceitou.' };
+    if (acao === 'scenes' || acao === 'switch_scene') {
+      const r = await obsPedir('GetSceneList'); const cenas = ((r && r.responseData && r.responseData.scenes) || []).map((x) => x.sceneName).reverse();
+      if (acao === 'scenes') return { ok: true, cenas, atual: r && r.responseData && r.responseData.currentProgramSceneName };
+      const alvo = melhorNome(cenas, nome); if (!alvo) return { ok: false, error: 'Não achei essa cena. Cenas: ' + cenas.join(', ') };
+      return resp(await obsPedir('SetCurrentProgramScene', { sceneName: alvo }), { cena: alvo });
+    }
+    if (['mute', 'unmute', 'toggle_mute', 'audio'].includes(acao)) {
+      const r = await obsPedir('GetInputList'); const fontes = ((r && r.responseData && r.responseData.inputs) || []).map((x) => x.inputName);
+      if (acao === 'audio') return { ok: true, fontes };
+      const sp = await obsPedir('GetSpecialInputs'); const esp = (sp && sp.responseData) || {};
+      const apelido = { mic: esp.mic1, microfone: esp.mic1, desktop: esp.desktop1, jogo: esp.desktop1, game: esp.desktop1, som: esp.desktop1, pc: esp.desktop1 }[nrm(nome)];
+      const alvo = (apelido && fontes.includes(apelido) && apelido) || melhorNome(fontes, nome); if (!alvo) return { ok: false, error: 'Não achei essa fonte de áudio. Fontes: ' + fontes.join(', ') };
+      if (acao === 'toggle_mute') return resp(await obsPedir('ToggleInputMute', { inputName: alvo }), { fonte: alvo });
+      return resp(await obsPedir('SetInputMute', { inputName: alvo, inputMute: acao === 'mute' }), { fonte: alvo, mudo: acao === 'mute' });
+    }
+    if (acao === 'save_replay') return resp(await obsPedir('SaveReplayBuffer'), { replay: 'salvo' });
+    if (acao === 'start_recording') return resp(await obsPedir('StartRecord'), { gravando: true });
+    if (acao === 'stop_recording') return resp(await obsPedir('StopRecord'), { gravando: false });
+    return { ok: false, error: 'Ação desconhecida.' };
+  }
+  const FERR_OBS = { name: 'obs_control', description: 'Controla o OBS do streamer (só quando ELE pedir): trocar de cena, mutar/desmutar áudio (jogo, microfone ou fonte pelo nome), salvar replay, gravar. Use action=scenes ou audio pra ver os nomes.', parameters: { type: 'OBJECT', properties: { action: { type: 'STRING', enum: ['scenes', 'switch_scene', 'audio', 'mute', 'unmute', 'toggle_mute', 'save_replay', 'start_recording', 'stop_recording'] }, name: { type: 'STRING', description: 'Nome da cena ou da fonte de áudio (pode ser aproximado; "jogo"/"desktop" e "mic" também valem).' } }, required: ['action'] } };
+
+  // ===== LEMBRETES PELA VOZ (no navegador; não gasta crédito até a hora de falar) =====
+  const LEMB = { lista: [], n: 0 };
+  function lembreteDisparar(l) {
+    if (!L.ativo) return;
+    if (l.chat) escreverNoChat('ambas', l.chat).catch(() => {});
+    if (l.texto) aoEvento({ tipo: 'lembrete', em: Date.now(), prioridade: 2, rotulo: '⏰ lembrete: ' + l.texto, texto: '[EVENTO LEMBRETE] Lembre o streamer agora, em uma frase curta e natural: ' + l.texto + '. Não continue o assunto anterior.' });
+    if (l.repetir) l.quando = Date.now() + l.min * 60000; else LEMB.lista = LEMB.lista.filter((x) => x !== l);
+  }
+  setInterval(() => { const ag = Date.now(); for (const l of LEMB.lista.slice()) if (ag >= l.quando) lembreteDisparar(l); }, 5000);
+  L.lembretes = () => LEMB.lista.map((l) => ({ id: l.id, texto: l.texto, chat: l.chat, em_min: Math.max(0, Math.round((l.quando - Date.now()) / 60000)), repetir: l.repetir }));
+  L.lembreteAgora = (id) => { const l = LEMB.lista.find((x) => x.id === id); if (l) l.quando = 0; };   // usado pelos testes
+  const FERR_LEMB = [
+    { name: 'set_reminder', description: 'Cria um lembrete pro streamer (só quando ele pedir): daqui a X minutos você fala o lembrete; pode repetir e/ou mandar uma mensagem no chat (ex.: divulgar o Discord a cada 20 min).', parameters: { type: 'OBJECT', properties: { minutes: { type: 'INTEGER', description: 'Daqui a quantos minutos (1 a 240).' }, text: { type: 'STRING', description: 'O que lembrar em voz (pode ficar vazio se for só mensagem no chat).' }, repeat: { type: 'BOOLEAN', description: 'Repetir a cada X minutos.' }, chat_message: { type: 'STRING', description: 'Mensagem pra mandar no chat na hora (opcional).' } }, required: ['minutes'] } },
+    { name: 'list_reminders', description: 'Lista os lembretes ativos.', parameters: { type: 'OBJECT', properties: {} } },
+    { name: 'cancel_reminders', description: 'Cancela um lembrete (pelo id) ou todos (id="todos").', parameters: { type: 'OBJECT', properties: { id: { type: 'STRING' } }, required: ['id'] } },
+  ];
+  const FERR_TITULO = { name: 'update_stream_info', description: 'Troca o título e/ou o jogo (categoria) da live na Twitch. Só quando o streamer pedir claramente; antes, repita em voz o que vai trocar.', parameters: { type: 'OBJECT', properties: { title: { type: 'STRING' }, game: { type: 'STRING' } } } };
+  const FERR_EXTRA = { functionDeclarations: [FERR_OBS, ...FERR_LEMB, FERR_TITULO] };
+
+  // ===== AVISO DE ANÚNCIO DA TWITCH (1 min antes) =====
+  const ADS = { prox: 0, avisado: 0, falhou: 0 };
+  async function conferirAnuncio() {
+    if (!L.ativo || ler('tatyAvisoAds') === '0' || Date.now() - ADS.falhou < 30 * 60000) return;
+    const j = await api({ acao: 'anuncio' }).catch(() => null);
+    if (!j || !j.ok) { ADS.falhou = Date.now(); if (j && j.reconectar) log('sistema', '📺 aviso de anúncio: ' + j.erro, true); return; }
+    ADS.prox = j.proximo ? new Date(j.proximo).getTime() : 0; ADS.duracao = j.duracao;
+  }
+  setInterval(() => {
+    const ag = Date.now();
+    if (L.ativo && ag - (ADS.ultimaConsulta || 0) > 120000) { ADS.ultimaConsulta = ag; conferirAnuncio(); }
+    if (L.ativo && ADS.prox && ADS.prox - ag < 65000 && ADS.prox - ag > 0 && ADS.avisado !== ADS.prox) {
+      ADS.avisado = ADS.prox;
+      aoEvento({ tipo: 'anuncio', em: ag, prioridade: 1, rotulo: '📺 anúncio da Twitch em 1 minuto', texto: '[EVENTO ANUNCIO] Daqui a 1 minuto entra o intervalo comercial da Twitch' + (ADS.duracao ? ' (' + ADS.duracao + ' segundos)' : '') + '. Avise o streamer e o chat agora, em uma frase curta e divertida (tipo: hora de pegar uma água). Não continue o assunto anterior.' });
+    }
+  }, 5000);
+  L.anuncioEm = (ms) => { ADS.prox = Date.now() + ms; ADS.ultimaConsulta = Date.now(); };   // usado pelos testes
+
+  // ===== BOAS-VINDAS a quem manda a PRIMEIRA mensagem no chat da Twitch (leitura sem conta) =====
+  const BOAS = { ws: null, canal: '', vistos: new Set() };
+  function boasConectar() {
+    try { BOAS.ws && BOAS.ws.close(); } catch (_) {}
+    BOAS.ws = null; const canal = (ler('tatyCanalTwitch') || 'simulagamer').toLowerCase();
+    if (ler('tatyBoasVindas') === '0' || !L.ativo) return;
+    const w = new WebSocket('wss://irc-ws.chat.twitch.tv:443'); BOAS.ws = w; BOAS.canal = canal;
+    w.onopen = () => { w.send('CAP REQ :twitch.tv/tags'); w.send('PASS SCHMOOPIIE'); w.send('NICK justinfan' + (10000 + Math.floor(Math.random() * 80000))); w.send('JOIN #' + canal); };
+    w.onmessage = (e) => { for (const ln of String(e.data).split('\r\n')) {
+      if (ln.startsWith('PING')) { w.send('PONG :tmi.twitch.tv'); continue; }
+      const m = ln.match(/^@(\S+) :([^!]+)!\S+ PRIVMSG #\S+ :(.*)$/); if (!m || !/(?:^|;)first-msg=1(?:;|$)/.test(m[1])) continue;
+      const nome = (m[1].match(/(?:^|;)display-name=([^;]*)/) || [])[1] || m[2];
+      if (BOAS.vistos.has(nome)) continue; BOAS.vistos.add(nome);
+      aoEvento({ tipo: 'primeira_mensagem', em: Date.now(), prioridade: 2, rotulo: '👋 primeira mensagem de ' + nome, texto: '[EVENTO PRIMEIRA_MENSAGEM] ' + nome + ' mandou a PRIMEIRA mensagem no chat da Twitch: "' + m[3].slice(0, 140) + '". Dê boas-vindas curtas e calorosas chamando pelo nome. Não continue o assunto anterior.' });
+    } };
+    w.onclose = () => { if (BOAS.ws === w && L.ativo) setTimeout(() => { if (BOAS.ws === w) boasConectar(); }, 5000); };
+  }
+  L.boasConectar = boasConectar;
+
   // ===== ASSISTIR UMA TELA (o streamer compartilha uma janela/aba; vai 1 imagem por segundo) =====
   const VER = { stream: null, video: null, canvas: null, timer: 0, enviadas: 0, desde: 0, ultimoComent: 0, comentarios: 0 };
   // comentar sozinha: de tempos em tempos (escolhido no painel) ela olha a tela e comenta SE tiver algo legal; se não, fica quieta
@@ -459,7 +563,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     novoAtivo = ''; testesOff = false;
     let escolhido = ''; try { escolhido = localStorage.getItem('tatyModelo') || ''; } catch (_) {}
     if (L.MODELOS_NOVOS.includes(escolhido)) { setup.modelos = [escolhido, ...setup.modelos]; novoAtivo = escolhido; }
-    L.ativo = true; botao(); manterTela();
+    L.ativo = true; botao(); manterTela(); setTimeout(boasConectar, 1500); if (ler('tatyObsSenha') || ler('tatyObsUrl')) L.obsConectar();
     if (A.ouvindo()) A.pararRec();   // a escuta antiga sai de cena
     cursor = A.ultimoChat();
     ultimoFeed = 0;
@@ -479,7 +583,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         model: 'models/' + modelo,
         generationConfig: { responseModalities: ['AUDIO'], ...(semPensar ? { thinkingConfig: { thinkingBudget: 0 } } : {}), speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: teste().voz || setup.voz } } } },
         systemInstruction: { parts: [{ text: IDIOMA + NOME + setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') + (temaLive() ? '\n\nTEMA DA LIVE DE HOJE (o streamer escreveu): ' + temaLive() : '') }], role: 'user' },
-        tools: [...setup.ferramentas, FERR_LINK, ...(teste().busca ? [{ googleSearch: {} }] : []), ...(teste().outra ? [FERR_OUTRA] : [])],
+        tools: [...setup.ferramentas, FERR_LINK, FERR_EXTRA, ...(teste().busca ? [{ googleSearch: {} }] : []), ...(teste().outra ? [FERR_OUTRA] : [])],
         inputAudioTranscription: idiomaFixo ? { languageCodes: ['pt-BR'] } : {}, outputAudioTranscription: {},
         contextWindowCompression: memoriaCurta ? { triggerTokens: 40000, slidingWindow: { targetTokens: 20000 } } : { slidingWindow: {} },   // economia: não carrega o papo de horas atrás em cada resposta
         sessionResumption: handle ? { handle } : {},
@@ -667,6 +771,21 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       const j = await Promise.race([api({ acao: 'search_web', q }), new Promise((r) => setTimeout(() => r({ ok: false, erro: 'A busca demorou demais. Diga que não conseguiu ver agora.' }), 9000))]).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor agora.' }));
       return j && j.ok ? { ok: true, resultado: j.resultado } : { ok: false, error: (j && (j.erro || j.error)) || 'A busca falhou agora.' };
     }
+    if (nome === 'obs_control') { const r = await obsAcao(a); log('sistema', '🎬 OBS: ' + (a.action || '') + (a.name ? ' ' + a.name : '') + (r.ok ? ' ✓' : ' ✗ ' + (r.error || '')), true); return r; }
+    if (nome === 'set_reminder') {
+      const min = Math.max(1, Math.min(240, Math.round(Number(a.minutes) || 0))); if (!a.minutes) return { ok: false, error: 'Diga em quantos minutos.' };
+      const l = { id: 'L' + (++LEMB.n), texto: String(a.text || '').slice(0, 200), chat: String(a.chat_message || '').slice(0, 300), min, repetir: !!a.repeat, quando: Date.now() + min * 60000 };
+      if (!l.texto && !l.chat) return { ok: false, error: 'Diga o que lembrar ou a mensagem do chat.' };
+      LEMB.lista.push(l); log('sistema', '⏰ lembrete em ' + min + ' min' + (l.repetir ? ' (repete)' : '') + ': ' + (l.texto || l.chat), true);
+      return { ok: true, id: l.id, em_minutos: min, repetir: l.repetir };
+    }
+    if (nome === 'list_reminders') return { ok: true, lembretes: L.lembretes() };
+    if (nome === 'cancel_reminders') { const id = String(a.id || ''); const antes = LEMB.lista.length; LEMB.lista = /^todos|all$/i.test(id) ? [] : LEMB.lista.filter((x) => x.id !== id); log('sistema', '⏰ lembrete cancelado', true); return { ok: true, cancelados: antes - LEMB.lista.length }; }
+    if (nome === 'update_stream_info') {
+      const j = await api({ acao: 'canal_editar', titulo: String(a.title || '').slice(0, 140), jogo: String(a.game || '').slice(0, 80) }).catch(() => null);
+      if (j && j.ok) { log('sistema', '📝 live: ' + [j.titulo && 'título "' + j.titulo + '"', j.jogo && 'jogo ' + j.jogo].filter(Boolean).join(' · '), true); const { ok, ...r } = j; return { ok: true, ...r }; }
+      return { ok: false, error: (j && (j.erro || j.error)) || 'Não consegui trocar agora.' };
+    }
     if (nome === 'read_link') {
       const link = String(a.url || ultimoLink || '').trim();
       if (!link) return { ok: false, error: 'O streamer ainda não mandou nenhum link. Peça pra ele colar no campo "Link pra Thalita" do painel.' };
@@ -784,6 +903,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     while (filaEventos.length > 6) filaEventos.pop();   // rajada enorme: fica com os mais importantes
   }
   function linhaEvento(ev) {
+    if (ev.texto) return ev.texto;   // avisos prontos (lembrete, anúncio, primeira mensagem)
     const F = window.TatyEventos && window.TatyEventos.frase ? window.TatyEventos.frase(ev) : ev.nome + ' ' + ev.tipo;
     const msg = String(ev.mensagem || '').replace(/\b[A-Za-z]+\d+\b/g, '').replace(/\s{2,}/g, ' ').trim();
     return `[EVENTO ${String(ev.tipo).toUpperCase()}${ev.teste ? ' · TESTE' : ''}] ${F}.${msg && ev.tipo !== 'resgate' ? ` Mensagem: "${msg.slice(0, 160)}".` : ''} (Alerta da live.) Agradeça agora, em uma frase curta e animada, chamando pelo nome. É um alerta novo: não continue o assunto anterior.`;
@@ -807,7 +927,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       const ev = filaEventos.shift();
       ultimoEventoFalado = agora; falaAte = agora + 1500;
       ws.send(JSON.stringify({ realtimeInput: { text: linhaEvento(ev) } }));
-      log('chat', '🎉 ' + (window.TatyEventos && window.TatyEventos.frase ? window.TatyEventos.frase(ev) : ev.tipo), true); fecharLinha();
+      log('chat', ev.rotulo || ('🎉 ' + (window.TatyEventos && window.TatyEventos.frase ? window.TatyEventos.frase(ev) : ev.tipo)), true); fecharLinha();
       return;   // um por vez: o chat espera a próxima volta
     }
     for (let i = filaChat.length - 1; i >= 0; i--) if (agora - filaChat[i].em > (filaChat[i].chamou ? 60000 : 30000)) filaChat.splice(i, 1);
@@ -834,6 +954,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   // ---------- desligar ----------
   function desligar() {
     clearTimeout(vigia); vigia = 0; faltas = 0; soltarTela(); if (VER.stream) pararVer('desligou');
+    { const w = BOAS.ws; BOAS.ws = null; try { w && w.close(); } catch (_) {} }
     if (ECON.enviados + ECON.poupados > 250) log('sistema', '💰 economia desta vez: ' + Math.round(100 * ECON.poupados / (ECON.enviados + ECON.poupados)) + '% do áudio era silêncio e não foi cobrado', true);
     ECON.enviados = 0; ECON.poupados = 0; ECON.enviando = false; ECON.pre = [];
     if (!L.ativo) return;

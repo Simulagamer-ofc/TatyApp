@@ -320,6 +320,17 @@ body.emerg #faixa{display:flex}
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer" title="O silêncio também é cobrado pelo Google: com isto ligado, só vai áudio quando tem voz"><input type="checkbox" id="liveEconomia" style="width:auto"> 💰 Economia (não mandar silêncio)</label>
       </div>
       <div class="row" style="align-items:center;margin:6px 0 0;gap:8px;flex-wrap:wrap">
+        <span class="muted" style="white-space:nowrap">🎬 OBS:</span>
+        <input id="obsUrl" placeholder="ws://127.0.0.1:4455" style="flex:1 1 150px;width:auto">
+        <input id="obsSenha" type="password" placeholder="senha do WebSocket do OBS" autocomplete="off" style="flex:1 1 150px;width:auto">
+        <button id="btnObs" type="button">Conectar OBS</button>
+        <span id="obsSt" class="muted">desligado</span>
+      </div>
+      <div class="row" style="align-items:center;margin:6px 0 0;gap:14px;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="avisoAds" style="width:auto"> 📺 Avisar 1 min antes do anúncio da Twitch</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="boasVindas" style="width:auto"> 👋 Boas-vindas a quem escreve pela 1ª vez</label>
+      </div>
+      <div class="row" style="align-items:center;margin:6px 0 0;gap:8px;flex-wrap:wrap">
         <label for="linkTaty" class="muted" style="white-space:nowrap">🔗 Link pra Thalita:</label>
         <input id="linkTaty" placeholder="cole um link (site, notícia, YouTube, Twitch)" style="flex:1 1 200px;width:auto">
         <button id="btnLink" type="button">Mandar</button>
@@ -1973,6 +1984,11 @@ if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getI
   busca.addEventListener('change', () => { try { localStorage.setItem('tatyBusca', busca.checked ? '1' : ''); } catch (_) {} aviso(); });
   emo.addEventListener('change', () => { try { localStorage.setItem('tatyEmocao', emo.checked ? '1' : ''); } catch (_) {} aviso(); });
   // outra live (chat) e assistir tela — só na versão de teste
+  // OBS, anúncio e boas-vindas — guardados só neste PC
+  const obsUrl = $e('obsUrl'), obsSenha = $e('obsSenha'), obsSt = $e('obsSt');
+  try { obsUrl.value = localStorage.getItem('tatyObsUrl') || 'ws://127.0.0.1:4455'; obsSenha.value = localStorage.getItem('tatyObsSenha') || ''; } catch (_) {}
+  $e('btnObs').addEventListener('click', async () => { try { localStorage.setItem('tatyObsUrl', obsUrl.value.trim()); localStorage.setItem('tatyObsSenha', obsSenha.value); } catch (_) {} obsSt.textContent = 'conectando…'; const ok = await TatyLive.obsConectar(); obsSt.textContent = ok ? '✅ conectado' : '❌ ' + (TatyLive.obsEstado().erro || 'não conectou'); });
+  for (const [id, k] of [['avisoAds', 'tatyAvisoAds'], ['boasVindas', 'tatyBoasVindas']]) { const c = $e(id); try { c.checked = localStorage.getItem(k) !== '0'; } catch (_) {} c.addEventListener('change', () => { try { localStorage.setItem(k, c.checked ? '1' : '0'); } catch (_) {} if (k === 'tatyBoasVindas' && TatyLive.ativo) TatyLive.boasConectar(); }); }
   const linkIn = $e('linkTaty');
   const mandarLink = () => { if (!window.TatyLive) return; const r = TatyLive.mandarLink(linkIn.value); if (!r.ok) { TatyApp.toast(r.erro); return; } linkIn.value = ''; TatyApp.toast('Link enviado. Pergunte: "Thalita, olha esse link que te mandei".'); };
   $e('btnLink').addEventListener('click', mandarLink); linkIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') mandarLink(); });
