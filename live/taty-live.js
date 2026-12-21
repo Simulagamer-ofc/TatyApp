@@ -322,7 +322,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         contextWindowCompression: { slidingWindow: {} },
         sessionResumption: handle ? { handle } : {},
         ...(modoChamar && !pelaVoz ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } }
-          : vadAjustado ? { realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 700, prefixPaddingMs: 300 } } } : {}),   // espera 0,7 s de silêncio (não corta nas pausas) e só conta como fala voz de verdade, não ruído de call (não interrompe ela à toa)
+          : vadAjustado ? { realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 550, prefixPaddingMs: 300 } } } : {}),   // espera 0,55 s de silêncio (não corta nas pausas curtas) e só conta como fala voz de verdade, não ruído de call (não interrompe ela à toa)
         ...(pelaVoz ? { proactivity: { proactiveAudio: true } } : {}),   // ela ouve tudo e decide ficar quieta quando não é com ela
       } }));
     };

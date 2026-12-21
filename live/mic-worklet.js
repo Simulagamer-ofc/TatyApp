@@ -26,22 +26,32 @@ class MicProcessor extends AudioWorkletProcessor {
     this.n = 0;
     this.energia = 0;
     this.nEnergia = 0;
+    this.tabela();
+  }
+
+  // Tabela do filtro calculada UMA vez (não faz conta de seno/cosseno durante o áudio):
+  // FASES posições fracionárias × 2·MEIO pontos, já com ganho 1. Cada amostra de saída = 32 multiplicações.
+  tabela() {
+    const FASES = 256, N = 2 * MEIO, fc2 = 2 * this.fc, t = new Float32Array(FASES * N);
+    for (let f = 0; f < FASES; f++) {
+      const frac = f / FASES; let soma = 0;
+      for (let j = 0; j < N; j++) {
+        const x = (j - MEIO + 1) - frac;                         // distância do ponto até a posição desejada
+        const sinc = x === 0 ? fc2 : Math.sin(Math.PI * fc2 * x) / (Math.PI * x);
+        const u = (x + MEIO) / (2 * MEIO);
+        const jan = u <= 0 || u >= 1 ? 0 : 0.42 - 0.5 * Math.cos(2 * Math.PI * u) + 0.08 * Math.cos(4 * Math.PI * u);
+        t[f * N + j] = sinc * jan; soma += sinc * jan;
+      }
+      for (let j = 0; j < N; j++) t[f * N + j] /= soma || 1;
+    }
+    this.FASES = FASES; this.N = N; this.tab = t;
   }
 
   amostra(p) {
-    // filtro centrado na posição fracionária p: soma das entradas vizinhas × sinc com janela
-    const base = Math.floor(p), fc2 = 2 * this.fc;
-    let acc = 0, soma = 0;
-    for (let k = base - MEIO + 1; k <= base + MEIO; k++) {
-      const x = k - p;                                       // distância (pode ser fracionária)
-      const sinc = x === 0 ? fc2 : Math.sin(Math.PI * fc2 * x) / (Math.PI * x);
-      const t = (x + MEIO) / (2 * MEIO);                     // 0..1 dentro da janela
-      const jan = t <= 0 || t >= 1 ? 0 : 0.42 - 0.5 * Math.cos(2 * Math.PI * t) + 0.08 * Math.cos(4 * Math.PI * t);
-      const h = sinc * jan;
-      acc += h * this.hist[k & (this.TAM - 1)];
-      soma += h;
-    }
-    return soma ? acc / soma : 0;                            // ganho 1 (normalizado)
+    const base = Math.floor(p), f = Math.min(this.FASES - 1, Math.round((p - base) * this.FASES)), N = this.N, o = f * N, h = this.hist, m = this.TAM - 1, t = this.tab;
+    let acc = 0, k = base - MEIO + 1;
+    for (let j = 0; j < N; j++, k++) acc += t[o + j] * h[k & m];
+    return acc;
   }
 
   process(inputs) {

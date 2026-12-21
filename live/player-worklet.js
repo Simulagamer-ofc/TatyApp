@@ -11,9 +11,11 @@
  */
 const TAXA_ENTRADA = 24000;
 const CAPACIDADE = TAXA_ENTRADA * 120; // 2 minutos de áudio
-const COLCHAO = TAXA_ENTRADA * 0.12;    // junta 120 ms antes de começar (e depois de um buraco da rede) pra não picotar
-const ESPERA_MAX = 0.15;               // ... mas não espera mais que 150 ms (o fim da frase pode ser curtinho)
-const COLCHAO_MEIO = TAXA_ENTRADA * 0.22, ESPERA_MEIO = 0.3;   // buraco no meio da frase: junta mais antes de voltar, pra não picotar de novo
+// Reserva antes de tocar (não picota quando a voz chega no limite da velocidade da fala).
+// Se engasgar no meio de uma frase, a reserva cresce sozinha (até +0,35 s); frases sem engasgo vão diminuindo de volta.
+const COLCHAO_S = 0.25, ESPERA_S = 0.3;        // começo de frase: junta 250 ms (espera no máximo 300 ms: frase curtinha)
+const COLCHAO_MEIO_S = 0.35, ESPERA_MEIO_S = 0.45;   // buraco no meio da frase: junta mais antes de voltar
+const EXTRA_MAX = 0.35;
 
 class PlayerProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -24,6 +26,8 @@ class PlayerProcessor extends AudioWorkletProcessor {
     this.passo = TAXA_ENTRADA / sampleRate;
     this.tocando = false;
     this.esperandoDesde = -1;  // tempo (s) em que chegou áudio com o alto-falante parado
+    this.extra = 0;            // reserva a mais aprendida (s), depois de engasgos
+    this.engasgouNaFrase = false;
     this.port.onmessage = (e) => {
       const d = e.data;
       if (d instanceof ArrayBuffer) this.empilhar(new Int16Array(d));
@@ -46,8 +50,11 @@ class PlayerProcessor extends AudioWorkletProcessor {
     const temAudio = this.escrita - this.leitura;
     if (!this.tocando && temAudio > 1) {                    // parado e chegou voz: espera o colchão encher
       if (this.esperandoDesde < 0) this.esperandoDesde = currentTime;
-      const meio = currentTime - (this.parouEm || -9) < 1.2;   // parou faz pouco: é a mesma frase
-      if (temAudio < (meio ? COLCHAO_MEIO : COLCHAO) && currentTime - this.esperandoDesde < (meio ? ESPERA_MEIO : ESPERA_MAX)) { out.fill(0); for (let c = 1; c < outputs[0].length; c++) outputs[0][c].fill(0); return true; }
+      const meio = currentTime - (this.parouEm || -9) < 1.2;   // parou faz pouco: é a mesma frase (foi engasgo)
+      if (meio && this.esperandoDesde === currentTime && !this.engasgouNaFrase) { this.engasgouNaFrase = true; this.extra = Math.min(EXTRA_MAX, this.extra + 0.1); }
+      if (!meio && this.esperandoDesde === currentTime) { if (!this.engasgouNaFrase) this.extra = Math.max(0, this.extra - 0.03); this.engasgouNaFrase = false; }
+      const colchao = TAXA_ENTRADA * ((meio ? COLCHAO_MEIO_S : COLCHAO_S) + this.extra), espera = (meio ? ESPERA_MEIO_S : ESPERA_S) + this.extra;
+      if (temAudio < colchao && currentTime - this.esperandoDesde < espera) { out.fill(0); for (let c = 1; c < outputs[0].length; c++) outputs[0][c].fill(0); return true; }
     }
     this.esperandoDesde = -1;
     for (let i = 0; i < out.length; i++) {
