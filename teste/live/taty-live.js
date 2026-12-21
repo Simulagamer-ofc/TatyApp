@@ -21,6 +21,29 @@
   const ler = (k) => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } };
   let testesOff = false;   // vira true quando o Google recusou um teste nesta ligada
   const teste = () => testesOff ? { voz: '', busca: false, emocao: false } : { voz: L.VOZES.includes(ler('tatyVoz')) ? ler('tatyVoz') : '', busca: ler('tatyBusca') === '1', emocao: ler('tatyEmocao') === '1' };
+  // VIGIA DOS TESTES: se com algum teste ligado ela OUVE que foi chamada e não responde (2 vezes seguidas), desliga um teste por vez e conta qual foi
+  const VIGIA_MS = 9000; let vigia = 0, faltas = 0;
+  function vigiar() { if (!L.testesAtivos()) return; clearTimeout(vigia); vigia = setTimeout(semResposta, VIGIA_MS); }
+  function respondeu() { clearTimeout(vigia); vigia = 0; faltas = 0; }
+  function semResposta() {
+    vigia = 0; if (!L.ativo || !L.testesAtivos()) return;
+    faltas++; log('sistema', '🧪 ela ouviu que foi chamada e não respondeu (' + faltas + 'ª vez)', true);
+    if (faltas < 2) return;
+    faltas = 0; const t = teste();
+    const [chave, nome] = t.emocao ? ['tatyEmocao', 'Emoção na voz'] : t.busca ? ['tatyBusca', 'Pesquisa do Google embutida'] : ['tatyVoz', 'Voz escolhida'];
+    try { localStorage.setItem(chave, ''); } catch (_) {}
+    const caixa = document.getElementById({ tatyEmocao: 'liveEmocao', tatyBusca: 'liveBusca', tatyVoz: 'liveVoz' }[chave]); if (caixa) { if (caixa.type === 'checkbox') caixa.checked = false; else caixa.value = ''; }
+    log('sistema', '🧪 DESLIGUEI "' + nome + '": com ele ligado ela ouvia e não respondia. Reconectando…', true);
+    A.toast('Desliguei o teste "' + nome + '": com ele a Thalita ouvia e não respondia.');
+    L.ultimoTesteDesligado = nome; handle = null; L.reconectarAgora(true);
+  }
+  L.vigiaTeste = () => vigia;   // usado pelos testes
+  // TELA ACESA: com a Taty ligada, o celular não bloqueia a tela (tela bloqueada = o celular corta o microfone da página)
+  let travaTela = null;
+  async function manterTela() { try { if (L.ativo && 'wakeLock' in navigator && document.visibilityState === 'visible' && !travaTela) { travaTela = await navigator.wakeLock.request('screen'); travaTela.addEventListener('release', () => { travaTela = null; }); } } catch (_) { travaTela = null; } }
+  function soltarTela() { try { travaTela && travaTela.release(); } catch (_) {} travaTela = null; }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') manterTela(); });
+  L.telaPresa = () => !!travaTela;   // usado pelos testes
   L.testesAtivos = () => { const t = teste(); return !!(t.voz || t.busca || t.emocao); };
   let ctx = null, player = null, ganho = null, audioEl = null, micStream = null, micNode = null;
   let falaAte = 0, ultimaFalaStreamer = 0, tocando = false, blocosAltos = 0, timerAbaixado = 0;
@@ -76,9 +99,9 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     estado: !L.ativo ? (caiuSozinha ? 'caiu' : 'off') : (pronto && ws && ws.readyState === 1 ? 'ok' : 'conectando'),
     desde: sessaoDesde, modo: modoChamar ? 'chamar' : 'livre', naCall: !!(L.ponte && L.ponte.naCall), canal: (L.ponte && L.ponte.canal) || '', pausada: pausadaDiscord,
   });
-  L.reconectarAgora = () => {                    // botão do topo: liga se estiver desligada; se estiver presa reconectando, tenta de novo já
+  L.reconectarAgora = (forcar) => {              // botão do topo: liga se estiver desligada; se estiver presa reconectando, tenta de novo já
     if (!L.ativo) { pausadaDiscord = false; return ligar(); }
-    if (pronto && ws && ws.readyState === 1) return;
+    if (pronto && ws && ws.readyState === 1 && !forcar) return;
     tentativas = 0; const w = ws; ws = null; try { w && w.close(); } catch (_) {} reconectar(0, 'pedido no botão');
   };
   // tema da live (o streamer escreve no painel): vai junto com o contexto, sem ele precisar repetir
@@ -313,7 +336,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     novoAtivo = ''; testesOff = false;
     let escolhido = ''; try { escolhido = localStorage.getItem('tatyModelo') || ''; } catch (_) {}
     if (L.MODELOS_NOVOS.includes(escolhido)) { setup.modelos = [escolhido, ...setup.modelos]; novoAtivo = escolhido; }
-    L.ativo = true; botao();
+    L.ativo = true; botao(); manterTela();
     if (A.ouvindo()) A.pararRec();   // a escuta antiga sai de cena
     cursor = A.ultimoChat();
     ultimoFeed = 0;
@@ -405,7 +428,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
           turnoOuvi += ouvido; log('eu', ouvido);
           if (pelaVoz && !nomeValido && idxNome(trecho) >= 0) {
             if (tocando && Date.now() - ultimoMicAlto > 1500) log('sistema', '🔇 ouvi "Taty" enquanto ela falava, mas seu microfone estava baixo: era a voz dela vazando (ignorado)', true);
-            else { nomeValido = true; naoRenovar = false; conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); }   // chamou "Taty": abre a conversa
+            else { nomeValido = true; naoRenovar = false; conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); if (!vigia) vigiar(); }   // chamou "Taty": abre a conversa
           }
         }
       }
@@ -417,6 +440,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         const d = part.inlineData;
         if (!d || !d.data || !/^audio\//.test(d.mimeType || '')) continue;
         if (bloqueio || turnoMudo) continue;                      // PARAR TUDO / Silenciar / não era com ela: a voz não sai
+        if (vigia) respondeu();
         const buf = deB64(d.data);
         falaAte = Math.max(Date.now(), falaAte) + (buf.byteLength / 2 / 24000) * 1000;
         if (PONTE.naCall) ponteVoz(buf);                         // a voz vai pra call do Discord
@@ -440,7 +464,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (sc.turnComplete) ponteMandar({ t: 'fim' });
       if (sc.turnComplete) { fecharTurno(true); if (naoRenovar) { conversaAte = 0; naoRenovar = false; } else conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); }
     }
-    if (m.toolCall && m.toolCall.functionCalls) ferramentas(m.toolCall.functionCalls);
+    if (m.toolCall && m.toolCall.functionCalls) { if (vigia) respondeu(); ferramentas(m.toolCall.functionCalls); }
     if (m.toolCallCancellation) for (const id of m.toolCallCancellation.ids || []) canceladas.add(id);
     if (m.sessionResumptionUpdate && m.sessionResumptionUpdate.resumable && m.sessionResumptionUpdate.newHandle) handle = m.sessionResumptionUpdate.newHandle;
     if (m.goAway && !renovando) {                                   // o Google vai encerrar a sessão: renova sem cortar
@@ -654,6 +678,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 
   // ---------- desligar ----------
   function desligar() {
+    clearTimeout(vigia); vigia = 0; faltas = 0; soltarTela();
     if (!L.ativo) return;
     L.ativo = false; pronto = false; botao(); sessaoDesde = 0;
     const w = ws; ws = null; try { w && w.close(); } catch (_) {}
