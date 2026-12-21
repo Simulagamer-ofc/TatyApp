@@ -311,6 +311,7 @@ body.emerg #faixa{display:flex}
         <span class="muted">🧪 Testes:</span>
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="liveBusca" style="width:auto"> Pesquisa do Google embutida</label>
         <label style="display:none"><input type="checkbox" id="liveEmocao" style="width:auto"> Emoção na voz</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer" title="O silêncio também é cobrado pelo Google: com isto ligado, só vai áudio quando tem voz"><input type="checkbox" id="liveEconomia" style="width:auto"> 💰 Economia (não mandar silêncio)</label>
       </div>
       <div class="row" style="align-items:center;margin:6px 0 0;gap:8px;flex-wrap:wrap">
         <label for="outraLive" class="muted" style="white-space:nowrap">📺 Outra live:</label>
@@ -1964,6 +1965,8 @@ if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getI
   const outIn = $e('outraLive'), outBt = $e('btnOutra'), verBt = $e('btnVer'), verCom = $e('verComentar');
   try { verCom.value = localStorage.getItem('tatyComentar') || '60'; } catch (_) {}
   verCom.addEventListener('change', () => { try { localStorage.setItem('tatyComentar', verCom.value); } catch (_) {} });
+  const eco = $e('liveEconomia'); try { eco.checked = localStorage.getItem('tatyEconomia') !== '0'; } catch (_) {}
+  eco.addEventListener('change', () => { try { localStorage.setItem('tatyEconomia', eco.checked ? '1' : '0'); } catch (_) {} });
   const outBotao = () => { outBt.textContent = TatyLive.outraCanal && TatyLive.outraCanal() ? 'Parar de acompanhar' : 'Acompanhar chat'; };
   outBt.addEventListener('click', () => { if (!window.TatyLive) return; if (TatyLive.outraCanal()) { TatyLive.acompanharOutra(''); outIn.value = ''; } else { const r = TatyLive.acompanharOutra(outIn.value); if (!r.ok) TatyApp.toast(r.erro); else TatyApp.toast('Acompanhando o chat de ' + r.canal + '. Pergunte pra ela: "o que estão falando lá?"'); } outBotao(); });
   verBt.addEventListener('click', async () => { if (!window.TatyLive) return; if (!TatyLive.ativo) { TatyApp.toast('Ligue a Taty ao vivo primeiro.'); return; } const r = await TatyLive.assistir(); verBt.textContent = r && r.vendo ? '⏹ Parar de mostrar a tela' : '👁 Ela assistir uma tela'; });

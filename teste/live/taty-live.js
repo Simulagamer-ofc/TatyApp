@@ -84,7 +84,7 @@
     ws.send(JSON.stringify({ realtimeInput: { text: '[OLHANDO A TELA] Olhe as últimas imagens da tela compartilhada. Se aconteceu algo legal, engraçado, tenso ou importante, comente em UMA frase curta e natural, como co-host reagindo. Se não tem nada de especial, NÃO diga nada (fique em silêncio). Não repita comentário que você já fez.' } }));
     return true;
   }
-  L.vendo = () => !!VER.stream; L.framesEnviados = () => VER.enviadas; L.comentarios = () => VER.comentarios;
+  L.vendo = () => !!VER.stream; L.framesEnviados = () => VER.enviadas; L.framesIguais = () => VER.iguais || 0; L.comentarios = () => VER.comentarios;
   L.assistir = async () => {
     if (VER.stream) { pararVer('parou'); return { ok: true, vendo: false }; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { A.toast('Este aparelho não deixa compartilhar a tela (no celular não dá). Use no PC.'); return { ok: false }; }
@@ -92,7 +92,7 @@
     VER.stream = st; VER.video = document.createElement('video'); VER.video.muted = true; VER.video.playsInline = true; VER.video.srcObject = st; try { await VER.video.play(); } catch (_) {}
     VER.canvas = document.createElement('canvas');
     st.getVideoTracks()[0].addEventListener('ended', () => pararVer('fechou'));
-    VER.desde = Date.now(); VER.ultimoComent = 0; VER.comentarios = 0; VER.ultimoQuadro = 0;
+    VER.desde = Date.now(); VER.ultimoComent = 0; VER.comentarios = 0; VER.ultimoQuadro = 0; VER.ultimaAmostra = null; VER.iguais = 0;
     VER.timer = setInterval(() => { mandarQuadro(); comentarTela(false); }, 1000);
     avisarVer();
     log('sistema', '👁 a Thalita está vendo a tela que você compartilhou', true);
@@ -104,6 +104,11 @@
     if (Date.now() - (VER.ultimoQuadro || 0) < 1900) return; VER.ultimoQuadro = Date.now();   // economia: 1 imagem a cada 2 s
     const larg = Math.min(640, v.videoWidth), alt = Math.round(v.videoHeight * larg / v.videoWidth);
     VER.canvas.width = larg; VER.canvas.height = alt; VER.canvas.getContext('2d').drawImage(v, 0, 0, larg, alt);
+    // economia: se a imagem quase não mudou (menu, pausa), não manda de novo (mas manda pelo menos 1 a cada 20 s)
+    const px = VER.canvas.getContext('2d').getImageData(0, 0, larg, alt).data, amostra = [];
+    for (let y = 0; y < 18; y++) for (let x = 0; x < 32; x++) { const i = ((Math.floor((y + 0.5) * alt / 18) * larg) + Math.floor((x + 0.5) * larg / 32)) * 4; amostra.push((px[i] + px[i + 1] + px[i + 2]) / 3); }
+    if (VER.ultimaAmostra && Date.now() - (VER.ultimoEnviado || 0) < 20000) { let dif = 0; for (let i = 0; i < amostra.length; i++) dif += Math.abs(amostra[i] - VER.ultimaAmostra[i]); if (dif / amostra.length < 4) { VER.iguais = (VER.iguais || 0) + 1; return; } }
+    VER.ultimaAmostra = amostra; VER.ultimoEnviado = Date.now();
     const data = VER.canvas.toDataURL('image/jpeg', 0.5).split(',')[1]; if (!data) return;
     ws.send(JSON.stringify({ realtimeInput: { video: { data, mimeType: 'image/jpeg' } } })); VER.enviadas++;
   }
@@ -127,7 +132,7 @@
   let turnoTexto = '', turnoOuvi = '', ultimoEventoFala = 0, eventoFalaPendente = 0;
   let bloqueio = '', ultimoFeed = 0, ultimoPump = 0, cursor = -1;
   const filaEventos = [];   // doações, bits, subs, raids… (prioridade sobre o chat)
-  let ultimoEventoFalado = 0, ultimoContexto = 0;
+  let ultimoEventoFalado = 0, ultimoContexto = 0, ultimoContextoTexto = '', ultimoContextoEnviado = 0;
   const filaChat = [], porAutor = new Map(), espontAutor = new Map(), espontPlat = {}, ultimoChatPlat = {};
   let ultimoEnvioChat = 0;
   const CHAMAR = `
@@ -168,7 +173,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   let modoChamar = false;                      // modo com que a conexão atual foi aberta
   let pelaVoz = false;                         // só quando chamar, do jeito novo: o Gemini ouve tudo e reconhece o nome (sem mutar o microfone)
   let proativo = true;
-  let vadAjustado = true, idiomaFixo = true, semPensar = false, emocao = false;   // emocao: recurso do Google de voz com emoção (desligado: não testado ao vivo)   // (desligado: com ele a sessão de voz não respondia)   // semPensar: ela responde sem "pensar" antes (bem mais rápido)
+  let memoriaCurta = true, vadAjustado = true, idiomaFixo = true, semPensar = false, emocao = false;   // emocao: recurso do Google de voz com emoção (desligado: não testado ao vivo)   // (desligado: com ele a sessão de voz não respondia)   // semPensar: ela responde sem "pensar" antes (bem mais rápido)
   let sessaoDesde = 0, caiuSozinha = false, ultimoMicAlto = 0, nomeValido = false;   // indicador do topo · proteção do nome
   const CELULAR = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);   // no celular o microfone é mais baixo: deixa o Google perceber o começo da fala com a sensibilidade normal
   const MIC_ALTO = 0.045;                        // acima do ruído normal do microfone (mesmo limite do barge-in)
@@ -394,11 +399,20 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   function deB64(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
 
   // o microfone manda um bloco a cada 40 ms: serve também de relógio (continua rodando com a aba minimizada)
+  // economia: esquecida ligada? sem fala entendida, chat chamando ou alerta por 15 min (e fora de call do Discord), ela desliga sozinha
+  const PARADA_MS = 15 * 60000; let ultimaAtividade = Date.now();
+  L.atividade = () => { ultimaAtividade = Date.now(); }; L.contextoAgora = () => injetarContexto();
+  L.paradaHa = (ms) => { ultimaAtividade = Date.now() - ms; };   // usado pelos testes
+  function conferirParada(agora) {
+    if (!L.ativo || PONTE.naCall || VER.stream || agora - ultimaAtividade < PARADA_MS) return;
+    log('sistema', '💤 desliguei sozinha: 15 minutos sem ninguém falar comigo (economia). É só ligar de novo.', true);
+    A.toast('A Taty desligou sozinha depois de 15 minutos parada (economia).'); desligar();
+  }
   function aoCapturar(pcm, rms) {
     if (rms > MIC_ALTO) ultimoMicAlto = Date.now();
     const n = el('liveNivel'); if (n) n.firstElementChild.style.width = Math.min(100, rms * 400) + '%';
     const agora = Date.now();
-    if (agora - ultimoPump > 300) { ultimoPump = agora; pump(); if (eventoFalaPendente && agora - ultimoEventoFala > 1500) enviarFala(); }
+    if (agora - ultimoPump > 300) { ultimoPump = agora; conferirParada(agora); pump(); if (eventoFalaPendente && agora - ultimoEventoFala > 1500) enviarFala(); }
     if (L.ativo && agora - ultimoFeed > 2000) { ultimoFeed = agora; A.ciclo(); }
     if (modoChamar && !pelaVoz) {
       guardar(pcm, rms);
@@ -414,6 +428,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 
   // ---------- conexão com o Gemini ----------
   async function ligar() {
+    ultimaAtividade = Date.now();
     if (L.ativo) return;
     caiuSozinha = false; sessaoDesde = 0; contaLive = 'gratis'; trocasConta = 0;   // cada vez que liga, começa pela conta grátis
     const EST = A.est();
@@ -453,7 +468,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         systemInstruction: { parts: [{ text: IDIOMA + NOME + setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') + (temaLive() ? '\n\nTEMA DA LIVE DE HOJE (o streamer escreveu): ' + temaLive() : '') }], role: 'user' },
         tools: [...setup.ferramentas, ...(teste().busca ? [{ googleSearch: {} }] : []), ...(teste().outra ? [FERR_OUTRA] : [])],
         inputAudioTranscription: idiomaFixo ? { languageCodes: ['pt-BR'] } : {}, outputAudioTranscription: {},
-        contextWindowCompression: { slidingWindow: {} },
+        contextWindowCompression: memoriaCurta ? { triggerTokens: 40000, slidingWindow: { targetTokens: 20000 } } : { slidingWindow: {} },   // economia: não carrega o papo de horas atrás em cada resposta
         sessionResumption: handle ? { handle } : {},
         ...(emocao || teste().emocao ? { enableAffectiveDialog: true } : {}),
         ...(modoChamar && !pelaVoz ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } }
@@ -482,6 +497,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         caiuSozinha = true; desligar(); status('Sem crédito no Google', 'ruim'); return;
       }
       if (VER.stream && /video|image|jpeg/i.test(e.reason || '')) { pararVer('recusou'); A.toast('O Google não aceitou as imagens da tela agora. Parei de mandar.'); }
+      if (!eraPronto && memoriaCurta && /trigger_?tokens|target_?tokens|context_?window/i.test(e.reason || '')) { memoriaCurta = false; console.warn('[Taty ao vivo] memória curta recusada, seguindo com o padrão'); reconectar(0); return; }
       if (!eraPronto && novoAtivo && modeloIdx === 0 && setup.modelos.length > 1) {   // o modelo novo não aceitou a conexão: volta pro estável sem mexer em mais nada
         console.warn('[Taty ao vivo] modelo novo recusado', e.code, e.reason); novoAtivo = ''; modeloIdx = 1; handle = null;
         A.toast('O modelo novo não funcionou agora. Voltei pro modelo de sempre.'); reconectar(0); return;
@@ -520,7 +536,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (m.setupComplete) {
       if (novoAtivo && modeloIdx === 0 && !pronto && !L.avisouNovo) { L.avisouNovo = true; A.toast('Taty conectada no modelo novo (' + novoAtivo + ').'); }
       setTimeout(() => { avisarVer(); if (OUTRA.canal && ws && ws.readyState === 1) ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[AVISO — não responda agora] O streamer pediu para você acompanhar a live de ' + OUTRA.canal + ' na Twitch. Quando ele perguntar do chat de lá, use read_other_live_chat.' }] }], turnComplete: false } })); }, 1500);
-      pronto = true; tentativas = 0; renovando = false; caiuSozinha = false; if (!sessaoDesde) sessaoDesde = Date.now(); ultimoContexto = Date.now() - 235000;   // manda o contexto da live uns segundos depois de conectar
+      pronto = true; tentativas = 0; renovando = false; caiuSozinha = false; if (!sessaoDesde) sessaoDesde = Date.now(); ultimoContexto = Date.now() - 235000; ultimoContextoTexto = '';   // manda o contexto da live uns segundos depois de conectar
       if (anterior && anterior !== conexao) try { anterior.close(); } catch (_) {}
       status(modoChamar ? 'Ao vivo · só quando chamar "Taty"' + (pelaVoz ? ' (ela ouve e reconhece o nome)' : '') : 'Ao vivo · te escutando', 'ok');
       if (bloqueio) status(bloqueio, 'ruim');
@@ -534,7 +550,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         const ouvido = limparOuvido(sc.inputTranscription.text);
         if (ouvido) {
           const trecho = turnoOuvi.slice(-12) + ouvido;            // o nome pode vir quebrado entre dois pedaços ("Ta" + "ty")
-          turnoOuvi += ouvido; log('eu', ouvido);
+          turnoOuvi += ouvido; log('eu', ouvido); ultimaAtividade = Date.now();   // alguém falou (o Google entendeu palavras): conta como atividade
           if (pelaVoz && !nomeValido && idxNome(trecho) >= 0) {
             if (tocando && Date.now() - ultimoMicAlto > 1500) log('sistema', '🔇 ouvi "Taty" enquanto ela falava, mas seu microfone estava baixo: era a voz dela vazando (ignorado)', true);
             else { nomeValido = true; naoRenovar = false; conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); if (!vigia) vigiar(); }   // chamou "Taty": abre a conversa
@@ -733,12 +749,13 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     enfileirar({ plat, autor: r.autor, texto, chamou: false, em: agora });
   }
   function enfileirar(item) {
-    filaChat.push(item);
+    filaChat.push(item); if (item.chamou) ultimaAtividade = Date.now();
     while (filaChat.length > 4) { const i = filaChat.findIndex((x) => !x.chamou); filaChat.splice(i >= 0 ? i : 0, 1); }
   }
   function livre() { const agora = Date.now(); return pronto && !bloqueio && agora > falaAte + 700 && agora - ultimaFalaStreamer > 2500 && !turnoOuvi; }
   // evento novo: entra na fila por prioridade (monetização primeiro); a Taty agradece quando o streamer não estiver falando
   function aoEvento(ev) {
+    ultimaAtividade = Date.now();
     if (window.TatyVTS && ev) { try { TatyVTS.evento(ev); } catch (_) {} }
     if (!L.ativo || bloqueio || !ev) return;
     filaEventos.push(ev);
@@ -756,6 +773,9 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     const j = await api({ acao: 'contexto_live' }).catch(() => null);
     const tema = temaLive(), texto = [(j && j.ok && j.texto) || '', tema ? 'TEMA DA LIVE (o streamer escreveu): ' + tema : ''].filter(Boolean).join('\n');
     if (!texto || !ws || ws.readyState !== 1 || !pronto) return;
+    const semNumeros = texto.replace(/\d+/g, '#');   // tempo no ar e espectadores mudam sempre: compara o resto
+    if (semNumeros === ultimoContextoTexto && Date.now() - ultimoContextoEnviado < 20 * 60000) return;   // economia: nada mudou, não manda de novo
+    ultimoContextoTexto = semNumeros; ultimoContextoEnviado = Date.now(); L.contextosEnviados = (L.contextosEnviados || 0) + 1;
     ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[CONTEXTO DA LIVE agora — só para você saber, não responda]\n' + texto }] }], turnComplete: false } }));
   }
   function pump() {
