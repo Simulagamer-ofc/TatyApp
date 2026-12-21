@@ -58,7 +58,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   let modoChamar = false;                      // modo com que a conexão atual foi aberta
   let pelaVoz = false;                         // só quando chamar, do jeito novo: o Gemini ouve tudo e reconhece o nome (sem mutar o microfone)
   let proativo = true;
-  let vadAjustado = true, idiomaFixo = true, semPensar = true;   // semPensar: ela responde sem "pensar" antes (bem mais rápido)
+  let vadAjustado = true, idiomaFixo = true, semPensar = false;   // (desligado: com ele a sessão de voz não respondia)   // semPensar: ela responde sem "pensar" antes (bem mais rápido)
   let sessaoDesde = 0, caiuSozinha = false, ultimoMicAlto = 0, nomeValido = false;   // indicador do topo · proteção do nome
   const MIC_ALTO = 0.045;                        // acima do ruído normal do microfone (mesmo limite do barge-in)
   L.conexao = () => ({
