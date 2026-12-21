@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comando Live · Taty</title><style>
+html,body{margin:0;height:100%;background:#0B0E14;color:#eee;font-family:system-ui,'Segoe UI',sans-serif}
+main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px;box-sizing:border-box}
+img{width:120px;height:120px;border-radius:50%;box-shadow:0 0 24px #ff2a3a88}
+h1{margin:0;font-size:22px;color:#ff2a3a}p{margin:0;color:#aaa;max-width:320px;line-height:1.4}
+</style></head><body><main><img src="icon-192.png" alt=""><h1>Sem internet</h1>
+<p>O Comando Live volta sozinho assim que a conexão voltar.</p></main>
+<script>const t=()=>fetch('./',{cache:'no-store'}).then(()=>location.reload()).catch(()=>{});addEventListener('online',t);setInterval(t,5000);</script>
+</body></html>

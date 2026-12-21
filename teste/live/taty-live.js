@@ -1,0 +1,757 @@
+/* Taty ao vivo: voz em tempo real (Gemini Live) dentro do Comando Live.
+   - Pede ao servidor da Taty (sg-ia) uma chave temporária e conversa direto com o Gemini.
+   - Microfone: AudioWorklet -> PCM 16 kHz. Voz dela: PCM 24 kHz -> <audio> (o OBS captura o Chrome).
+   - Lê o chat que o app já recebe e responde seguindo o modo de cada plataforma.
+   - Respeita PARAR TUDO, Silenciar e Pausar; avisa o overlay do OBS (balão e expressões).
+   Usa as funções do app pela ponte window.TatyApp. */
+(function () {
+  const A = window.TatyApp;
+  if (!A) return;
+  const api = A.api, toast = A.toast;
+  const WS_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=';
+  const L = (window.TatyLive = { ativo: false, aoFeed, aoEvento, ligar, desligar, texto, saida: trocarSaida });
+  // escolheu outra saída de áudio (fone, OBS, cabo virtual): a voz dela muda na hora, mesmo ao vivo
+  async function trocarSaida(id) { if (audioEl && audioEl.setSinkId) { try { await audioEl.setSinkId(id || ''); return true; } catch (_) { return false; } } return true; }
+
+  // ---------- estado ----------
+  let ws = null, pronto = false, setup = null, handle = null, modeloIdx = 0, tentativas = 0, renovando = false, novoAtivo = '';
+  L.MODELOS_NOVOS = ['gemini-4-live'];
+  // RECURSOS DE TESTE (escolhidos no Comando Live; desligados por padrão). Se o Google recusar algum na conexão, todos saem e ela volta ao jeito de sempre.
+  L.VOZES = ['Kore', 'Aoede', 'Leda', 'Laomedeia', 'Sulafat', 'Zephyr', 'Despina', 'Callirrhoe', 'Autonoe', 'Erinome', 'Vindemiatrix', 'Achernar', 'Gacrux', 'Pulcherrima'];
+  const ler = (k) => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } };
+  let testesOff = false;   // vira true quando o Google recusou um teste nesta ligada
+  const teste = () => testesOff ? { voz: '', busca: false, emocao: false } : { voz: L.VOZES.includes(ler('tatyVoz')) ? ler('tatyVoz') : '', busca: ler('tatyBusca') === '1', emocao: ler('tatyEmocao') === '1' };
+  L.testesAtivos = () => { const t = teste(); return !!(t.voz || t.busca || t.emocao); };
+  let ctx = null, player = null, ganho = null, audioEl = null, micStream = null, micNode = null;
+  let falaAte = 0, ultimaFalaStreamer = 0, tocando = false, blocosAltos = 0, timerAbaixado = 0;
+  let turnoTexto = '', turnoOuvi = '', ultimoEventoFala = 0, eventoFalaPendente = 0;
+  let bloqueio = '', ultimoFeed = 0, ultimoPump = 0, cursor = -1;
+  const filaEventos = [];   // doações, bits, subs, raids… (prioridade sobre o chat)
+  let ultimoEventoFalado = 0, ultimoContexto = 0;
+  const filaChat = [], porAutor = new Map(), espontAutor = new Map(), espontPlat = {}, ultimoChatPlat = {};
+  let ultimoEnvioChat = 0;
+  const CHAMAR = `
+
+MODO "SÓ QUANDO CHAMAR" (agora)
+- Você ouve tudo o que o streamer fala, mas SÓ responde quando ele te chamar pelo nome ("Thalita" ou o apelido "Taty") ou quando ele estiver claramente continuando a conversa com você logo depois da sua resposta.
+- Se ele estiver falando com o chat, com amigos, sozinho, lendo algo, cantando ou jogando, fique em SILÊNCIO TOTAL: não diga nada, nem "hum", nem "tô aqui".
+- Na dúvida se foi com você, fique quieta.
+- Exceção: mensagens "[EVENTO ...]" e "[CHAT ... chamou você]" são sempre com você: responda.
+- Quando ele se despedir ("era só isso", "tchau", "pode descansar"), dê uma despedida curtinha e volte a ficar quieta até ouvir seu nome de novo.`;
+  const JEITO = `
+
+COMO CONVERSAR (vale mais que qualquer costume de assistente)
+- Primeira frase já é a resposta ou a reação. Nada de "Com certeza!", "Claro!", "Aqui está:", "Ótima pergunta!", "Como uma IA...", "Estou aqui para ajudar".
+- Papo rápido e zoeira: 1 ou 2 frases curtas. Dúvida técnica (jogo, PC, mod, configuração): explique claro e em passos curtos, sem enrolar.
+- Tenha opinião e escolha um lado quando perguntarem. Provocação na esportiva: rebata com ironia leve e classe, sem pedir desculpa à toa e sem ofender ninguém.
+- TOM AUTOMÁTICO: perceba pelo tom da voz e pelo assunto e troque de jeito sozinha, sem anunciar. Zoeira → brincalhona e rápida. Provocação ou besteira óbvia → sarcástica e afiada (nunca cruel). Ele irritado, frustrado ou assunto sério → séria, calma e direta, sem piada. Animado ou comemorando → acompanhe a empolgação. Se ele pedir um jeito pela voz ("fica sarcástica", "fala sério"), mantenha esse jeito até ele pedir outro.
+- GRINGO NO CHAT: se alguém escrever no chat em outro idioma, a resposta ESCRITA (send_chat_message) vai no idioma da pessoa; na voz continue em português e conte pro streamer o que a pessoa disse. Se o streamer pedir pra traduzir ou responder alguém em outra língua, faça.
+- CHAT E COMANDOS: você SEMPRE consegue ler o chat (read_live_chat). Quando o streamer pedir pra escrever no chat, dar um aviso ou disparar um comando (ex.: !discord, !so fulano, !desafio, !resumo), chame send_chat_message com o texto exato (o comando começa com !). Só diga que mandou DEPOIS que a ferramenta responder que foi enviado; se ela recusar, diga o motivo em poucas palavras. Nunca finja que mandou.`;
+  const canceladas = new Set();
+
+  // ---------- MODO "SÓ QUANDO CHAMAR" (trava real, antes do Gemini) ----------
+  // Ligado: o áudio do microfone NÃO vai pro Gemini. O reconhecimento de voz do Chrome escuta aqui no PC;
+  // só quando a frase tem o nome da Taty o áudio daquela frase é enviado. Frase sem o nome é descartada aqui.
+  const NOMES = ['taty', 'tati', 'tathy', 'tatie', 'tatty', 'tatti', 'tate', 'tathi', 'tadi', 'tatiana', 'tarte', 'tache', 'tatche', 'tachi', 'tatchi', 'tady', 'thati', 'thaty',
+    'thalita', 'talita', 'thalyta', 'talyta', 'tallita', 'thalitta', 'talitta', 'thalitah', 'talitha'];   // nome novo: Thalita (Taty virou apelido)
+  const normaliza = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  function idxNome(texto) {
+    const e = A.est() || {}, extra = String(e.palavras || '').split(',').map(normaliza).filter(Boolean);
+    const lista = new Set([...NOMES, ...extra]), w = normaliza(texto).split(' ');
+    for (let i = 0; i < w.length; i++) if (lista.has(w[i]) || (i + 1 < w.length && lista.has(w[i] + w[i + 1])) || (i + 1 < w.length && lista.has(w[i] + ' ' + w[i + 1]))) return i;
+    return -1;
+  }
+  L.idxNome = idxNome;
+  L.emConversa = () => Date.now() < conversaAte;   // usado pelos testes
+  L.portaTeste = (fechar) => { if (fechar) fecharPorta(); return porta; };   // usado pelos testes
+  function soChamar() { const e = A.est(); return e && typeof e.soChamar === 'boolean' ? e.soChamar : !!A.aud().escuta; }
+  let modoChamar = false;                      // modo com que a conexão atual foi aberta
+  let pelaVoz = false;                         // só quando chamar, do jeito novo: o Gemini ouve tudo e reconhece o nome (sem mutar o microfone)
+  let proativo = true;
+  let vadAjustado = true, idiomaFixo = true, semPensar = false, emocao = false;   // emocao: recurso do Google de voz com emoção (desligado: não testado ao vivo)   // (desligado: com ele a sessão de voz não respondia)   // semPensar: ela responde sem "pensar" antes (bem mais rápido)
+  let sessaoDesde = 0, caiuSozinha = false, ultimoMicAlto = 0, nomeValido = false;   // indicador do topo · proteção do nome
+  const MIC_ALTO = 0.045;                        // acima do ruído normal do microfone (mesmo limite do barge-in)
+  L.conexao = () => ({
+    estado: !L.ativo ? (caiuSozinha ? 'caiu' : 'off') : (pronto && ws && ws.readyState === 1 ? 'ok' : 'conectando'),
+    desde: sessaoDesde, modo: modoChamar ? 'chamar' : 'livre', naCall: !!(L.ponte && L.ponte.naCall), canal: (L.ponte && L.ponte.canal) || '', pausada: pausadaDiscord,
+  });
+  L.reconectarAgora = () => {                    // botão do topo: liga se estiver desligada; se estiver presa reconectando, tenta de novo já
+    if (!L.ativo) { pausadaDiscord = false; return ligar(); }
+    if (pronto && ws && ws.readyState === 1) return;
+    tentativas = 0; const w = ws; ws = null; try { w && w.close(); } catch (_) {} reconectar(0, 'pedido no botão');
+  };
+  // tema da live (o streamer escreve no painel): vai junto com o contexto, sem ele precisar repetir
+  const temaLive = () => { try { return (localStorage.getItem('tatyTema') || '').trim().slice(0, 300); } catch (_) { return ''; } };
+  L.temaMudou = () => { if (L.ativo && pronto) setTimeout(injetarContexto, 300); };    // fim de fala mais paciente e transcrição em pt-BR (se o Google recusar algum, reconecta sem ele)
+  const NOME = `SEU NOME: Thalita. "Taty" é o seu apelido (onde as instruções dizem Taty, é você). Atenda quando chamarem "Thalita" ou "Taty". Se perguntarem seu nome, diga Thalita (e que pode chamar de Taty).\n\n`;
+  const IDIOMA = `IDIOMA (regra nº 1): o streamer e as pessoas da call falam EXCLUSIVAMENTE português do Brasil (pt-BR). Interprete qualquer fala, sotaque ou ruído como pt-BR e responda sempre em pt-BR. Nunca escreva nem fale tokens internos ou marcações como <ctrl…>.\n\n`;
+  const limparCtrl = (t) => String(t || '').replace(/<\s*ctrl\s*\d+\s*>/gi, '').replace(/<\/?(?:ctrl|eos|bos|pad)[^>]*>/gi, '');                         // o Google aceita ela decidir ficar quieta? (se recusar, volta pro jeito antigo)
+  let turnoMudo = false;                       // ela tentou responder sem ser chamada: essa resposta não sai
+  let naoRenovar = false;   // "era só isso" / "só volta quando eu chamar": a despedida dela não reabre a conversa
+  let conversaAte = 0;                         // depois que ela responde (ou que chamam ela), 30 s em que não precisa repetir o nome
+  const CONVERSA_MS = 60000;   // 1 minuto de conversa sem precisar repetir o nome
+  const LIMIAR = 0.012, FIM_MS = 900;          // volume que conta como voz e silêncio que fecha a frase
+  const buffer = [];                           // últimos ~12 s do microfone: { t, pcm, alto }
+  let falandoDesde = 0, ultimoAlto = 0, porta = false, acionado = 0;
+  let sr = null, srLigado = false;
+  function guardar(pcm, rms) {
+    const agora = Date.now(), alto = rms > LIMIAR;
+    if (alto) { if (agora - ultimoAlto > 700) falandoDesde = agora; ultimoAlto = agora; }
+    buffer.push({ t: agora, pcm, alto });
+    while (buffer.length && agora - buffer[0].t > 12000) buffer.shift();
+  }
+  function enviarBloco(pcm) { ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(pcm), mimeType: 'audio/pcm;rate=16000' } } })); }
+  function abrirPorta(texto) {
+    if (!pronto || bloqueio || !ws || ws.readyState !== 1 || porta) return;
+    const agora = Date.now();
+    if (tocando && agora - ultimoAlto > 1200) return;           // ouviu a própria voz dela: ignora
+    const inicio = (agora - ultimoAlto < 3000 ? falandoDesde : agora) - 350;
+    if (inicio <= acionado) return;                             // essa frase já foi enviada
+    if (agora - ultimoAlto > 3000) return;                      // não tem frase recente pra enviar
+    acionado = agora; porta = true;
+    limparAudio();
+    ws.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
+    for (const b of buffer) if (b.t >= inicio) enviarBloco(b.pcm);
+    if (agora - ultimoAlto > FIM_MS) fecharPorta();
+  }
+  function fecharPorta() {
+    if (!porta) return;
+    porta = false; acionado = Date.now();
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
+  }
+  function pedidoEscuta(t) {
+    const x = normaliza(t);
+    if (/\bso\b.{0,30}\b(respond|fal|convers|escut|volt|aparec)\w*\b.{0,30}\b(quando|se)\b.{0,20}\b(cham|falar? (o )?(seu|teu) nome)/.test(x) || /\bso (quando|se) (eu )?(te )?cham/.test(x)) return true;
+    if (/\b(pode|podes|volta a|libera(do)? pra)\b.{0,15}\b(fala|falar|responde|responder|conversa|conversar)\b.{0,20}\b(livre|livremente|a vontade|tudo|sempre|direto|sem eu (te )?chamar)\b/.test(x) || /\b(responde|escuta) tudo\b/.test(x)) return false;
+    if (ehFim(t)) return true;   // despedida ("era só isso", "tchau", "pode descansar"...) também volta pro só quando chamar
+    return null;
+  }
+  // fim de papo: "era só isso", "só aquilo", "por enquanto é só", "pode descansar", "tchau"
+  function ehFim(t) {
+    const x = normaliza(t).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+    return /\bera so (isso|aquilo)\b|\be so (isso|aquilo)( mesmo)?( por (enquanto|hoje|agora))?( (valeu|obrigad[oa]|brigad[oa]|taty|tati|ta|ok|pessoal|galera))*$|\be so (isso|aquilo) que eu queria\b|(^| )(ta |ok |beleza )?so (isso|aquilo)( mesmo)?( valeu| obrigad[oa]| brigad[oa])?$|\bpor (enquanto|hoje|agora) (e|eh|era) so\b|\bpode descansar\b|\b(tchau|xau)\b|\b(valeu|falou) (taty|tati|tatiana|thalita|talita)$|\bate (mais|depois|logo)( (taty|tati|thalita|talita))?$/.test(x);
+  }
+  // avisa o servidor: daqui pra frente, só quando chamar "Taty"
+  function pedirSoChamar() { api({ acao: 'escuta', on: 1, quem: 'voz' }).then((j) => { if (j && j.estado) A.aplicarEstado && A.aplicarEstado(j.estado); }).catch(() => {}); }
+  // encerra a conversa na hora: sem janela de continuação até chamarem "Taty" de novo
+  function encerrarConversa(porque) {
+    naoRenovar = true; conversaAte = 0;
+    log('sistema', '💤 ' + (porque || 'conversa encerrada') + ': agora só responde quando chamar "Taty"', true);
+  }
+  // a frase que o reconhecedor ouviu é um pedaço do que ela mesma está falando?
+  function pareceDela(t) {
+    const pal = (x) => normaliza(x).split(/\s+/).filter((w) => w.length > 2);
+    const ouvi = pal(t); if (!ouvi.length) return false;
+    const dela = new Set(pal(turnoTexto || ''));
+    return ouvi.filter((w) => dela.has(w)).length / ouvi.length >= 0.6;
+  }
+  function ligarSR() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { status('Só quando chamar precisa do Chrome ou Edge', 'ruim'); return; }
+    if (srLigado) return;
+    srLigado = true;
+    const eu = sr = new SR(); sr.lang = 'pt-BR'; sr.continuous = true; sr.interimResults = true; sr.maxAlternatives = 1;
+    sr.onresult = (e) => {
+      if (eu !== sr) return;
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i], t = (r[0].transcript || '').trim();
+        if (!t) continue;
+        const elaFalando = tocando || Date.now() < falaAte + 400;
+        if (elaFalando && pareceDela(t)) continue;               // o microfone pegou a voz dela saindo da caixa de som
+        const fim = r.isFinal && (ehFim(t) || pedidoEscuta(t) === true);
+        if (idxNome(t) >= 0) {
+          if (r.isFinal) { const pe = pedidoEscuta(t); if (pe !== null) api({ acao: 'escuta', on: pe ? 1 : 0 }).then((j) => { if (j && j.estado) A.aplicarEstado && A.aplicarEstado(j.estado); }).catch(() => {}); }
+          naoRenovar = false; abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS;
+          if (fim) { encerrarConversa(ehFim(t) ? 'fim de papo' : 'só quando chamar'); fecharPorta(); }
+        } else if (Date.now() < conversaAte) { if (!elaFalando) { abrirPorta(t); conversaAte = Date.now() + CONVERSA_MS; if (fim) { encerrarConversa(ehFim(t) ? 'fim de papo' : 'só quando chamar'); fecharPorta(); pedirSoChamar(); } } }   // continuando a conversa (enquanto ela fala, só com o nome: senão a voz dela mesma cortava a fala)
+        else if (r.isFinal && !porta) { log('eu', '🔇 ' + t + '  (sem "Taty": ignorado)', true); fecharLinha(); }
+      }
+    };
+    sr.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { srLigado = false; toast('Libere o microfone para o reconhecimento de voz.'); } };
+    sr.onend = () => { if (eu !== sr) return; if (srLigado && L.ativo && modoChamar) setTimeout(() => { if (eu === sr && srLigado) iniciarSR(eu); }, 250); else srLigado = false; };
+    iniciarSR(eu);
+  }
+  function iniciarSR(r) {
+    const tr = micStream && micStream.getAudioTracks()[0];
+    try { if (tr && A.aud().mic) { r.start(tr); return; } } catch (_) { /* navegador sem suporte: microfone padrão */ }
+    try { r.start(); } catch (_) {}
+  }
+  function desligarSR() { srLigado = false; const r = sr; sr = null; try { r && r.abort(); } catch (_) {} }
+  // trocou o modo (checkbox, voz ou outro aparelho): reabre a conexão com o jeito certo de ouvir
+  async function conferirModo() {
+    if (!L.ativo || !pronto) return;
+    const m = soChamar();
+    if (m === modoChamar) return;
+    fecharPorta();
+    toast(m ? 'Taty: só respondo quando você me chamar pelo nome.' : 'Taty: agora respondo tudo que você falar.');
+    const j = await api({ acao: 'live_token', so: 'token' }).catch(() => ({ ok: false }));
+    if (j.ok && L.ativo) conectar(j.token);
+  }
+
+  // ---------- interface ----------
+  const el = (id) => document.getElementById(id);
+  function status(t, classe) { const s = el('liveSt'); if (!s) return; s.textContent = t; s.className = 'liveSt ' + (classe || ''); }
+  function botao() {
+    const b = el('btnLive'); if (!b) return;
+    b.textContent = L.ativo ? '■ Desligar Taty ao vivo' : '🎙 Ligar Taty ao vivo';
+    b.classList.toggle('on', L.ativo);
+  }
+  function log(quem, texto, novo) {
+    const box = el('liveLog'); if (!box) return;
+    let ult = box.lastElementChild;
+    if (novo || !ult || ult.dataset.quem !== quem) {
+      ult = document.createElement('div'); ult.className = 'll ' + quem; ult.dataset.quem = quem;
+      const b = document.createElement('b'); b.textContent = { eu: 'Você', taty: 'Taty', chat: '' }[quem] ?? '';
+      ult.append(b, document.createElement('span')); box.append(ult);
+      while (box.children.length > 30) box.firstElementChild.remove();
+    }
+    const sp = ult.lastElementChild; sp.textContent = novo ? texto : sp.textContent + texto;
+    box.scrollTop = box.scrollHeight;
+  }
+  function fecharLinha() { const box = el('liveLog'); if (box && box.lastElementChild) box.lastElementChild.dataset.quem = 'x'; }
+
+  // ---------- áudio ----------
+  async function prepararAudio() {
+    if (!ctx) {
+      ctx = new AudioContext({ latencyHint: 'interactive' });
+      await ctx.audioWorklet.addModule('live/player-worklet.js');
+      await ctx.audioWorklet.addModule('live/mic-worklet.js');
+      player = new AudioWorkletNode(ctx, 'player-processor', { outputChannelCount: [1] });
+      ganho = ctx.createGain();
+      const destino = ctx.createMediaStreamDestination();
+      player.connect(ganho).connect(destino);
+      const medidor = ctx.createAnalyser(); medidor.fftSize = 512; player.connect(medidor);   // volume real da voz (boca do modelo no VTube Studio)
+      const amostras = new Float32Array(medidor.fftSize);
+      if (window.TatyVTS) TatyVTS.nivel = () => { medidor.getFloatTimeDomainData(amostras); let s = 0; for (let i = 0; i < amostras.length; i++) s += amostras[i] * amostras[i]; return Math.sqrt(s / amostras.length); };
+      audioEl = new Audio(); audioEl.autoplay = true; audioEl.srcObject = destino.stream;   // pelo <audio>: o cancelamento de eco reconhece a voz dela
+      player.port.onmessage = (e) => { tocando = e.data.type === 'playing'; };
+    }
+    if (ctx.state === 'suspended') {                 // ligado pelo Macro Deck sem ninguém clicar na página: o Chrome pode segurar o som
+      await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1500))]);
+      if (ctx.state === 'suspended') { A.toast('Clique uma vez em qualquer lugar do Comando Live para liberar o som da Taty.'); const libera = () => { ctx.resume(); document.removeEventListener('pointerdown', libera); }; document.addEventListener('pointerdown', libera); }
+    }
+    if (A.aud().saida && audioEl.setSinkId) await audioEl.setSinkId(A.aud().saida).catch(() => {});
+    await audioEl.play().catch(() => {});
+    volume();
+    // microfone que já vem tratado (Voicemeeter, cabo virtual, Krisp...): o Chrome não trata de novo (filtro em cima de filtro deixa a voz robótica e o Google entende errado)
+    const tratado = /voicemeeter|vb-audio|vaio|cable|voicemod|broadcast|krisp/i.test(A.aud().micNome || '');
+    const audio = { echoCancellation: !tratado, noiseSuppression: !tratado, autoGainControl: !tratado, channelCount: 1 };   // tratado = já limpo (ex.: NVIDIA Broadcast): sem mais filtros do Chrome
+    if (A.acharDisp) await A.acharDisp().catch(() => {});   // o Chrome pode ter trocado o código do aparelho: reencontra pelo nome
+    if (A.aud().mic) audio.deviceId = { exact: A.aud().mic };
+    try { micStream = await navigator.mediaDevices.getUserMedia({ audio }); }
+    catch (e) {
+      if (!A.aud().mic) throw e;
+      delete audio.deviceId; micStream = await navigator.mediaDevices.getUserMedia({ audio });   // padrão: com ele liberado, os nomes aparecem
+      const antes = A.aud().mic;
+      if (A.acharDisp) await A.acharDisp().catch(() => {});
+      if (A.aud().mic && A.aud().mic !== antes) {
+        try { const certo = await navigator.mediaDevices.getUserMedia({ audio: { ...audio, deviceId: { exact: A.aud().mic } } }); micStream.getTracks().forEach((t) => t.stop()); micStream = certo; }
+        catch (_) { toast('Não consegui abrir o microfone escolhido. Usando o padrão.'); }
+      } else toast('Não achei o microfone escolhido (' + (A.aud().micNome || 'desconectado') + '). Usando o padrão.');
+    }
+    if (A.aud().saida && audioEl && audioEl.setSinkId) await audioEl.setSinkId(A.aud().saida).catch(() => {});
+    if (A.listarDisp) A.listarDisp();   // com o microfone liberado, os nomes das saídas aparecem
+    const fonte = ctx.createMediaStreamSource(micStream);
+    micNode = new AudioWorkletNode(ctx, 'mic-processor');
+    const mudo = ctx.createGain(); mudo.gain.value = 0;
+    fonte.connect(micNode).connect(mudo).connect(ctx.destination);
+    micNode.port.onmessage = (e) => { if (!PONTE.naCall) aoCapturar(e.data.pcm, e.data.rms); };   // na call do Discord quem ouve é a ponte
+  }
+  function volume() {
+    if (!ganho) return;
+    const EST = A.est(), av = (EST && EST.avatar) || {};
+    ganho.gain.value = av.mudo || PONTE.naCall ? 0 : ((Number(A.aud().vol) || 100) / 100) * ((av.volume ?? 100) / 100);   // na call: a voz sai pelo Discord (sem eco aqui)
+  }
+  function soltarMic() {
+    try { micNode && micNode.disconnect(); } catch (_) {}
+    if (micStream) micStream.getTracks().forEach((t) => t.stop());
+    micStream = null; micNode = null;
+  }
+  function limparAudio() { ponteMandar({ t: 'cortar' }); if (player) player.port.postMessage({ type: 'clear' }); blocosAltos = 0; restaurar(); falaAte = Date.now(); }
+  function abaixar() { if (!ganho) return; ganho.gain.setTargetAtTime(0.15 * ganho.gain.value, ctx.currentTime, 0.02); clearTimeout(timerAbaixado); timerAbaixado = setTimeout(restaurar, 700); }
+  function restaurar() { clearTimeout(timerAbaixado); volume(); }
+
+  function b64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+  function deB64(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+
+  // o microfone manda um bloco a cada 40 ms: serve também de relógio (continua rodando com a aba minimizada)
+  function aoCapturar(pcm, rms) {
+    if (rms > MIC_ALTO) ultimoMicAlto = Date.now();
+    const n = el('liveNivel'); if (n) n.firstElementChild.style.width = Math.min(100, rms * 400) + '%';
+    const agora = Date.now();
+    if (agora - ultimoPump > 300) { ultimoPump = agora; pump(); if (eventoFalaPendente && agora - ultimoEventoFala > 1500) enviarFala(); }
+    if (L.ativo && agora - ultimoFeed > 2000) { ultimoFeed = agora; A.ciclo(); }
+    if (modoChamar && !pelaVoz) {
+      guardar(pcm, rms);
+      if (!pronto || bloqueio || !ws || ws.readyState !== 1 || !porta) return;   // porta fechada: nada vai pro Gemini
+      enviarBloco(pcm);
+      if (agora - ultimoAlto > FIM_MS) fecharPorta();
+    } else {
+      if (!pronto || bloqueio || !ws || ws.readyState !== 1) return;
+      enviarBloco(pcm);
+    }
+    if (tocando && rms > 0.045 && (!modoChamar || porta || (pelaVoz && Date.now() < conversaAte))) { if (++blocosAltos >= 3) abaixar(); } else blocosAltos = 0;   // no modo chamar, o eco dela não abaixa a própria voz   // barge-in: abaixa a voz dela na hora
+  }
+
+  // ---------- conexão com o Gemini ----------
+  async function ligar() {
+    if (L.ativo) return;
+    caiuSozinha = false; sessaoDesde = 0;
+    const EST = A.est();
+    if (EST && EST.emergencia) return toast('Parada de emergência ligada. Retome primeiro.');
+    if (!('AudioWorkletNode' in window)) return toast('Use o Chrome ou o Edge no computador para a Taty ao vivo.');
+    status('Preparando microfone…');
+    try { await prepararAudio(); } catch (e) { status('Sem microfone', 'ruim'); return toast('Libere o microfone para este site e tente de novo.'); }
+    status('Conectando ao Gemini…');
+    const j = await api({ acao: 'live_token' }).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor da Taty.' }));
+    if (!j.ok) { soltarMic(); status('Desligada'); return toast(j.erro || 'Não consegui ligar a Taty ao vivo.'); }
+    setup = j; handle = null; modeloIdx = 0; tentativas = 0;
+    const OK = ['gemini-2.5-flash-native-audio-latest', 'gemini-2.5-flash-native-audio-preview-09-2025'];   // o gemini-live-2.5-flash-preview não existe mais
+    setup.modelos = (setup.modelos || []).filter((m) => OK.includes(m)); if (!setup.modelos.length) setup.modelos = OK;
+    // modelo novo (opcional, escolhido no Comando Live): vai na frente; se o Google recusar, volta sozinho pro estável
+    novoAtivo = ''; testesOff = false;
+    let escolhido = ''; try { escolhido = localStorage.getItem('tatyModelo') || ''; } catch (_) {}
+    if (L.MODELOS_NOVOS.includes(escolhido)) { setup.modelos = [escolhido, ...setup.modelos]; novoAtivo = escolhido; }
+    L.ativo = true; botao();
+    if (A.ouvindo()) A.pararRec();   // a escuta antiga sai de cena
+    cursor = A.ultimoChat();
+    ultimoFeed = 0;
+    conectar(j.token);
+    A.ciclo();
+  }
+
+  function conectar(token) {
+    const modelo = setup.modelos[modeloIdx] || setup.modelos[0];
+    modoChamar = soChamar(); porta = false; pelaVoz = modoChamar && proativo; turnoMudo = false;
+    if (modoChamar && !pelaVoz) ligarSR(); else desligarSR();
+    const meu = new WebSocket(WS_URL + token);
+    const anterior = ws;
+    ws = meu; pronto = false;
+    meu.onopen = () => {
+      meu.send(JSON.stringify({ setup: {
+        model: 'models/' + modelo,
+        generationConfig: { responseModalities: ['AUDIO'], ...(semPensar ? { thinkingConfig: { thinkingBudget: 0 } } : {}), speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: teste().voz || setup.voz } } } },
+        systemInstruction: { parts: [{ text: IDIOMA + NOME + setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') + (temaLive() ? '\n\nTEMA DA LIVE DE HOJE (o streamer escreveu): ' + temaLive() : '') }], role: 'user' },
+        tools: teste().busca ? [...setup.ferramentas, { googleSearch: {} }] : setup.ferramentas,
+        inputAudioTranscription: idiomaFixo ? { languageCodes: ['pt-BR'] } : {}, outputAudioTranscription: {},
+        contextWindowCompression: { slidingWindow: {} },
+        sessionResumption: handle ? { handle } : {},
+        ...(emocao || teste().emocao ? { enableAffectiveDialog: true } : {}),
+        ...(modoChamar && !pelaVoz ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } }
+          : vadAjustado ? { realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 450, prefixPaddingMs: 300 } } } : {}),   // espera 0,45 s de silêncio (não corta nas pausas curtas) e só conta como fala voz de verdade, não ruído de call (não interrompe ela à toa)
+        ...(pelaVoz ? { proactivity: { proactiveAudio: true } } : {}),   // ela ouve tudo e decide ficar quieta quando não é com ela
+      } }));
+    };
+    meu.onmessage = async (e) => {
+      if (meu !== ws) return;
+      let txt = e.data;
+      if (txt instanceof Blob) txt = await txt.text(); else if (txt instanceof ArrayBuffer) txt = new TextDecoder().decode(txt);
+      let m; try { m = JSON.parse(txt); } catch (_) { return; }
+      receber(m, meu, anterior);
+    };
+    meu.onclose = (e) => {
+      if (meu !== ws || !L.ativo) return;
+      const eraPronto = pronto; pronto = false;
+      if (!eraPronto && novoAtivo && modeloIdx === 0 && setup.modelos.length > 1) {   // o modelo novo não aceitou a conexão: volta pro estável sem mexer em mais nada
+        console.warn('[Taty ao vivo] modelo novo recusado', e.code, e.reason); novoAtivo = ''; modeloIdx = 1; handle = null;
+        A.toast('O modelo novo não funcionou agora. Voltei pro modelo de sempre.'); reconectar(0); return;
+      }
+      if (!eraPronto && !testesOff && L.testesAtivos()) {   // algum recurso de teste foi recusado: tira todos e conecta do jeito de sempre
+        console.warn('[Taty ao vivo] recurso de teste recusado', e.code, e.reason); testesOff = true; handle = null;
+        A.toast('Um recurso de teste não funcionou agora. Desliguei os testes e voltei pro jeito de sempre.'); reconectar(0); return;
+      }
+      if (!eraPronto && handle && tentativas >= 1) handle = null;   // a sessão antiga não aceitou o jeito novo de ouvir: começa uma nova
+      console.warn('[Taty ao vivo] conexão fechada', e.code, e.reason);
+      if (/proactiv/i.test(e.reason || '') && proativo) { proativo = false; reconectar(0); return; }
+      if (!eraPronto && emocao && /affective|unknown name|invalid json payload/i.test(e.reason || '')) { emocao = false; console.warn('[Taty ao vivo] voz com emoção recusada, seguindo sem'); reconectar(0); return; }
+      if (!eraPronto && semPensar && /think/i.test(e.reason || '')) { semPensar = false; console.warn('[Taty ao vivo] modo sem pensar recusado, seguindo com o padrão'); reconectar(0); return; }
+      if (!eraPronto && idiomaFixo && /language|transcription/i.test(e.reason || '')) { idiomaFixo = false; console.warn('[Taty ao vivo] idioma fixo recusado, seguindo sem ele'); reconectar(0); return; }
+      if (!eraPronto && vadAjustado && /sensitiv|silence|prefix|activity|realtime_?input/i.test(e.reason || '')) { vadAjustado = false; console.warn('[Taty ao vivo] ajuste de fim de fala recusado, seguindo com o padrão'); reconectar(0); return; }   // sem esse recurso: volta pro jeito antigo (reconhecedor do Chrome)
+      if (!eraPronto && /model|not found|not supported|unsupported/i.test(e.reason || '') && modeloIdx + 1 < setup.modelos.length) { modeloIdx++; reconectar(0); return; }
+      reconectar(eraPronto ? 300 : 1500, e.reason);
+    };
+  }
+
+  async function reconectar(espera, motivo) {
+    if (!L.ativo) return;
+    if (++tentativas > 6) { status('Caiu', 'ruim'); toast('A Taty ao vivo caiu e não voltou' + (motivo ? ': ' + motivo : '') + '. Clique no status do topo para reconectar.'); caiuSozinha = true; desligar(); return; }
+    status('Reconectando…', 'aviso');
+    limparAudio(); fecharTurno(false);
+    await new Promise((r) => setTimeout(r, espera * tentativas));
+    if (!L.ativo) return;
+    const j = await api({ acao: 'live_token', so: 'token' }).catch(() => ({ ok: false }));
+    if (!j.ok) return reconectar(2000, j.erro);
+    conectar(j.token);
+  }
+
+  function receber(m, conexao, anterior) {
+    if (m.setupComplete) {
+      if (novoAtivo && modeloIdx === 0 && !pronto && !L.avisouNovo) { L.avisouNovo = true; A.toast('Taty conectada no modelo novo (' + novoAtivo + ').'); }
+      pronto = true; tentativas = 0; renovando = false; caiuSozinha = false; if (!sessaoDesde) sessaoDesde = Date.now(); ultimoContexto = Date.now() - 235000;   // manda o contexto da live uns segundos depois de conectar
+      if (anterior && anterior !== conexao) try { anterior.close(); } catch (_) {}
+      status(modoChamar ? 'Ao vivo · só quando chamar "Taty"' + (pelaVoz ? ' (ela ouve e reconhece o nome)' : '') : 'Ao vivo · te escutando', 'ok');
+      if (bloqueio) status(bloqueio, 'ruim');
+    }
+    const sc = m.serverContent;
+    if (sc) {
+      if (sc.interrupted) { limparAudio(); fecharTurno(false); evento({ tipo: 'interrompida' }); if (!naoRenovar) conversaAte = Date.now() + CONVERSA_MS; }   // cortada: dá pra continuar sem repetir o nome
+      if (sc.inputTranscription && sc.inputTranscription.text) {
+        ultimaFalaStreamer = Date.now();
+        if (!turnoOuvi) evento({ tipo: 'ouvindo' });
+        const ouvido = limparOuvido(sc.inputTranscription.text);
+        if (ouvido) {
+          const trecho = turnoOuvi.slice(-12) + ouvido;            // o nome pode vir quebrado entre dois pedaços ("Ta" + "ty")
+          turnoOuvi += ouvido; log('eu', ouvido);
+          if (pelaVoz && !nomeValido && idxNome(trecho) >= 0) {
+            if (tocando && Date.now() - ultimoMicAlto > 1500) log('sistema', '🔇 ouvi "Taty" enquanto ela falava, mas seu microfone estava baixo: era a voz dela vazando (ignorado)', true);
+            else { nomeValido = true; naoRenovar = false; conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); }   // chamou "Taty": abre a conversa
+          }
+        }
+      }
+      // jeito novo do só quando chamar: se ela for responder sem ter sido chamada (e fora da conversa), essa resposta não sai
+      if (pelaVoz && !turnoMudo && !turnoTexto && sc.modelTurn && Date.now() > conversaAte && turnoOuvi.trim() && !nomeValido) {
+        turnoMudo = true; log('eu', '🔇 ' + turnoOuvi.trim().slice(-120) + '  (sem "Taty": ignorado)', true); fecharLinha();
+      }
+      for (const part of (sc.modelTurn && sc.modelTurn.parts) || []) {
+        const d = part.inlineData;
+        if (!d || !d.data || !/^audio\//.test(d.mimeType || '')) continue;
+        if (bloqueio || turnoMudo) continue;                      // PARAR TUDO / Silenciar / não era com ela: a voz não sai
+        const buf = deB64(d.data);
+        falaAte = Math.max(Date.now(), falaAte) + (buf.byteLength / 2 / 24000) * 1000;
+        if (PONTE.naCall) ponteVoz(buf);                         // a voz vai pra call do Discord
+        volume(); player.port.postMessage(buf, [buf]);
+        if (!naoRenovar) conversaAte = Math.max(conversaAte, falaAte + CONVERSA_MS);   // o minuto conta a partir do fim da fala dela
+      }
+      if (sc.outputTranscription && sc.outputTranscription.text && !bloqueio && !turnoMudo) {
+        const primeiro = !turnoTexto;
+        const fala = limparCtrl(sc.outputTranscription.text);           // tira <ctrl46> e afins antes de mostrar
+        if (fala.trim() || turnoTexto) { turnoTexto += fala; if (fala.trim()) log('taty', fala); }
+        eventoFalaPendente = 1;
+        if (primeiro) enviarFala();
+      }
+      if (sc.turnComplete && pelaVoz && turnoOuvi.trim()) {   // no jeito novo, quem ouve o pedido é o próprio Gemini
+        const pe = pedidoEscuta(turnoOuvi);
+        if (pe === true && (idxNome(turnoOuvi) >= 0 || Date.now() < conversaAte || turnoMudo === false)) encerrarConversa(ehFim(turnoOuvi) ? 'fim de papo' : 'só quando chamar');
+        else if (pe === false && idxNome(turnoOuvi) >= 0) api({ acao: 'escuta', on: 0, quem: 'voz' }).then((j) => { if (j && j.estado) A.aplicarEstado && A.aplicarEstado(j.estado); }).catch(() => {});
+      }
+      if (sc.turnComplete) turnoMudo = false;
+      if (sc.turnComplete && !modoChamar && turnoOuvi.trim() && pedidoEscuta(turnoOuvi) === true) { encerrarConversa(ehFim(turnoOuvi) ? 'fim de papo' : 'só quando chamar'); pedirSoChamar(); }   // "era só isso" na conversa livre: volta pro só quando chamar
+      if (sc.turnComplete) ponteMandar({ t: 'fim' });
+      if (sc.turnComplete) { fecharTurno(true); if (naoRenovar) { conversaAte = 0; naoRenovar = false; } else conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); }
+    }
+    if (m.toolCall && m.toolCall.functionCalls) ferramentas(m.toolCall.functionCalls);
+    if (m.toolCallCancellation) for (const id of m.toolCallCancellation.ids || []) canceladas.add(id);
+    if (m.sessionResumptionUpdate && m.sessionResumptionUpdate.resumable && m.sessionResumptionUpdate.newHandle) handle = m.sessionResumptionUpdate.newHandle;
+    if (m.goAway && !renovando) {                                   // o Google vai encerrar a sessão: renova sem cortar
+      renovando = true;
+      api({ acao: 'live_token', so: 'token' }).then((j) => { if (j.ok && L.ativo) conectar(j.token); else renovando = false; }).catch(() => { renovando = false; });
+    }
+  }
+
+  function enviarFala() {
+    eventoFalaPendente = 0; ultimoEventoFala = Date.now();
+    const t = turnoTexto.trim(); if (!t) return;
+    evento({ tipo: 'fala', texto: t.length > 380 ? '…' + t.slice(-380) : t });
+  }
+  // a legenda do Google às vezes vira "<noise>" ou outro alfabeto quando é só barulho: não mostra nem usa isso
+  function limparOuvido(t) {
+    let x = limparCtrl(t).replace(/<\s*noise\s*>/gi, ' ');
+    x = x.split(/(\s+)/).filter((w) => !/[\u0100-\u024F\u1E00-\u1EFF]/.test(w)).join('');   // palavras com letras que não existem em português (ă ș č ė ł ő…): é o Google "ouvindo" outro idioma
+    if (/[\u0590-\u08FF\u0400-\u04FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\u0530-\u058F]/.test(x) && !/[A-Za-zÀ-ÿ]{2}/.test(x)) return '';
+    x = x.replace(/[\u0590-\u08FF\u0400-\u04FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\u0530-\u058F]+/g, ' ');
+    return /[A-Za-zÀ-ÿ0-9]/.test(x) ? x.replace(/\s{2,}/g, ' ') : '';
+  }
+  function fecharTurno(completo) {
+    if (completo && (turnoTexto.trim() || turnoOuvi.trim())) evento({ tipo: 'fim', texto: turnoTexto.trim().slice(-400), ouviu: turnoOuvi.trim().slice(-300), quem: A.apelido() });
+    turnoTexto = ''; turnoOuvi = ''; nomeValido = false; eventoFalaPendente = 0; fecharLinha();
+  }
+  function evento(d) { api({ acao: 'live_evento', ...d }).catch(() => {}); if (window.TatyVTS) { try { TatyVTS.estado(d); } catch (_) {} } }
+
+  // ---------- ferramentas ----------
+  const EXPRS = ['neutro', 'rindo', 'surpreso', 'bravo', 'feliz', 'triste', 'pensativo', 'piscando'];
+  async function ferramentas(chamadas) {
+    const respostas = await Promise.all(chamadas.map(async (c) => {
+      const a = c.args || {};
+      let r;
+      try { r = await executar(c.name, a); } catch (e) { r = { ok: false, error: e.message || 'erro' }; }
+      return { id: c.id, name: c.name, response: r };
+    }));
+    const validas = respostas.filter((x) => !(x.id && canceladas.delete(x.id)));
+    if (validas.length && ws && ws.readyState === 1) ws.send(JSON.stringify({ toolResponse: { functionResponses: validas } }));
+  }
+  async function executar(nome, a) {
+    if (nome === 'trigger_avatar_expression') {
+      const ex = EXPRS.includes(a.expression) ? a.expression : 'neutro';
+      const ms = Math.min(10000, Math.max(300, Math.round(Number(a.duration_ms) || 2000)));
+      evento({ tipo: 'expr', expressao: ex, ms });
+      return { ok: true, expression: ex, duration_ms: ms };
+    }
+    if (nome === 'get_current_time') {
+      const d = new Date(), f = (o) => new Intl.DateTimeFormat('pt-BR', o).format(d), h = d.getHours();
+      return { dia_da_semana: f({ weekday: 'long' }), data: f({ day: '2-digit', month: 'long', year: 'numeric' }), hora: f({ hour: '2-digit', minute: '2-digit' }), periodo: h < 5 ? 'madrugada' : h < 12 ? 'manhã' : h < 18 ? 'tarde' : 'noite' };
+    }
+    if (nome === 'save_user_fact') {                                // grava em segundo plano: a resposta volta na hora e a fala não espera o banco
+      const fato = String(a.fact || '').trim().slice(0, 300);
+      if (!fato) return { ok: false, error: 'Fato vazio.' };
+      api({ acao: 'memoria', op: 'add', texto: fato, cat: String(a.category || '') }).then((j) => { if (j && j.ok === false) log('sistema', '⚠️ não consegui guardar na memória: ' + (j.erro || j.error || ''), true); }).catch(() => log('sistema', '⚠️ não consegui guardar na memória agora (sem conexão).', true));
+      return { ok: true, salvo: fato };
+    }
+    if (nome === 'read_live_chat') return api({ acao: 'chat_recente', n: Math.round(Number(a.limit) || 15), p: String(a.platform || 'ambas') }).catch(() => ({ ok: false, error: 'Sem conexão com o servidor agora.' }));
+    if (nome === 'set_listen_mode') { const on = a.mode === 'only_when_called'; if (on) { encerrarConversa('só quando chamar'); fecharPorta(); } const j = await api({ acao: 'escuta', on: on ? 1 : 0, quem: 'voz' }).catch(() => ({ ok: false })); if (j && j.estado && A.aplicarEstado) A.aplicarEstado(j.estado); return { ok: !!j.ok, modo: on ? 'só quando chamar' : 'livre' }; }
+    if (nome === 'search_web') {
+      const q = String(a.query || '').trim().slice(0, 200);
+      log('sistema', '🔎 pesquisando: ' + q, true); evento({ tipo: 'pensando', ms: 9000 });   // o overlay mostra ela pensando
+      const j = await Promise.race([api({ acao: 'search_web', q }), new Promise((r) => setTimeout(() => r({ ok: false, erro: 'A busca demorou demais. Diga que não conseguiu ver agora.' }), 9000))]).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor agora.' }));
+      return j && j.ok ? { ok: true, resultado: j.resultado } : { ok: false, error: (j && (j.erro || j.error)) || 'A busca falhou agora.' };
+    }
+    if (nome === 'send_chat_message') return escreverNoChat(String(a.platform || ''), String(a.text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 280));
+    return { ok: false, error: 'Ferramenta desconhecida: ' + nome };
+  }
+  async function escreverNoChat(p, texto) {
+    if (!['twitch', 'youtube', 'ambas'].includes(p)) return { ok: false, error: 'platform deve ser twitch, youtube ou ambas.' };
+    if (!texto) return { ok: false, error: 'Texto vazio.' };
+    if (bloqueio) return { ok: false, error: bloqueio };
+    const agora = Date.now(), plats = p === 'ambas' ? ['twitch', 'youtube'] : [p];
+    const pediu = agora - ultimaFalaStreamer < 180000, respondendo = plats.some((x) => agora - (ultimoChatPlat[x] || 0) < 120000);
+    if (!pediu && !respondendo) return { ok: false, error: 'Só use para responder alguém do chat ou quando o streamer pedir.' };
+    if (agora - ultimoEnvioChat < 2000) return { ok: false, error: 'Espere 2 segundos entre uma mensagem e outra e tente de novo.' };
+    if (/https?:\/\/|www\./i.test(texto)) return { ok: false, error: 'Sem links no chat.' };
+    ultimoEnvioChat = agora;
+    const res = {};
+    for (const x of plats) {
+      const EST = A.est(), c = EST && EST.plataformas && EST.plataformas[x];
+      if (c && !c.ligada) { res[x] = 'plataforma pausada no Comando Live'; continue; }
+      const r = await api({ acao: 'dizer', p: x, msg: texto, origem: 'vozpc' }).catch(() => ({ ok: false, motivo: 'sem conexão' }));
+      res[x] = r.ok ? 'enviado' : 'não foi (' + (r.motivo || 'erro') + ')';
+    }
+    return { ok: Object.values(res).includes('enviado'), resultado: res };
+  }
+
+  // ---------- chat da live (segue o modo de cada plataforma) ----------
+  const sa = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+  const RE_PERG = /^(como|qual|quais|quando|onde|por que|porque|pq|quem|quanto|quantos|quantas|o que|oq|sera que|tem como|alguem sabe)\b/;
+  function bloqueado(e) {
+    if (!e) return '';
+    if (e.emergencia) return 'PARAR TUDO ligado: a Taty está calada';
+    if (Date.now() < (e.silencioAte || 0)) return 'Taty silenciada';
+    if (e.avatar && e.avatar.pausado) return 'Taty pausada';
+    return '';
+  }
+  // ---------- ligar / desligar pelo Macro Deck ----------
+  // Chega pela Ponte (na hora) ou pelo servidor (no próximo ciclo do painel). Cada comando tem um número: nunca repete.
+  let comandoVisto = Number((() => { try { return localStorage.getItem('tatyLiveCmd'); } catch (_) { return 0; } })()) || 0;
+  function comandoLive(acao, n) {
+    if (n) { if (n <= comandoVisto) return; comandoVisto = n; try { localStorage.setItem('tatyLiveCmd', String(n)); } catch (_) {} }
+    if (acao === 'alternar') acao = L.ativo ? 'desligar' : 'ligar';
+    if (acao === 'ligar' && !L.ativo) { pausadaDiscord = false; A.toast('Macro Deck: ligando a Taty ao vivo…'); ligar(); }
+    else if (acao === 'desligar' && L.ativo) { A.toast('Macro Deck: Taty ao vivo desligada.'); desligar(); }
+  }
+  L.comando = comandoLive;
+  function aoFeed(j) {
+    const c = j && j.estado && j.estado.liveCmd;
+    if (c && c.n > comandoVisto) {
+      if (!comandoVisto) { comandoVisto = c.n; try { localStorage.setItem('tatyLiveCmd', String(c.n)); } catch (_) {} }   // primeira vez neste aparelho: não executa comando velho
+      else if ((Number(j.agora) || Date.now()) - c.n < 45000) comandoLive(c.acao, c.n);
+      else { comandoVisto = c.n; try { localStorage.setItem('tatyLiveCmd', String(c.n)); } catch (_) {} }
+    }
+    discordServidor = !!(j && j.estado && j.estado.discord);
+    if (L.ativo || pausadaDiscord) decidirDiscord();
+    if (!L.ativo) return;
+    const b = bloqueado(j.estado);
+    if (b && !bloqueio) { limparAudio(); fecharTurno(false); filaChat.length = 0; filaEventos.length = 0; evento({ tipo: 'interrompida' }); if (ws && ws.readyState === 1) ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); }
+    if (b !== bloqueio) { bloqueio = b; if (b) fecharPorta(); status(b || (pronto ? (modoChamar ? 'Ao vivo · só quando chamar "Taty"' : 'Ao vivo · te escutando') : 'Conectando…'), b ? 'ruim' : pronto ? 'ok' : ''); }
+    conferirModo();
+    volume();
+    const linhas = (j.chat || []).slice().sort((x, y) => x.id - y.id);
+    for (const r of linhas) {
+      if (r.id <= cursor) continue;
+      cursor = r.id;
+      if (!bloqueio) avaliar(r, j.estado);
+    }
+  }
+  function avaliar(r, e) {
+    const plat = r.plataforma === 'youtube' ? 'youtube' : r.plataforma === 'twitch' ? 'twitch' : '';
+    const cfg = plat && e && e.plataformas && e.plataformas[plat];
+    if (!cfg || !cfg.ligada || cfg.modo === 'assistido') return;
+    if (String(r.marcas || '').split(',').includes('ia') || /^taty(_ia)?$/i.test(r.autor || '') || r.moderada) return;
+    let texto = String(r.texto || '').trim();
+    const cmd = texto.match(/^!(taty|ia)\s+(.+)/i);
+    if (cmd) texto = cmd[2].trim(); else if (texto.startsWith('!')) return;
+    if (texto.length < 2) return;
+    const s = sa(texto), agora = Date.now(), k = plat + ':' + String(r.autor).toLowerCase();
+    if (cmd || /\b(taty|tati|tatiana|thalita|talita|thalyta|talyta)\b/.test(s)) {
+      if (agora - (porAutor.get(k) || 0) < 15000) return;
+      porAutor.set(k, agora);
+      return enfileirar({ plat, autor: r.autor, texto, chamou: true, em: agora });
+    }
+    if (cfg.modo !== 'auto') return;
+    const pergunta = texto.includes('?') || RE_PERG.test(s);
+    if (cfg.soPerguntas && !pergunta) return;
+    if (!pergunta && (s.split(' ').length < 4 || Math.random() > 0.35)) return;
+    if (agora - (espontAutor.get(k) || 0) < 180000) return;
+    if (agora - (espontPlat[plat] || 0) < (cfg.intervalo || 60) * 1000) return;
+    espontAutor.set(k, agora); espontPlat[plat] = agora;
+    enfileirar({ plat, autor: r.autor, texto, chamou: false, em: agora });
+  }
+  function enfileirar(item) {
+    filaChat.push(item);
+    while (filaChat.length > 4) { const i = filaChat.findIndex((x) => !x.chamou); filaChat.splice(i >= 0 ? i : 0, 1); }
+  }
+  function livre() { const agora = Date.now(); return pronto && !bloqueio && agora > falaAte + 700 && agora - ultimaFalaStreamer > 2500 && !turnoOuvi; }
+  // evento novo: entra na fila por prioridade (monetização primeiro); a Taty agradece quando o streamer não estiver falando
+  function aoEvento(ev) {
+    if (window.TatyVTS && ev) { try { TatyVTS.evento(ev); } catch (_) {} }
+    if (!L.ativo || bloqueio || !ev) return;
+    filaEventos.push(ev);
+    filaEventos.sort((a, b) => (a.prioridade || 3) - (b.prioridade || 3) || a.em - b.em);
+    while (filaEventos.length > 6) filaEventos.pop();   // rajada enorme: fica com os mais importantes
+  }
+  function linhaEvento(ev) {
+    const F = window.TatyEventos && window.TatyEventos.frase ? window.TatyEventos.frase(ev) : ev.nome + ' ' + ev.tipo;
+    const msg = String(ev.mensagem || '').replace(/\b[A-Za-z]+\d+\b/g, '').replace(/\s{2,}/g, ' ').trim();
+    return `[EVENTO ${String(ev.tipo).toUpperCase()}${ev.teste ? ' · TESTE' : ''}] ${F}.${msg && ev.tipo !== 'resgate' ? ` Mensagem: "${msg.slice(0, 160)}".` : ''} (Alerta da live.) Agradeça agora, em uma frase curta e animada, chamando pelo nome. É um alerta novo: não continue o assunto anterior.`;
+  }
+  // estado atual da transmissão (título, jogo, tempo, espectadores, métricas da sessão): entra de leve, sem pedir resposta
+  async function injetarContexto() {
+    ultimoContexto = Date.now();
+    const j = await api({ acao: 'contexto_live' }).catch(() => null);
+    const tema = temaLive(), texto = [(j && j.ok && j.texto) || '', tema ? 'TEMA DA LIVE (o streamer escreveu): ' + tema : ''].filter(Boolean).join('\n');
+    if (!texto || !ws || ws.readyState !== 1 || !pronto) return;
+    ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[CONTEXTO DA LIVE agora — só para você saber, não responda]\n' + texto }] }], turnComplete: false } }));
+  }
+  function pump() {
+    const agora = Date.now();
+    if (L.ativo && pronto && livre() && agora - ultimoContexto > 240000) injetarContexto();   // a cada 4 min (e logo ao conectar)
+    for (let i = filaEventos.length - 1; i >= 0; i--) if (agora - filaEventos[i].em > (filaEventos[i].prioridade === 1 ? 120000 : 45000)) filaEventos.splice(i, 1);
+    if (filaEventos.length && L.ativo && livre() && ws && ws.readyState === 1 && agora - ultimoEventoFalado > 6000) {
+      const ev = filaEventos.shift();
+      ultimoEventoFalado = agora; falaAte = agora + 1500;
+      ws.send(JSON.stringify({ realtimeInput: { text: linhaEvento(ev) } }));
+      log('chat', '🎉 ' + (window.TatyEventos && window.TatyEventos.frase ? window.TatyEventos.frase(ev) : ev.tipo), true); fecharLinha();
+      return;   // um por vez: o chat espera a próxima volta
+    }
+    for (let i = filaChat.length - 1; i >= 0; i--) if (agora - filaChat[i].em > (filaChat[i].chamou ? 60000 : 30000)) filaChat.splice(i, 1);
+    if (!filaChat.length || !L.ativo || !livre() || !ws || ws.readyState !== 1) return;
+    const i = filaChat.findIndex((x) => x.chamou);
+    const [it] = filaChat.splice(i >= 0 ? i : 0, 1);
+    const P2 = it.plat === 'youtube' ? 'YOUTUBE' : 'TWITCH';
+    const linha = it.chamou ? `[CHAT ${P2}] ${it.autor} chamou você: ${it.texto}` : `[CHAT ${P2} · ninguém te chamou] ${it.autor}: ${it.texto}`;
+    ultimoChatPlat[it.plat] = agora; falaAte = agora + 1500;
+    ws.send(JSON.stringify({ realtimeInput: { text: linha } }));
+    log('chat', `${it.plat === 'youtube' ? 'YouTube' : 'Twitch'} · ${it.autor}${it.chamou ? '' : ' (entrou sozinha)'}: ${it.texto}`, true); fecharLinha();
+  }
+
+  /** Texto digitado pelo streamer no campo "Fale com a Taty" (também interrompe a fala dela). */
+  function texto(t) {
+    if (!L.ativo || !pronto || !ws || ws.readyState !== 1) return false;
+    limparAudio(); fecharTurno(false);
+    ultimaFalaStreamer = Date.now(); turnoOuvi = t;
+    ws.send(JSON.stringify({ realtimeInput: { text: t } }));
+    log('eu', t, true); fecharLinha();
+    return true;
+  }
+
+  // ---------- desligar ----------
+  function desligar() {
+    if (!L.ativo) return;
+    L.ativo = false; pronto = false; botao(); sessaoDesde = 0;
+    const w = ws; ws = null; try { w && w.close(); } catch (_) {}
+    limparAudio(); desligarSR(); porta = false; buffer.length = 0; soltarMic(); filaChat.length = 0; filaEventos.length = 0; ultimoContexto = 0; fecharTurno(false);
+    evento({ tipo: 'interrompida' });
+    api({ acao: 'feed', desde: A.ultimoChat(), vozpc: '0' }).catch(() => {});
+    status('Desligada');
+    const n = el('liveNivel'); if (n) n.firstElementChild.style.width = '0';
+  }
+
+  // ---------- Taty no Discord: as duas nunca falam ao mesmo tempo ----------
+  // O programa da Taty no Discord avisa o servidor (e este computador) quando está numa call.
+  let pausadaDiscord = false, discordServidor = false, discordLocal = false, mudando = false;
+  L.pausada = () => pausadaDiscord;
+  async function decidirDiscord() {
+    if (mudando) return;
+    const naCall = (discordServidor && !PONTE.conectada) || discordLocal;
+    if (naCall && L.ativo) {
+      mudando = true; desligar(); pausadaDiscord = true;
+      status('Pausada: a Taty está na call do Discord');
+      toast('A Taty entrou na call do Discord. A Taty ao vivo daqui foi pausada para não falar duas vezes.');
+      mudando = false;
+    } else if (!naCall && pausadaDiscord) {
+      mudando = true; pausadaDiscord = false;
+      toast('A Taty saiu da call do Discord. Religando a Taty ao vivo.');
+      try { await ligar(); } finally { mudando = false; }
+    }
+  }
+  setInterval(async () => {
+    if (!L.ativo && !pausadaDiscord) return;
+    try {
+      const r = await fetch('http://127.0.0.1:18788/estado', { cache: 'no-store', signal: AbortSignal.timeout(1500) });
+      const j = await r.json(); discordLocal = !!j.naCall && !j.ponte;   // a ponte não pausa: a Taty daqui é que fala na call
+    } catch (_) { discordLocal = false; }
+    decidirDiscord();
+  }, 4000);
+
+  // ---------- PONTE DISCORD: o programa leve entra na call; quem ouve, pensa e fala é esta Taty ----------
+  // ws://127.0.0.1:18788/ponte (só neste PC). Chega: som da call (16 kHz, blocos de 40 ms), quem está falando, quem está na call.
+  // Vai: a voz da Taty (24 kHz) pra tocar na call, "cortar" (interrompida) e "fim" (acabou a fala).
+  const PONTE = (L.ponte = { conectada: false, naCall: false, canal: '', pessoas: [], ws: null });
+  let ponteTimer = 0, falantePonte = '', falanteAvisado = '', falanteEm = 0, callAvisada = '';
+  function ponteMandar(o) { const w = PONTE.ws; if (w && w.readyState === 1 && PONTE.naCall) try { w.send(JSON.stringify(o)); } catch (_) {} }
+  function ponteVoz(buf) { const w = PONTE.ws; if (w && w.readyState === 1 && w.bufferedAmount < 1 << 21) try { w.send(buf.slice(0)); } catch (_) {} }
+  function ponteLigar() {
+    clearTimeout(ponteTimer);
+    if (!painelAberto() || PONTE.ws) return;
+    let w; try { w = new WebSocket('ws://127.0.0.1:18788/ponte'); } catch (_) { ponteTimer = setTimeout(ponteLigar, 8000); return; }
+    w.binaryType = 'arraybuffer'; PONTE.ws = w;
+    w.onopen = () => { PONTE.conectada = true; if (L.ativo) { log('taty', '🔌 Ponte Discord conectada', true); fecharLinha(); } };
+    w.onmessage = (m) => {
+      if (typeof m.data !== 'string') {                          // som da call: entra como se fosse o microfone
+        if (!PONTE.naCall || !L.ativo) return;
+        const a = new Int16Array(m.data); let e = 0; for (let i = 0; i < a.length; i++) e += a[i] * a[i];
+        aoCapturar(m.data, Math.sqrt(e / Math.max(1, a.length)) / 32768); avisarFalantePonte(); return;
+      }
+      let j; try { j = JSON.parse(m.data); } catch (_) { return; }
+      if (j.t === 'call') ponteCall(j);
+      else if (j.t === 'falante' && j.nome) { falantePonte = j.nome; avisarFalantePonte(); }
+      else if (j.t === 'silenciar') { limparAudio(); toast('Taty silenciada por ' + j.min + ' min (Macro Deck).'); }
+      else if (j.t === 'resposta' && !j.ok && j.erro) toast(j.erro);
+      else if (j.t === 'live') comandoLive(j.acao, Number(j.n) || 0);
+    };
+    w.onclose = () => { const tinha = PONTE.naCall; PONTE.ws = null; PONTE.conectada = false; if (tinha) ponteCall({ canal: null }); if (painelAberto()) ponteTimer = setTimeout(ponteLigar, 5000); };
+    w.onerror = () => {};
+  }
+  function ponteDesligar() { clearTimeout(ponteTimer); const w = PONTE.ws; PONTE.ws = null; PONTE.conectada = false; PONTE.naCall = false; try { w && w.close(); } catch (_) {} volume(); }
+  function ponteCall(j) {
+    const antes = PONTE.naCall, canalAntes = PONTE.canal;
+    PONTE.naCall = !!j.canal; PONTE.canal = j.canal || ''; PONTE.pessoas = j.pessoas || [];
+    volume();
+    if (PONTE.naCall && !antes && L.ativo) { limparAudio(); toast('Taty na call do Discord "' + PONTE.canal + '": agora ela ouve a call e fala por lá.'); log('taty', '🎧 na call do Discord: ' + PONTE.canal, true); fecharLinha(); falanteAvisado = ''; }
+    if (!PONTE.naCall && antes && L.ativo) { toast('A Taty saiu da call do Discord: voltou a ouvir o seu microfone.'); log('taty', '🎧 saiu da call do Discord', true); fecharLinha(); callAvisada = ''; }
+    // conta pra ela (em silêncio) onde está e com quem
+    const chave = PONTE.naCall ? PONTE.canal + '|' + PONTE.pessoas.join(',') : '';
+    if (chave && chave !== callAvisada && ws && ws.readyState === 1 && pronto) {
+      callAvisada = chave;
+      const novo = !antes || canalAntes !== PONTE.canal;
+      ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: (novo ? '[DISCORD] Agora você está numa CALL DE VOZ no Discord, no canal "' + PONTE.canal + '". ' : '[DISCORD] Mudou quem está na call. ') +
+        'Na call agora: ' + (PONTE.pessoas.join(', ') || 'ninguém ainda') + '. Linhas "[DISCORD] Fulano está falando" só avisam quem começou a falar: use o nome da pessoa de forma natural, não leia o colchete em voz alta e não responda a elas sozinhas. Se não tiver certeza de quem falou, pergunte. — só para você saber, não responda agora.' }] }], turnComplete: false } }));
+    }
+  }
+  function avisarFalantePonte() {
+    if (!PONTE.naCall || !falantePonte || falantePonte === falanteAvisado) return;
+    if (!ws || ws.readyState !== 1 || !pronto || tocando || Date.now() - falanteEm < 300) return;   // 0,3 s: troca rápida de quem fala não confunde ela
+    falanteAvisado = falantePonte; falanteEm = Date.now();
+    log('sistema', '🎧 ' + falantePonte + ' está falando', true); fecharLinha();
+    ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[DISCORD] ' + falantePonte + ' está falando' }] }], turnComplete: false } }));
+  }
+  function painelAberto() { const a = document.getElementById('app'); return !!(a && !a.hidden); }
+  setInterval(() => { if (painelAberto() && !PONTE.ws) ponteLigar(); if (!painelAberto() && PONTE.ws) ponteDesligar(); }, 3000);
+
+  // ---------- botão ----------
+  document.addEventListener('DOMContentLoaded', init);
+  if (document.readyState !== 'loading') init();
+  function init() {
+    const b = el('btnLive'); if (!b || b.dataset.ok) return; b.dataset.ok = '1';
+    b.onclick = () => { pausadaDiscord = false; return L.ativo ? desligar() : ligar(); };
+    botao();
+  }
+  window.addEventListener('beforeunload', () => { if (!L.ativo || !navigator.sendBeacon) return; const b = A.beacon(); navigator.sendBeacon(b.url, new Blob([JSON.stringify({ acao: 'feed', vozpc: '0', senha: b.senha, sala: b.sala })], { type: 'text/plain' })); });
+})();

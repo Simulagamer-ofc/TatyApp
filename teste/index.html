@@ -1,0 +1,1970 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script>
+/* VERSÃO DE TESTE: guarda as configurações separadas da versão oficial (nada do que você marca aqui muda a Taty da live) */
+(function () { const P = 'teste:', S = Storage.prototype, g = S.getItem, st = S.setItem, r = S.removeItem;
+  S.getItem = function (k) { return g.call(this, P + k); }; S.setItem = function (k, v) { return st.call(this, P + k, v); }; S.removeItem = function (k) { return r.call(this, P + k); }; })();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🧪 TESTE · Comando Live · Taty</title>
+<meta name="theme-color" content="#0B0E14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07080a;--pn:#0f1013;--pn2:#16171b;--ln:#26222a;--ink:#f2f3f5;--mut:#a3a5ae;--red:#e8251a;--red2:#ff4a3d;--glow:#e8251a55;--ok:#3ecf7a;--warn:#f5b13d;--blue:#5aa7ff;--hud:"Rajdhani","Inter Tight",Inter,system-ui,sans-serif;--hh:64px;
+ --tw:#9146ff;--yt:#ff0033;--kk:#53fc18;--tt:#25f4ee}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{min-height:100dvh;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;background:radial-gradient(900px 500px at 85% -10%,#5a0d0844,transparent 70%),radial-gradient(700px 500px at -10% 110%,#3a070444,transparent 70%),linear-gradient(#ffffff05 1px,transparent 1px) 0 0/100% 32px,linear-gradient(90deg,#ffffff04 1px,transparent 1px) 0 0/32px 100%,var(--bg)}
+h1,h2,h3{font-family:var(--hud);font-weight:700;margin:0;line-height:1.05;text-transform:uppercase;letter-spacing:.05em}
+h2{font-size:18px;display:flex;align-items:center;gap:9px}h3{font-size:15px}
+h2::before{content:"";width:7px;height:7px;background:var(--red);transform:rotate(45deg);box-shadow:0 0 10px var(--red);flex:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid #2e2a30;border-radius:0;background:var(--pn2);padding:8px 14px;min-height:44px;font-family:var(--hud);font-weight:700;font-size:15px;letter-spacing:.05em;text-transform:uppercase;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);transition:background .15s,border-color .15s,box-shadow .15s}
+button:hover{background:#221417;border-color:#6a211b}
+button.p{background:linear-gradient(180deg,#ff3b2e,#c41a10);border-color:#ff5a4d;color:#fff;box-shadow:0 0 16px var(--glow)}button.p:hover{background:linear-gradient(180deg,#ff5245,#d82015)}
+button.g{background:transparent}
+button.s{min-height:36px;padding:4px 10px;font-size:13px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--red2);outline-offset:2px}
+input,select,textarea{width:100%;background:#0a0b0d;border:1px solid #2a2a30;border-left:3px solid #4a1a16;border-radius:0;padding:9px 12px;font-size:16px;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:#6a211b;border-left-color:var(--red);outline:none;box-shadow:0 0 0 1px #6a211b}
+input[type=range]{accent-color:var(--red);padding:0;border:0;background:none;box-shadow:none;min-height:28px}
+textarea{min-height:80px;resize:vertical}
+label{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.card{position:relative;background:linear-gradient(180deg,#140f0f 0,var(--pn) 100px);border:1px solid var(--ln);padding:16px;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.card::before{content:"";position:absolute;left:12px;right:45%;top:0;height:2px;background:linear-gradient(90deg,var(--red),transparent);box-shadow:0 0 10px var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sp{flex:1}
+.muted{color:var(--mut);font-size:13px}
+.hd2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;background:#14151a;border:1px solid #2a2a30;font:700 13px var(--hud);letter-spacing:.07em;text-transform:uppercase;color:var(--mut);white-space:nowrap;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.pill.on{color:#fff;background:#3a0f0b;border-color:#8a2018}
+.dot{width:8px;height:8px;border-radius:50%;background:#5a5c66;flex:none}.on .dot{background:var(--red2);box-shadow:0 0 10px var(--red2);animation:pisca 1.4s infinite}
+@keyframes pisca{50%{opacity:.35}}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{flex:1 1 auto}.seg button[aria-pressed=true]{background:linear-gradient(180deg,#ff3b2e,#c41a10);border-color:#ff5a4d;color:#fff;box-shadow:0 0 12px var(--glow)}
+.sw{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid #23232a}
+.sw:first-child{border-top:0}
+.sw input{appearance:none;-webkit-appearance:none;flex:none;width:48px;height:26px;padding:0;border:1px solid #3a3a42;background:#16171b;position:relative;cursor:pointer;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);box-shadow:none}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;background:#5a5c66;transition:transform .15s,background .15s}
+.sw input:checked{background:#3a0f0b;border-color:var(--red)}.sw input:checked::after{transform:translateX(22px);background:var(--red2);box-shadow:0 0 10px var(--red2)}
+.sw input:disabled{opacity:.4;cursor:default}
+.chk{display:inline-flex;align-items:center;gap:8px;margin:0;color:var(--ink);font:500 14px Inter,sans-serif;text-transform:none;letter-spacing:0;cursor:pointer}
+.chk input{appearance:none;-webkit-appearance:none;width:20px;height:20px;padding:0;border:1px solid #4a4a52;background:#0a0b0d;flex:none;display:grid;place-items:center}
+.chk input:checked{background:var(--red);border-color:var(--red2)}.chk input:checked::after{content:"✓";color:#fff;font-size:13px;font-weight:700}
+.pf{display:inline-grid;place-items:center;width:20px;height:20px;flex:none;font:800 11px Inter,sans-serif;color:#fff}
+.pf.twitch{background:var(--tw)}.pf.youtube{background:var(--yt)}.pf.kick{background:var(--kk);color:#000}.pf.tiktok{background:#111;color:var(--tt);border:1px solid #fe2c55}.pf.todas{background:#3a3a42}
+details>summary{cursor:pointer;font:700 14px var(--hud);letter-spacing:.06em;text-transform:uppercase;color:var(--mut);padding:8px 0;list-style:none}
+details>summary::before{content:"▸ ";color:var(--red2)}details[open]>summary::before{content:"▾ "}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div style="position:sticky;top:0;z-index:9999;background:#b45309;color:#fff;text-align:center;font:700 14px system-ui;padding:6px">🧪 VERSÃO DE TESTE da Taty — não use na live. Feche a janela oficial da Taty antes de testar.</div>
+
+<!-- ================= LOGIN ================= -->
+<style>
+#login{min-height:100dvh;display:grid;place-items:center;padding:20px}
+.lg{width:min(860px,100%);display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr);align-items:end}
+.lg .foto{position:relative;align-self:stretch;display:flex;align-items:flex-end;justify-content:center;min-height:420px}
+.lg .foto::before{content:"";position:absolute;inset:auto 5% 6% 5%;height:70%;background:radial-gradient(closest-side,#e8251a66,transparent);filter:blur(10px)}
+.lg .foto img{position:relative;max-height:560px;width:auto;max-width:100%;filter:drop-shadow(0 0 18px #e8251a55)}
+.lg .card{align-self:center;padding:30px}
+.lg h1{font-size:44px}.lg h1 span{color:var(--red2);text-shadow:0 0 18px var(--glow)}
+@media(max-width:700px){.lg{grid-template-columns:1fr}.lg .foto{min-height:0;height:250px;overflow:hidden;align-items:flex-start}.lg .foto img{max-height:none;height:540px}.lg .card{margin-top:-30px}}
+</style>
+<section id="login" hidden>
+  <div class="lg">
+    <div class="foto"><img src="taty-feliz.webp" alt="Taty"></div>
+    <form class="card" id="fLogin">
+      <div style="font:700 13px var(--hud);letter-spacing:.2em;color:var(--red2)">SG · SIMULAGAMER</div>
+      <h1 style="margin:6px 0 8px">Comando <span>Live</span></h1>
+      <p class="muted" style="margin:0">O painel de controle da Taty nas suas lives.</p>
+      <label for="senhaIn">Senha da Taty</label>
+      <input id="senhaIn" type="password" autocomplete="current-password" required>
+      <label class="chk" style="margin-top:10px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="manterIn" checked> Manter conectado neste aparelho</label>
+      <p id="loginErro" style="color:var(--red2);min-height:20px;margin:8px 0;font-size:13px"></p>
+      <button class="p" style="width:100%">Entrar</button>
+      <p class="muted">É a mesma senha do widget do StreamElements. Fica salva só neste aparelho.</p>
+    </form>
+  </div>
+</section>
+<section id="conectando" hidden style="min-height:100dvh;display:grid;place-items:center;padding:20px;text-align:center">
+  <div>
+    <div class="foto" style="margin:0 auto 14px;width:120px"><img src="taty-feliz.webp" alt="Taty" style="width:100%"></div>
+    <h2 style="margin:0 0 6px">Conectando ao Comando Live…</h2>
+    <p class="muted" id="conTx" style="margin:0 0 14px">Sua senha está salva neste aparelho. Só esperando o servidor responder.</p>
+    <button class="g s" id="conOutra">Entrar com outra senha</button>
+  </div>
+</section>
+
+<!-- ================= TOPO ================= -->
+<style>
+header{position:sticky;top:0;z-index:20;background:#07080af2;backdrop-filter:blur(10px);border-bottom:1px solid #3a1714;box-shadow:0 1px 0 #e8251a33}
+.top{display:flex;gap:10px;align-items:center;padding:8px 14px;min-height:62px}
+.logo{display:flex;align-items:center;gap:9px;flex:none}
+.logo .av{width:38px;height:38px;border:1px solid #6a211b;background:#1a0b0a url(taty-parada-busto.webp) center 12%/170% no-repeat;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+.logo h1{font-size:21px;letter-spacing:.12em;white-space:nowrap}.logo h1 b{color:var(--red2);text-shadow:0 0 14px var(--glow)}
+.plats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.plats::-webkit-scrollbar{display:none}
+.pc{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:4px 10px 4px 6px;background:#111216;border:1px solid #2a2a30;clip-path:none;font:600 13px Inter,sans-serif;text-transform:none;letter-spacing:0;white-space:nowrap}
+.pc .st{display:flex;flex-direction:column;line-height:1.15;text-align:left}.pc .st small{color:var(--mut);font-size:11px;font-weight:500}
+.pc .ld{width:7px;height:7px;border-radius:50%;background:#5a5c66;flex:none}.pc .ld.v{background:var(--ok);box-shadow:0 0 7px var(--ok)}.pc .ld.a{background:var(--warn)}
+#btnEmerg{flex:none;min-height:48px;padding:6px 18px;font-size:17px;letter-spacing:.08em;color:#fff;background:#b0120a;border:2px solid #ff5a4d;box-shadow:0 0 0 3px #e8251a33,0 0 22px var(--glow)}
+#btnEmerg:hover{background:#d0180e}
+#btnEmerg svg{vertical-align:-3px;margin-right:6px}
+.ic{min-height:44px;width:44px;padding:0;display:inline-grid;place-items:center;flex:none}
+#faixa{display:none;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;background:repeating-linear-gradient(135deg,#5a0b07 0 14px,#3a0704 14px 28px);border-top:1px solid #ff4a3d;font-weight:600}
+body.emerg #faixa{display:flex}
+#faixa b{font:700 18px var(--hud);letter-spacing:.1em}
+#btnRetomar{position:relative;overflow:hidden;background:#111;border-color:#ff8a80}
+#btnRetomar i{position:absolute;inset:0;width:0;background:#3ecf7a55;transition:none}
+@media(max-width:460px){.logo h1{display:none}}
+@media(max-width:760px){.top{flex-wrap:wrap;gap:8px;padding:8px 10px}.logo h1{font-size:18px}.logo .av{width:32px;height:32px}.plats{order:5;flex:1 1 100%}#btnEmerg{margin-left:auto;padding:6px 12px;font-size:15px}#pLive span:last-child{max-width:90px;overflow:hidden;text-overflow:ellipsis}}
+</style>
+<div id="app" hidden>
+<header id="hdr">
+  <div class="top">
+    <div class="logo"><span class="av" aria-hidden="true"></span><h1>COMANDO <b>LIVE</b></h1></div>
+    <span class="pill" id="pLive"><span class="dot"></span><span>live…</span></span>
+    <button class="pc" id="pTaty" title="Taty ao vivo (Gemini)"><span class="pf taty">🎙</span><span class="st">Taty ao vivo<small id="pTatyTx">Desligada</small></span><span class="ld" id="pTatyLd"></span></button>
+    <button class="pc" id="pSE" title="StreamElements (alertas)"><span class="pf se">⚡</span><span class="st">StreamElements<small id="pSETx">…</small></span><span class="ld" id="pSELd"></span></button>
+    <div class="plats" id="plats" aria-label="Plataformas"></div>
+    <button class="pc" id="pDisc" title="Taty do Discord"><span class="pf discord">D</span><span class="st">Discord<small id="pDiscTx">…</small></span><span class="ld" id="pDiscLd"></span></button>
+    <span class="sp"></span>
+    <button class="g" id="btnGaveta" title="Abrir o chat para moderar à mão" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Moderação manual</span><span class="bdg" id="bdGav" hidden></span></button>
+    <button class="g ic" id="btnAjustes" aria-label="Ajustes" title="Ajustes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+    <button id="btnEmerg" title="Parada de emergência (Shift + Esc)"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><rect x="7" y="10.5" width="10" height="3" fill="#b0120a"/></svg>PARAR TUDO</button>
+  </div>
+  <div id="faixa" role="alert">
+    <b>PARADA DE EMERGÊNCIA</b>
+    <span>A Taty não fala, não responde e não envia nada. O chat continua chegando aqui.</span>
+    <span class="sp"></span>
+    <button id="btnRetomar"><i></i><span>Segure 2 s para retomar</span></button>
+  </div>
+</header>
+
+<!-- ================= PAINEL (3 colunas) ================= -->
+<style>
+.cl{display:grid;grid-template-columns:minmax(300px,370px) minmax(0,1fr) minmax(300px,360px);gap:14px;height:calc(100dvh - var(--hh));padding:14px}
+.col{display:flex;flex-direction:column;gap:14px;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#3a2a2a transparent}
+#cChat{overflow:hidden}
+#mtabs{display:none}
+@media(max-width:1179px){
+ .cl{display:block;height:auto;padding:10px 10px calc(84px + env(safe-area-inset-bottom))}
+ .col{display:none;overflow:visible}.col.at{display:flex}
+ #cChat .chatcard{height:calc(100dvh - var(--hh) - 104px)}
+ #mtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:15;background:#0b0b0df2;backdrop-filter:blur(8px);border-top:1px solid #3a1714;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+ #mtabs button{clip-path:none;background:transparent;border:0;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mut);font-size:13px;position:relative}
+ #mtabs button[aria-selected=true]{color:#fff;text-shadow:0 0 10px var(--glow)}
+ #mtabs button[aria-selected=true]::before{content:"";position:absolute;top:0;left:25%;right:25%;height:2px;background:var(--red2);box-shadow:0 0 8px var(--red2)}
+ #mtabs .bd{position:absolute;top:4px;right:calc(50% - 26px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font:700 11px/18px Inter,sans-serif}
+}
+</style>
+<main class="cl" id="painel">
+
+<!-- ---------- ESQUERDA: CHAT UNIFICADO ---------- -->
+<style>
+.chatcard{display:flex;flex-direction:column;height:100%;padding:12px}
+.filt{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.filt button{min-height:34px;padding:2px 9px;font-size:13px;display:inline-flex;gap:5px;align-items:center}
+.filt button[aria-pressed=true]{background:#3a0f0b;border-color:var(--red);color:#fff}
+.filt .n{color:var(--mut);font:500 11px Inter,sans-serif}
+#busca{min-height:40px;padding:7px 10px;font-size:15px}
+#lista{flex:1;min-height:0;overflow:auto;margin-top:8px;display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:#3a2a2a transparent}
+.m{display:grid;grid-template-columns:4px minmax(0,1fr);gap:9px;padding:7px 8px 7px 0;border-bottom:1px solid #1c1c22;cursor:pointer;font-size:14px;line-height:1.4}
+.m:hover{background:#121318}
+.m .bar{background:#3a3a42}.m.twitch .bar{background:var(--tw)}.m.youtube .bar{background:var(--yt)}.m.kick .bar{background:var(--kk)}.m.tiktok .bar{background:var(--tt)}
+.m .h{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:1px}
+.m .h b{color:#fff}.m .h time{color:var(--mut);font-size:12px;margin-left:auto}
+.m .tx{overflow-wrap:anywhere}
+.tg{font:700 11px var(--hud);letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border:1px solid #33333a;color:var(--mut)}
+.tg.q{color:#ffd27a;border-color:#6a5420}.tg.me{color:#ffb3ad;border-color:#6a211b}.tg.nv{color:#7ee2a5;border-color:#1f5a37}.tg.of{color:#fff;background:#6a1a14;border-color:#a2281e}.tg.cg{color:#c9b8ff;border-color:#4a3a7a}
+.m.q{background:#16130a}.m.me{background:#170b0a}
+.m.of .tx{text-decoration:line-through;color:var(--mut)}
+.m.sel{background:#2a0d0a!important;outline:1px solid var(--red2);outline-offset:-1px}
+.m.ia{background:#1a0d0d}.m.ia .bar{background:var(--red2);box-shadow:0 0 8px var(--red2)}.m.ia .h b{color:var(--red2)}
+#novas{position:sticky;bottom:6px;align-self:center;min-height:34px;padding:2px 14px;font-size:13px}
+#selbar{display:none;gap:8px;align-items:center;padding:10px;margin-top:8px;background:#1d0a08;border:1px solid #6a211b}
+#selbar.on{display:flex}
+#selbar .t{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+<section class="col" id="cChat" aria-label="Chat unificado">
+  <div class="card chatcard">
+    <div class="hd2"><h2>Moderação manual</h2><span class="muted" id="chatInfo">carregando…</span><button class="g s" id="btnGavetaX" aria-label="Fechar">✕</button></div>
+    <p class="muted gavdica">Toque numa mensagem para Apagar, dar Timeout ou pedir uma resposta da Taty. A moderação automática continua funcionando com isto fechado.</p>
+    <div class="filt" id="filt">
+      <button data-f="todas" aria-pressed="true">Todas</button>
+      <button data-f="twitch" aria-pressed="false"><span class="pf twitch">T</span><span class="n" id="n-twitch">0</span></button>
+      <button data-f="youtube" aria-pressed="false"><span class="pf youtube">▶</span><span class="n" id="n-youtube">0</span></button>
+      <button data-f="kick" aria-pressed="false"><span class="pf kick">K</span><span class="n" id="n-kick">0</span></button>
+      <button data-f="tiktok" aria-pressed="false"><span class="pf tiktok">♪</span><span class="n" id="n-tiktok">0</span></button>
+      <button data-f="destaque" aria-pressed="false" title="Perguntas, menções, quem chegou e moderadas">Destaques</button>
+    </div>
+    <input id="busca" type="search" placeholder="Buscar mensagem ou nome" aria-label="Buscar no chat">
+    <div id="lista" aria-live="off"></div>
+    <div id="selbar"><span class="t" id="selTxt"></span><button class="p s" id="btnResp">Taty responde</button><button class="g s" id="btnApagar" title="Apaga essa mensagem do chat">🗑 Apagar</button><button class="g s" id="btnTimeout" title="Apaga e dá 10 minutos de castigo">⏱ Timeout 10 min</button><button class="g s" id="btnDesel" aria-label="Cancelar seleção">✕</button></div>
+  </div>
+</section>
+
+<!-- ---------- CENTRO: AVATAR, VOZ E FILA ---------- -->
+<style>
+.palco{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:18px;align-items:center}
+.ret{position:relative;height:300px;display:flex;align-items:flex-end;justify-content:center}
+.ret::before{content:"";position:absolute;inset:16% 2% 0;border-radius:50%;background:radial-gradient(closest-side,#e8251a66,#e8251a11 70%,transparent);filter:blur(6px);transition:background .3s}
+.ret::after{content:"";position:absolute;left:8%;right:8%;bottom:0;height:2px;background:linear-gradient(90deg,transparent,var(--red2),transparent);box-shadow:0 0 14px var(--red2)}
+.ret img{position:relative;max-height:100%;max-width:100%;object-fit:contain;filter:drop-shadow(0 0 16px #e8251a44);transition:transform .25s,filter .25s,opacity .25s}
+.est-ouvindo .ret::before{background:radial-gradient(closest-side,#5aa7ff66,#5aa7ff11 70%,transparent)}
+.est-pensando .ret::before{background:radial-gradient(closest-side,#f5b13d66,#f5b13d11 70%,transparent);animation:pisca 1.2s infinite}
+.est-falando .ret::before{background:radial-gradient(closest-side,#ff4a3d99,#e8251a22 70%,transparent);animation:fala .5s infinite alternate}
+.est-falando .ret img{transform:translateY(-3px)}
+@keyframes fala{to{transform:scale(1.06)}}
+.av-pausado .ret img,.av-oculto .ret img{filter:grayscale(1) brightness(.6);opacity:.6}
+.estado{display:inline-flex;align-items:center;gap:9px;font:700 26px var(--hud);letter-spacing:.08em;text-transform:uppercase}
+.estado i{width:14px;height:14px;border-radius:50%;background:#5a5c66}
+.est-ouvindo .estado i{background:var(--blue);box-shadow:0 0 12px var(--blue)}.est-pensando .estado i{background:var(--warn);box-shadow:0 0 12px var(--warn);animation:pisca 1s infinite}.est-falando .estado i{background:var(--red2);box-shadow:0 0 14px var(--red2);animation:pisca .6s infinite}
+#estSub{min-height:20px}
+.ctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.ctl button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px;font-size:12px;padding:6px 4px}
+.ctl button[aria-pressed=true]{background:#3a0f0b;border-color:var(--red);color:#fff}
+.sl{display:grid;grid-template-columns:auto minmax(0,1fr) 42px;gap:10px;align-items:center;margin-top:8px;font-size:13px;color:var(--mut)}
+.mic{width:100%;min-height:76px;display:flex;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle at 50% 40%,#3a0d0a,#120707 70%);border:1px solid #5b1a15;font:700 18px var(--hud);letter-spacing:.1em}
+.mic .bo{width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ff5a4d,#b8150c);display:grid;place-items:center;box-shadow:0 0 20px var(--glow);flex:none}
+.mic.ouv .bo{animation:pulso 1.2s infinite;background:radial-gradient(circle at 40% 35%,#8ac2ff,#2a6fc9)}.mic.ouv.conv .bo{background:radial-gradient(circle at 40% 35%,#8dffbd,#1f9a55)}.mic.conv{border-color:#1f6a40}.mic.pen .bo{background:radial-gradient(circle at 40% 35%,#ffc75a,#c98410)}
+@keyframes pulso{70%{box-shadow:0 0 0 18px #5aa7ff00,0 0 20px #5aa7ff66}}
+.modo{display:flex;gap:4px;margin:12px 0 8px}.modo button{flex:1;min-height:38px;font-size:13px;padding:4px 6px}.modo button[aria-selected=true]{background:#3a0f0b;border-color:var(--red);color:#fff}
+#liveBox{border:1px solid #5b1a15;background:linear-gradient(180deg,#1a0806,#0e0e12);padding:10px;margin-top:8px}
+#btnLive{flex:1 1 220px;min-height:60px;font:700 17px var(--hud);letter-spacing:.06em;background:linear-gradient(180deg,#ff3b2e,#c41a10);border-color:#ff5a4d;color:#fff}
+#btnLive.on{background:#1b1b20;border-color:#ff5a4d;color:#ffb3ad}
+.liveSt{flex:1 1 160px;font-size:14px;color:var(--mut)}.liveSt.ok{color:#5fe39a}.liveSt.ruim{color:#ff8a80;font-weight:700}.liveSt.aviso{color:#ffd27a}
+#liveNivel{height:5px;background:#222;margin-top:8px}#liveNivel i{display:block;height:100%;width:0;background:#5fe39a;transition:width .06s}
+#liveLog{max-height:170px;overflow:auto;display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:14px}
+#liveLog:empty{display:none}
+#liveLog .ll b{font:700 11px var(--hud);letter-spacing:.06em;text-transform:uppercase;margin-right:6px;color:var(--mut)}
+#liveLog .ll.taty b{color:#ffb3ad}#liveLog .ll.eu b{color:#8ac2ff}#liveLog .ll.chat{color:#c8d6ff;font-size:13px}
+#conv{max-height:150px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.b{padding:7px 11px;max-width:92%;background:#17181c;border-left:3px solid var(--red);font-size:14px}.b.eu{align-self:flex-end;background:#2a0d0a;border-left:0;border-right:3px solid #8a2018}.b.err{color:var(--red2)}
+.b small{display:block;color:var(--mut);font-size:12px}
+/* fila */
+.sug{position:relative;border:1px solid #2e2a30;background:#0c0d10;padding:12px;display:grid;gap:8px}
+.sug+.sug{margin-top:10px}
+.sug.drag{opacity:.4}.sug.alvo{border-color:var(--red2);box-shadow:0 0 0 1px var(--red2)}
+.sug .or{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--mut)}
+.sug .or .ot{overflow-wrap:anywhere}.sug .or b{color:#ddd}
+.sug .tx{font-size:16px;line-height:1.45;color:#fff;padding:8px 10px;background:#15161a;border-left:3px solid var(--red2);overflow-wrap:anywhere}
+.sug textarea{min-height:70px;font-size:16px}
+.sug .ac{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sug .ac select{width:auto;min-height:40px;padding:6px 8px;font-size:14px}
+.sug .vence{font-size:12px;color:var(--mut);margin-left:auto}
+.sug .ord{position:absolute;right:8px;top:8px;display:flex;gap:4px}
+.sug .ord button{min-height:32px;width:32px;padding:0;font-size:14px}
+.sug .alca{cursor:grab;color:var(--mut);font-size:18px;line-height:1;padding:0 2px;user-select:none}
+.vazio{padding:22px 10px;text-align:center;color:var(--mut);border:1px dashed #2e2a30}
+@media(max-width:620px){.palco{grid-template-columns:minmax(0,120px) minmax(0,1fr);gap:10px}.ret{height:190px}.estado{font-size:20px}.ctl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="col at" id="cTaty" aria-label="Taty">
+  <div class="card" id="cardAv">
+    <div class="palco">
+      <div class="ret"><img id="tatyImg" src="taty-parada.webp" alt="Avatar da Taty"></div>
+      <div>
+        <div class="estado" aria-live="polite"><i></i><span id="estTxt">Esperando</span></div>
+        <div class="muted" id="estSub"></div>
+        <div class="ctl">
+          <button id="avParar" title="Corta a fala agora"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12"/></svg>Interromper</button>
+          <button id="avMudo" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4Z" fill="currentColor"/><path d="m22 9-6 6M16 9l6 6"/></svg><span>Silenciar</span></button>
+          <button id="avPausa" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg><span>Pausar</span></button>
+          <button id="avOculto" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>Ocultar</span></button>
+        </div>
+        <div class="sl"><span>Volume</span><input type="range" id="avVol" min="0" max="100" step="5" aria-label="Volume da voz no OBS"><span id="avVolN">100</span></div>
+        <div class="sl"><span>Velocidade</span><input type="range" id="fVelR" min="-30" max="40" step="1" data-k="voz.vel" data-n aria-label="Velocidade da fala"><span id="lVelR">0%</span></div>
+        <div class="sl"><span>Voz</span><select id="fVozR" data-k="voz.voz" aria-label="Voz" style="grid-column:2/4;min-height:38px;padding:5px 8px;font-size:14px"></select></div>
+      </div>
+    </div>
+    <div class="modo" role="tablist" aria-label="O que fazer com o texto">
+      <button role="tab" data-modo="conversar" aria-selected="true">Conversar</button>
+      <button role="tab" data-modo="falar" aria-selected="false">Ela fala isto</button>
+      <button role="tab" data-modo="chat" aria-selected="false">Escrever no chat</button>
+    </div>
+    <div class="row">
+      <input id="txtIn" placeholder="Fale com a Taty… (ex.: o que você acha desse trator?)" style="flex:1 1 220px">
+      <select id="dzP" hidden style="width:auto"><option value="ambos">Twitch e YouTube</option><option value="twitch">Só Twitch</option><option value="youtube">Só YouTube</option></select>
+      <button class="p" id="btnEnviar">Enviar</button>
+    </div>
+    <div id="liveBox">
+      <div class="row" style="align-items:center">
+        <button id="btnLive" type="button">🎙 Ligar Taty ao vivo</button>
+        <span id="liveSt" class="liveSt">Desligada</span>
+      </div>
+      <div class="row" style="align-items:center;margin:6px 0 0;gap:8px">
+        <label for="liveTema" class="muted" style="white-space:nowrap">🎯 Tema da live:</label>
+        <input id="liveTema" maxlength="300" placeholder="ex.: colheita de soja na fazenda nova · meta 100 follows" style="flex:1 1 240px;width:auto">
+      </div>
+      <div class="row" style="align-items:center;margin:6px 0 0;gap:8px">
+        <label for="liveModelo" class="muted" style="white-space:nowrap">🧠 Modelo de voz:</label>
+        <select id="liveModelo" style="flex:1 1 200px;width:auto"><option value="">Estável · Gemini 2.5 (o de sempre)</option><option value="gemini-4-live">Novo · Gemini 4 Live (teste)</option></select>
+      </div>
+      <div class="row" style="align-items:center;margin:6px 0 0;gap:8px">
+        <label for="liveVoz" class="muted" style="white-space:nowrap">🗣 Voz dela:</label>
+        <select id="liveVoz" style="flex:1 1 200px;width:auto"><option value="">Kore (a de sempre)</option><option>Aoede</option><option>Leda</option><option>Laomedeia</option><option>Sulafat</option><option>Zephyr</option><option>Despina</option><option>Callirrhoe</option><option>Autonoe</option><option>Erinome</option><option>Vindemiatrix</option><option>Achernar</option><option>Gacrux</option><option>Pulcherrima</option></select>
+      </div>
+      <div class="row" style="align-items:center;margin:6px 0 0;gap:14px;flex-wrap:wrap">
+        <span class="muted">🧪 Testes:</span>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="liveBusca" style="width:auto"> Pesquisa do Google embutida</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="liveEmocao" style="width:auto"> Emoção na voz</label>
+      </div>
+      <div class="row" id="liveSaidaLin" style="align-items:center;margin:6px 0 0;gap:8px">
+        <label for="liveSaida" class="muted" style="white-space:nowrap">🔊 Voz dela sai em:</label>
+        <select id="liveSaida" style="flex:1 1 200px;width:auto"><option value="">Padrão do sistema</option></select>
+      </div>
+      <div id="liveNivel" title="Nível do microfone"><i></i></div>
+      <div id="liveLog"></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="mic" id="btnMic" style="flex:1 1 220px"><span class="bo"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2Z"/></svg></span><span id="micTxt">Toque para falar</span></button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label class="chk"><input type="checkbox" id="maos"> Escutar o tempo todo (chame “Taty”)</label>
+      <label class="chk"><input type="checkbox" id="ouvirAqui"> Tocar a voz aqui</label>
+      <a href="#ajustes" id="lnkAudio" style="margin-left:auto;font-size:13px;color:var(--cy)">Ajustar áudio →</a>
+    </div>
+    <div id="conv"></div>
+  </div>
+
+  <div class="card" style="scroll-margin-top:calc(var(--hh) + 10px)">
+    <div class="hd2"><h2>Fila de aprovação</h2><span class="muted" id="filaInfo"></span></div>
+    <div id="fila"><div class="vazio">Nenhuma fala esperando aprovação.</div></div>
+  </div>
+
+  <div class="card" id="cardMem">
+    <div class="hd2"><h2>Memórias</h2><span class="muted" id="memInfo"></span></div>
+    <div class="sw"><div><b>Memória contínua</b><div class="muted">Ela lembra de piadas internas, gente do chat e acontecimentos de lives anteriores</div></div><input type="checkbox" data-k="memoria.ligada" aria-label="Memória contínua"></div>
+    <div class="sw"><div><b>Aprender sozinha</b><div class="muted">A cada 15 min ela lê o chat e guarda só o que vale lembrar</div></div><input type="checkbox" data-k="memoria.aprender" aria-label="Aprender sozinha"></div>
+    <div class="row" style="margin-top:10px">
+      <input id="memIn" maxlength="300" placeholder="Ensinar algo (ex.: o João é o rei da colheita no chat)" style="flex:1 1 240px">
+      <button class="p" id="memAdd">Guardar</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input id="memBusca" type="search" placeholder="Procurar nas memórias" style="flex:1 1 180px">
+      <button class="g s" id="memAprender" title="Lê o chat agora e guarda o que valer a pena">Aprender agora</button>
+    </div>
+    <div id="memLista"><div class="vazio">carregando…</div></div>
+  </div>
+</section>
+
+<!-- ---------- DIREITA: COMANDOS, PERSONALIDADE, SEGURANÇA ---------- -->
+<style>
+.cmds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.cmds button{min-height:52px;font-size:14px;text-align:left;justify-content:flex-start;display:flex;align-items:center;gap:8px;padding:6px 10px}
+.cmds button.w{grid-column:1/-1}
+.cmds button.dg{border-color:#6a211b;color:#ffb3ad}
+.perf{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:6px}
+.perf button{min-height:48px;font-size:14px;padding:4px 6px}
+.perf button[aria-pressed=true]{background:linear-gradient(180deg,#ff3b2e,#c41a10);border-color:#ff5a4d;color:#fff}
+.mini{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #1e1e24;font-size:13px}
+.mini time{color:var(--mut);font-size:12px;flex:none;width:38px}
+.mini .tx{flex:1;overflow-wrap:anywhere}
+.mini .who{font:700 11px var(--hud);letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border:1px solid #33333a;color:var(--mut);flex:none}
+.mini .who.ia{color:#ffb3ad;border-color:#6a211b}.mini .who.eu{color:#8ac2ff;border-color:#2a4a7a}.mini .who.rg{color:#ffd27a;border-color:#6a5420}
+.big{font:700 44px var(--hud);line-height:.9;color:#fff;text-shadow:0 0 20px var(--glow)}
+.desafio{padding:10px 12px;background:repeating-linear-gradient(135deg,#0c0d10 0 10px,#0f1013 10px 20px);border:1px solid #3a1714;border-left:3px solid var(--red);margin:8px 0;font-size:14px}
+</style>
+<section class="col" id="cCtl" aria-label="Controles">
+  <div class="card">
+    <div class="hd2"><h2>Comandos rápidos</h2><span class="muted" id="silInfo"></span></div>
+    <div class="cmds">
+      <button data-rap="cumprimentar">Cumprimentar quem chegou</button>
+      <button id="btnRespSel" disabled>Responder a selecionada</button>
+      <button data-rap="resumir">Resumir o chat</button>
+      <button data-rap="mudar_assunto">Mudar de assunto</button>
+      <button data-rap="perguntar" class="w">Fazer uma pergunta ao chat</button>
+      <button id="btnSil">Silenciar 5 min</button>
+      <button data-rap="encerrar" class="dg" id="btnEnc">Encerrar participação</button>
+    </div>
+    <p class="muted" style="margin:8px 0 0">As falas criadas aqui vão para a fila. Você aprova antes de sair.</p>
+  </div>
+
+  <div class="card" id="cardDisc">
+    <div class="hd2"><h2>Discord</h2><span class="chipst" id="dcChip">…</span></div>
+    <label for="dcCanal">Canal de voz</label>
+    <select id="dcCanal"><option value="">Abra o programa da Taty do Discord</option></select>
+    <div class="row" style="margin-top:10px">
+      <button class="ok" id="dcEntrar" style="flex:1">Entrar na call</button>
+      <button class="g" id="dcSair" style="flex:1">Sair da call</button>
+    </div>
+    <p class="muted" id="dcSt" style="margin:8px 0 0"></p>
+    <div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--ln)">
+      <span class="muted" style="flex:1 1 120px">Programa no PC</span>
+      <button class="g s" id="dcReiniciar" title="Fecha e abre de novo a Taty do Discord">↻ Reiniciar</button>
+      <button class="rd s" id="dcDesligar" title="Desliga a Taty do Discord no PC">⏻ Desligar</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Personalidade</h2>
+    <div class="perf seg" data-k="personalidade.jeito" style="margin-top:10px">
+      <button data-v="auto">Casual</button><button data-v="divertido">Divertido</button><button data-v="tecnico">Técnico</button><button data-v="acolhedor">Acolhedor</button><button data-v="provocador">Provocador</button><button data-v="sarcastica">Sarcástica</button>
+    </div>
+    <div class="sl" style="margin-top:12px"><span>Humor</span><input type="range" min="0" max="100" step="5" data-k="personalidade.humor" data-n id="fHumor" aria-label="Nível de humor"><span id="lHumor"></span></div>
+    <div class="sl"><span>Informal</span><input type="range" min="0" max="100" step="5" data-k="personalidade.informal" data-n id="fInf" aria-label="Nível de informalidade"><span id="lInf"></span></div>
+    <label>Tamanho das respostas</label>
+    <div class="seg" data-k="personalidade.tamanho"><button data-v="curta">Curtas</button><button data-v="media">Normais</button><button data-v="longa">Longas</button></div>
+    <details style="margin-top:8px">
+      <summary>Assuntos e jeito</summary>
+      <label for="fPerm">Assuntos liberados (ela comenta com gosto)</label>
+      <textarea id="fPerm" data-k="personalidade.permitidos" maxlength="300" style="min-height:56px" placeholder="Ex.: tratores, colheita, mods do FS25"></textarea>
+      <label for="fEvitar">Assuntos proibidos</label>
+      <textarea id="fEvitar" data-k="personalidade.evitar" maxlength="300" style="min-height:56px" placeholder="Ex.: futebol, spoiler de jogo novo"></textarea>
+      <label for="fApelido">Como ela te chama</label>
+      <input id="fApelido" data-k="personalidade.apelido" maxlength="20" placeholder="chefe">
+      <label for="fSobre">Sobre ela e o canal</label>
+      <textarea id="fSobre" data-k="personalidade.sobre" maxlength="600" placeholder="Ex.: Adora trator vermelho, fala 'bah' às vezes. Lives de segunda a sexta às 20h."></textarea>
+      <div class="muted"><span id="cSobre">0</span>/600</div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>Automação e segurança</h2>
+    <div style="margin-top:6px">
+      <div class="sw"><div><b>Moderação automática</b><div class="muted">Spam, golpe, links e ofensas</div></div><input type="checkbox" data-k="moderacao.ligada" aria-label="Moderação automática"></div>
+      <div class="seg" data-k="moderacao.modo"><button data-v="leve" class="s">Leve</button><button data-v="normal" class="s">Normal</button><button data-v="rigido" class="s">Rígido</button></div>
+      <div class="sw"><div><b>Boas-vindas</b><div class="muted">1ª mensagem do dia de cada pessoa</div></div><input type="checkbox" data-k="mensagens.boasVindas" aria-label="Boas-vindas"></div>
+      <div class="sw"><div><b>Agradecer apoios</b><div class="muted">Follow, sub, bits, raid</div></div><input type="checkbox" data-k="mensagens.agradecer" aria-label="Agradecer apoios"></div>
+      <div class="sw"><div><b>Puxar assunto</b><div class="muted">Quando o chat fica parado</div></div><input type="checkbox" data-k="mensagens.puxar" aria-label="Puxar assunto"></div>
+    </div>
+    <p class="muted" style="margin:6px 0 0">Limite fixo: cada pessoa só recebe resposta da Taty a cada 20 s. Mais regras em <a href="#ajustes" style="color:var(--cy)">Ajustes</a>.</p>
+  </div>
+
+  <div class="card">
+    <h2>Ferramentas da live</h2>
+    <div class="row" style="margin-top:10px;justify-content:space-between">
+      <div><div class="muted">Mortes</div><div class="big" id="vMortes">–</div></div>
+      <div class="row"><button data-cmd="tira uma morte" aria-label="Menos uma morte">−1</button><button class="p" data-cmd="mais uma morte" aria-label="Mais uma morte">+1</button><button class="g s" data-cmd="zera o contador de mortes">Zerar</button></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button data-cmd="clipa isso">Clipar</button><button data-cmd="marca esse momento">Marcar</button></div>
+    <div class="desafio" id="vDesafio">Nenhum desafio na tela.</div>
+    <div class="row"><button class="s" data-cmd="próximo desafio">Próximo</button><button class="p s" data-cmd="aceito o desafio">Aceitar</button><button class="s" data-cmd="recuso o desafio">Recusar</button><button class="s" data-cmd="desafio cumprido">Cumprido</button><span class="muted" id="vFila"></span></div>
+    <details style="margin-top:8px">
+      <summary>Enquete e palpite (Twitch)</summary>
+      <label for="eqP">Pergunta da enquete</label><input id="eqP" placeholder="Qual jogo agora?">
+      <label for="eqO">Opções (separe por vírgula)</label><input id="eqO" placeholder="FS25, ETS2">
+      <div class="row" style="margin-top:8px"><select id="eqT" style="width:auto"><option value="1">1 min</option><option value="2" selected>2 min</option><option value="5">5 min</option></select><button class="p s" id="btnEnquete">Abrir enquete</button><button class="g s" data-cmd="encerra a enquete">Encerrar</button></div>
+      <label for="paP">Pergunta do palpite</label><input id="paP" placeholder="Será que eu termino a colheita hoje?">
+      <div class="row" style="margin-top:8px"><button class="p s" id="btnPalpite">Abrir palpite</button><button class="g s" data-cmd="trava os palpites">Travar</button><button class="g s" data-cmd="cancela o palpite">Cancelar</button></div>
+      <div class="row" style="margin-top:8px"><input id="paR" placeholder="Quem ganhou? (ex.: Sim)" style="flex:1 1 140px"><button class="s" id="btnPalpiteRes">Resultado</button></div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="hd2"><h2>Histórico</h2><span class="muted">IA, você e as regras</span></div>
+    <div id="hist"><span class="muted">carregando…</span></div>
+  </div>
+</section>
+</main>
+
+<nav id="mtabs" role="tablist" aria-label="Seções">
+  <button role="tab" data-col="cChat" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>Moderar<span class="bd" id="bdChat" hidden></span></button>
+  <button role="tab" data-col="cTaty" aria-selected="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Taty e fila<span class="bd" id="bdFila" hidden></span></button>
+  <button role="tab" data-col="cCtl" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Controles</button>
+</nav>
+
+<!-- ================= AJUSTES ================= -->
+<style>
+#ajustes{max-width:1180px;margin:auto;padding:16px 14px 120px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.h3a{font:700 14px var(--hud);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:14px 0 4px}
+.meter{height:10px;background:#16171b;border:1px solid #2a2a31;margin:8px 0}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1f9a55,#8dffbd);transition:width .08s}
+.dicaA{margin-top:12px;padding:10px 12px;border:1px solid #2a2a31;border-left:3px solid #8ac2ff;background:#0e1014;font-size:13px;color:var(--mut)}.dicaA b{color:var(--ink)}
+.autoCfg{margin-top:10px;padding:10px 12px;border:1px solid #2a2a31;border-left:3px solid #8dffbd;background:#0e1014}.autoCfg label{margin-top:0}
+.vst{margin-top:10px;padding:9px 12px;border:1px solid #2a2a31;font-size:13px;color:var(--mut)}.vst.ok{border-color:#1f6a40;color:#8dffbd}.vst.erro{border-color:#6a211b;background:#1a0c0b;color:#ffb3ad}.vst b{color:#fff}.vst code{color:#fff}
+.plt{border:1px solid #2a2a30;padding:12px;background:#0c0d10}
+.plt+.plt{margin-top:10px}
+.plt .hd2{margin-bottom:6px}
+.plt h3{display:flex;gap:8px;align-items:center;font-size:17px}
+.estp{font-size:13px;color:var(--mut)}.estp b{color:var(--ink)}.estp .okk{color:var(--ok)}.estp .av{color:var(--warn)}
+.cmdl{display:grid;gap:8px;margin-top:10px}.cmdi{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 44px;gap:8px}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:4px 6px 4px 10px;background:#16171b;border:1px solid #2e2a30;font-size:13px;margin:3px}
+.chip button{min-height:28px;padding:2px 8px;font-size:12px}
+.auto{display:grid;grid-template-columns:minmax(0,1fr) 90px 44px;gap:8px}
+</style>
+<section id="ajustes" hidden>
+  <div class="row" style="margin-bottom:14px"><button class="g" id="btnVoltar">← Voltar ao painel</button><h2 style="font-size:24px">Ajustes</h2></div>
+  <div class="grid">
+    <div class="card" id="secPlat" style="grid-column:1/-1">
+      <h2>Plataformas</h2>
+      <p class="muted">Escolha como a Taty participa em cada plataforma. <b>Assistido</b>: ela sugere e você aprova na fila. <b>Semiautônomo</b>: responde sozinha quem chama por ela e puxa assunto; você pode intervir a qualquer momento.</p>
+      <div class="grid" id="platCfg" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>Contas conectadas</h2>
+      <div id="contas" class="muted" style="margin-top:8px">carregando…</div>
+    </div>
+    <div class="card">
+      <h2>Voz</h2>
+      <label for="fVoz">Voz natural</label>
+      <select id="fVoz" data-k="voz.voz"></select>
+      <label for="fVel">Velocidade <span id="lVel"></span></label>
+      <input id="fVel" type="range" min="-30" max="40" step="1" data-k="voz.vel" data-n>
+      <label for="fTom">Tom <span id="lTom"></span></label>
+      <input id="fTom" type="range" min="-20" max="20" step="1" data-k="voz.tom" data-n>
+      <div class="row" style="margin-top:12px"><button id="btnOuvir">▶ Ouvir</button><span class="muted" id="resVoz"></span></div>
+      <p class="muted">Vale para a voz da Taty no OBS (overlay novo) e neste painel.</p>
+    </div>
+    <div class="card" id="secAudio" style="grid-column:1/-1">
+      <h2>Áudio deste aparelho</h2>
+      <p class="muted">Fica salvo só neste aparelho, porque cada PC ou celular tem o seu microfone e os seus fones.</p>
+      <div class="grid" style="margin-top:4px">
+        <div>
+          <h3 class="h3a">Escuta</h3>
+          <div class="sw"><div><b>Escutar o tempo todo</b><div class="muted">A Taty fica ouvindo e só responde quando você chama</div></div><input type="checkbox" id="aEscuta" aria-label="Escutar o tempo todo"></div>
+          <div class="sw"><div><b>Começar a escutar ao abrir o painel</b></div><input type="checkbox" id="aAuto" aria-label="Começar a escutar ao abrir o painel"></div>
+          <div class="sw"><div><b>Bipe ao abrir e fechar a conversa</b><div class="muted">Pra você saber quando ela está te ouvindo</div></div><input type="checkbox" id="aBipe" aria-label="Bipe"></div>
+          <div class="sw"><div><b>Não escutar enquanto ela fala</b><div class="muted">Evita ela responder à própria voz. “Taty, para” ainda funciona.</div></div><input type="checkbox" id="aEco" aria-label="Não escutar enquanto ela fala"></div>
+          <label for="aChamar">Palavras para chamar (separadas por vírgula)</label>
+          <input id="aChamar" autocomplete="off">
+          <label for="aFim">Frases para encerrar a conversa (uma por linha)</label>
+          <textarea id="aFim" style="min-height:120px"></textarea>
+          <label for="aEspera">Encerrar sozinha depois de <span id="lEspera"></span> sem você falar</label>
+          <input id="aEspera" type="range" min="15" max="300" step="15">
+        </div>
+        <div>
+          <h3 class="h3a">Microfone</h3>
+          <label for="aMic">Microfone que a Taty escuta</label>
+          <select id="aMic"><option value="">Padrão do sistema</option></select>
+          <p class="muted" id="micNome" style="margin:4px 0"></p>
+          <div class="meter"><i id="micNivel"></i></div>
+          <div class="row"><button id="btnTesteMic">🎙 Testar microfone</button><span class="muted" id="resMic"></span></div>
+          <p class="muted">Funciona no Chrome e no Edge do computador. No celular, ela usa sempre o microfone padrão.</p>
+          <h3 class="h3a">Ouvir a Taty</h3>
+          <div class="sw"><div><b>Tocar a voz neste aparelho</b><div class="muted">Use fone de ouvido: em caixa de som, o microfone da live capta a voz de novo.</div></div><input type="checkbox" id="aAqui" aria-label="Tocar a voz neste aparelho"></div>
+          <label for="aSaida">Saída de som</label>
+          <select id="aSaida"><option value="">Padrão do sistema</option></select>
+          <p class="muted" id="saidaInfo" style="margin:4px 0 0"></p>
+          <div class="sl"><span>Volume</span><input type="range" id="aVol" min="0" max="100" step="5" aria-label="Volume da voz neste aparelho"><span id="aVolN">100</span></div>
+          <div class="row" style="margin-top:12px"><button id="btnTesteAqui">▶ Testar aqui</button><button id="btnTesteObs">▶ Testar na live (OBS)</button></div>
+          <p class="muted" id="resAud" style="margin:6px 0 0"></p>
+          <div class="vst" id="vozStatus">Conferindo a voz natural…</div>
+          <div class="dicaA"><b>Quer ouvir exatamente o que sai na live?</b> No OBS, no Mixer de áudio, clique na engrenagem &gt; Propriedades avançadas de áudio. Na linha da fonte <b>TATY</b>, em Monitoramento de áudio, escolha <b>Monitorar e enviar</b>. Aí você não precisa tocar a voz aqui.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Moderação</h2>
+      <p class="muted" id="modoDesc"></p>
+      <div class="sw"><div><b>Usar IA</b><div class="muted">Pega ofensa disfarçada</div></div><input type="checkbox" data-k="moderacao.ia" aria-label="Usar IA na moderação"></div>
+      <div class="sw"><div><b>Avisar no chat</b><div class="muted">A Taty explica rapidinho quando modera</div></div><input type="checkbox" data-k="moderacao.avisar" aria-label="Avisar no chat"></div>
+      <label>Links</label>
+      <div class="seg" data-k="moderacao.links"><button data-v="bloquear" class="s">Só mods e VIPs</button><button data-v="subs" class="s">Subs também</button><button data-v="liberar" class="s">Todo mundo</button></div>
+      <label for="fLinksok">Sites sempre liberados (vírgula)</label>
+      <input id="fLinksok" data-k="moderacao.linksok">
+      <label for="fBloq">Bloquear também (uma por linha)</label>
+      <textarea id="fBloq" data-k="moderacao.bloquear" data-l placeholder="palavra ou frase"></textarea>
+      <label for="fLib">Sempre liberar (uma por linha)</label>
+      <textarea id="fLib" data-k="moderacao.liberar" data-l style="min-height:56px" placeholder="ex.: noob"></textarea>
+    </div>
+    <div class="card">
+      <h2>Mensagens</h2>
+      <label for="fBV">Textos de boas-vindas (um por linha, use {nome})</label>
+      <textarea id="fBV" data-k="mensagens.textosBoasVindas" data-l placeholder="Bem-vindo(a), @{nome}! Chega mais 🔴"></textarea>
+      <label for="fPuxar">Puxar assunto depois de quantos minutos parado</label>
+      <input id="fPuxar" type="number" min="3" max="60" data-k="mensagens.puxarMin" data-n style="width:120px">
+      <h3 style="margin-top:16px">Mensagens automáticas</h3>
+      <p class="muted">Vão para o chat de tempos em tempos, só com a live no ar.</p>
+      <div class="cmdl" id="autoList"></div>
+      <button class="g s" id="btnAddAuto" style="margin-top:8px">+ Mensagem</button>
+    </div>
+    <div class="card">
+      <h2>Comandos do canal</h2>
+      <p class="muted">A Taty conhece esses comandos: indica no chat e manda por voz quando você pede.</p>
+      <div class="cmdl" id="cmdList"></div>
+      <button class="g s" id="btnAddCmd" style="margin-top:8px">+ Comando</button>
+      <h3 style="margin-top:16px">Vistos no chat</h3>
+      <div id="vistos" class="muted"></div>
+    </div>
+    <div class="card">
+      <h2>Antes da live</h2>
+      <p class="muted">Confere em segundos se está tudo pronto pra live.</p>
+      <button class="g" id="btnTestar">Testar tudo</button>
+      <ul id="testeLista" class="teste"></ul>
+    </div>
+    <div class="card">
+      <h2>Eventos da live</h2>
+      <p class="muted">Doações, bits, subs, presentes, raids, follows e resgates chegam na hora pelo StreamElements: a Taty agradece por voz (sem atropelar você) e reage no overlay.</p>
+      <p id="seStatus" class="muted">StreamElements: desligado</p>
+      <p id="seUltimo" class="muted"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="seSimTipo"><option value="doacao">Doação (R$ 10)</option><option value="bits">Bits (100)</option><option value="sub">Sub (3 meses)</option><option value="presente">Chuva de 5 subs</option><option value="raid">Raid (25)</option><option value="follow">Follow</option><option value="resgate">Resgate de pontos</option></select>
+        <button class="g s" id="btnSimular">Simular evento</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Taty no VTube Studio</h2>
+      <p class="muted">Com o VTube Studio aberto neste PC (API ligada, porta 8001), a Taty mexe o modelo Live2D: boca pela voz dela, piscar, olhar, acenos quando você fala, cabeça pensativa e expressões nos eventos da live.</p>
+      <p id="vtsStatus" class="muted">VTube Studio: desligado</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="g s" id="btnVts">Conectar</button><button class="g s" id="btnVtsSair">Desconectar</button></div>
+    </div>
+    <div class="card">
+      <h2>Resumo da última live</h2>
+      <p class="muted">Quando a live acaba, a Taty monta um resumo pronto pra postar no Discord.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="g" id="btnResumo">Ver resumo</button><button class="g" id="btnResumoCp" hidden>Copiar</button></div>
+      <pre id="resumoTx" class="resumo" hidden></pre>
+    </div>
+    <div class="card">
+      <h2>Este aparelho</h2>
+      <p class="muted" id="sessaoTx">Você fica conectado aqui mesmo fechando o painel.</p>
+      <label class="chk" style="margin:10px 0;display:flex;gap:8px;align-items:center"><input type="checkbox" id="notifIn"> Notificações da Taty neste aparelho</label>
+      <p class="muted" id="notifTx" style="margin:-4px 0 10px">Avisa com o rosto da Taty quando chega sugestão pra aprovar e quando ela entra ou sai da call do Discord (com o painel aberto em segundo plano).</p>
+      <button class="g s" id="btnSair">Sair (esquecer a senha neste aparelho)</button>
+    </div>
+  </div>
+</section>
+
+<style>
+ul.teste{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+ul.teste li{display:flex;gap:8px;align-items:baseline;font-size:14px}ul.teste li b{width:18px;flex:none;text-align:center}
+ul.teste li.ok b{color:#2ecc71}ul.teste li.ruim b{color:var(--red)}ul.teste li.vai b{color:#999}ul.teste li small{color:#999}
+pre.resumo{white-space:pre-wrap;word-break:break-word;background:#0b0d12;border:1px solid #333;padding:10px;margin:10px 0 0;font:13px/1.45 inherit;max-height:340px;overflow:auto}
+#barra{position:fixed;left:0;right:0;bottom:0;z-index:25;background:#140706f2;backdrop-filter:blur(8px);border-top:1px solid var(--red);box-shadow:0 -6px 30px #e8251a33;transform:translateY(110%);transition:transform .2s}
+#barra.on{transform:none}#barra .in{max-width:1240px;margin:auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:#111;color:#fff;border:1px solid var(--red);box-shadow:0 0 20px var(--glow);padding:10px 16px;font-weight:600;display:none;z-index:40;max-width:90vw}
+#dlgRet{border:1px solid var(--red);background:#0f1013;color:var(--ink);padding:20px;max-width:420px;width:calc(100% - 30px)}
+#dlgRet::backdrop{background:#000a}
+</style>
+<div id="barra"><div class="in"><b style="flex:1">Alterações não salvas</b><button class="g" id="btnDesc">Descartar</button><button class="p" id="btnSalvar">Salvar</button></div></div>
+<dialog id="dlgRet">
+  <h2>Retomar a Taty</h2>
+  <p class="muted">Em quais plataformas ela volta a participar? Kick e TikTok ainda não estão conectados.</p>
+  <div style="display:grid;gap:10px;margin:12px 0"><label class="chk"><input type="checkbox" id="retTw" checked> Twitch</label><label class="chk"><input type="checkbox" id="retYt" checked> YouTube</label></div>
+  <div class="row"><button class="g" id="retCancel">Continuar parada</button><button class="p" id="retOk">Retomar</button></div>
+</dialog>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<style id="temaNovo">
+/* ===== Tema novo: dark UI moderno. Vermelho só para parar/interromper/silenciar ===== */
+:root{--bg:#0B0E14;--pn:#131722;--pn2:#1A1F2C;--pn3:#0F131C;--ln:rgba(255,255,255,.06);--ln2:rgba(255,255,255,.1);--ink:#E8EAF0;--mut:#8B93A7;
+ --cy:#22D3EE;--pu:#A78BFA;--ok:#10B981;--warn:#F59E0B;--red:#EF4444;--red2:#F87171;--glow:rgba(239,68,68,.35);--blue:#22D3EE;--hud:Inter,system-ui,sans-serif;--rd:12px}
+body{background:radial-gradient(1100px 600px at 100% -10%,rgba(139,92,246,.10),transparent 60%),radial-gradient(900px 600px at -10% 110%,rgba(34,211,238,.07),transparent 60%),var(--bg)}
+h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:.01em}
+h2{font-size:13px;font-weight:700;letter-spacing:.09em;color:#C9CEDA}
+h2::before{width:8px;height:8px;border-radius:50%;transform:none;background:var(--cy);box-shadow:0 0 10px rgba(34,211,238,.6)}
+button{border-radius:10px;clip-path:none;border:1px solid var(--ln2);background:var(--pn2);font:600 14px Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;transition:background .15s,border-color .15s,box-shadow .15s,transform .05s}
+button:hover{background:#222838;border-color:rgba(34,211,238,.35)}
+button:active{transform:translateY(1px)}
+button.p{background:linear-gradient(135deg,#06B6D4,#8B5CF6);border-color:transparent;color:#fff;box-shadow:0 6px 20px rgba(99,102,241,.25)}
+button.p:hover{background:linear-gradient(135deg,#22D3EE,#A78BFA)}
+button.ok{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.45);color:#6EE7B7}button.ok:hover{background:rgba(16,185,129,.26)}
+button.g{background:transparent}
+button.dg,button.rd{background:rgba(239,68,68,.10);border-color:rgba(239,68,68,.4);color:#FCA5A5}button.dg:hover,button.rd:hover{background:rgba(239,68,68,.2);border-color:var(--red)}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+input,select,textarea{border-radius:10px;background:var(--pn3);border:1px solid var(--ln2);border-left:1px solid var(--ln2)}
+input:focus,select:focus,textarea:focus{border-color:var(--cy);border-left-color:var(--cy);box-shadow:0 0 0 3px rgba(34,211,238,.15)}
+input[type=range]{accent-color:var(--cy)}
+label{font-size:11px;letter-spacing:.08em}
+.card{border-radius:var(--rd);clip-path:none;background:var(--pn);border:1px solid var(--ln);box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px rgba(0,0,0,.25);padding:18px}
+.card::before{display:none}
+.pill{border-radius:999px;clip-path:none;background:var(--pn2);border:1px solid var(--ln2);font:600 12px Inter,sans-serif;letter-spacing:.04em}
+.pill.on{color:#D1FAE5;background:rgba(16,185,129,.14);border-color:rgba(16,185,129,.45)}
+.on .dot{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.seg button[aria-pressed=true],.modo button[aria-selected=true],.filt button[aria-pressed=true],.ctl button[aria-pressed=true]{background:rgba(34,211,238,.14);border-color:rgba(34,211,238,.6);color:#fff;box-shadow:none}
+.perf button[aria-pressed=true]{background:linear-gradient(135deg,#06B6D4,#8B5CF6);border-color:transparent;color:#fff}
+.sw{border-top:1px solid var(--ln)}
+.sw input{border-radius:999px;clip-path:none;background:#262C3B;border:1px solid var(--ln2)}
+.sw input::after{border-radius:50%;background:#8B93A7}
+.sw input:checked{background:rgba(16,185,129,.35);border-color:var(--ok)}.sw input:checked::after{background:#fff;box-shadow:0 0 10px rgba(16,185,129,.8)}
+.chk input{border-radius:6px;background:var(--pn3);border-color:var(--ln2)}.chk input:checked{background:var(--cy);border-color:var(--cy)}.chk input:checked::after{color:#06202A}
+details>summary{font:600 13px Inter,sans-serif;letter-spacing:.04em}details>summary::before{color:var(--cy)}
+.pf{border-radius:5px}.pf.discord{background:#5865F2}
+/* topo */
+header{background:rgba(11,14,20,.82);border-bottom:1px solid var(--ln);box-shadow:none}
+.logo .av{border-radius:10px;clip-path:none;border:1px solid var(--ln2);background-color:#161B27}
+.logo h1{font-family:Rajdhani,Inter,sans-serif;font-size:22px}.logo h1 b{color:var(--cy);text-shadow:0 0 14px rgba(34,211,238,.45)}
+.pc{border-radius:10px;background:var(--pn);border:1px solid var(--ln)}
+.pf.taty,.pf.se{display:inline-grid;place-items:center;width:24px;height:24px;font-size:14px;background:#1c1d24}
+.pc .ld.r{background:#ff4d4f;box-shadow:0 0 8px #ff4d4f}
+.pc .ld.pisca{animation:piscaLd 1s ease-in-out infinite}
+@keyframes piscaLd{0%,100%{opacity:1}50%{opacity:.25}}
+#pTaty.ok,#pSE.ok{border-color:rgba(70,200,120,.45)}#pTaty.ruim,#pSE.ruim{border-color:rgba(255,77,79,.55)}
+.pc .ld.v{background:var(--ok);box-shadow:0 0 8px var(--ok)}.pc .ld.a{background:var(--warn)}
+#btnEmerg{border-radius:10px;background:#DC2626;border:1px solid #F87171;box-shadow:0 0 0 3px rgba(239,68,68,.18),0 8px 24px rgba(239,68,68,.35);font:700 15px Inter,sans-serif;letter-spacing:.06em}
+#btnEmerg:hover{background:#EF4444}
+#btnGaveta{display:inline-flex;align-items:center;gap:8px;position:relative;flex:none}
+#btnGaveta[aria-expanded=true]{background:rgba(34,211,238,.14);border-color:rgba(34,211,238,.6)}
+.bdg{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--cy);color:#06202A;font:700 11px/20px Inter,sans-serif}
+#faixa{border-top:1px solid var(--red)}
+/* layout: 2 colunas, chat vira gaveta */
+.cl{grid-template-columns:minmax(0,1fr) minmax(330px,410px);gap:18px;padding:18px;max-width:1500px;margin:0 auto}
+.col{scrollbar-color:#2A3142 transparent}
+#btnGavetaX,.gavdica{display:none}
+@media(min-width:1180px){
+ #cChat{position:fixed;left:0;top:var(--hh);bottom:0;width:min(430px,92vw);z-index:30;padding:12px;background:rgba(11,14,20,.97);border-right:1px solid var(--ln);box-shadow:20px 0 60px rgba(0,0,0,.5);transform:translateX(-105%);transition:transform .22s ease;visibility:hidden}
+ body.gaveta #cChat{transform:none;visibility:visible}
+ #btnGavetaX,.gavdica{display:block}.gavdica{margin:-4px 0 10px;font-size:12px}
+ #cChat .hd2 #chatInfo{margin-left:auto}
+}
+@media(max-width:1179px){#btnGaveta{display:none}}
+@media(max-width:760px){#pDisc{order:6;flex:none}}
+/* palco */
+@media(min-width:621px){.palco{grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px}.ret{height:360px}}
+@media(max-width:620px){.palco{grid-template-columns:minmax(0,120px) minmax(0,1fr);gap:10px}.ret{height:190px}.estado{font-size:18px}}
+.ret{border-radius:16px;background:radial-gradient(120% 80% at 50% 100%,#161B27,transparent 70%)}
+.ret::before{inset:14% 4% 0;background:radial-gradient(closest-side,rgba(139,147,167,.22),transparent 72%)}
+.ret::after{height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--mut),transparent);box-shadow:none;transition:background .3s,box-shadow .3s}
+.ret img{filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))}
+.est-ouvindo .ret::before{background:radial-gradient(closest-side,rgba(34,211,238,.45),rgba(34,211,238,.06) 70%,transparent)}
+.est-ouvindo .ret::after{background:linear-gradient(90deg,transparent,var(--cy),transparent);box-shadow:0 0 16px var(--cy)}
+.est-pensando .ret::before{background:radial-gradient(closest-side,rgba(245,158,11,.4),rgba(245,158,11,.05) 70%,transparent)}
+.est-pensando .ret::after{background:linear-gradient(90deg,transparent,var(--warn),transparent);box-shadow:0 0 16px var(--warn)}
+.est-falando .ret::before{background:radial-gradient(closest-side,rgba(167,139,250,.55),rgba(167,139,250,.08) 70%,transparent)}
+.est-falando .ret::after{background:linear-gradient(90deg,transparent,var(--pu),transparent);box-shadow:0 0 18px var(--pu)}
+.estado{font:700 24px Inter,sans-serif;letter-spacing:.02em;text-transform:none;padding:6px 14px 6px 10px;border-radius:999px;background:var(--pn2);border:1px solid var(--ln2)}
+.estado i{background:#5B6275}
+.est-ouvindo .estado{border-color:rgba(34,211,238,.5)}.est-ouvindo .estado i{background:var(--cy);box-shadow:0 0 12px var(--cy);animation:pisca 1.2s infinite}
+.est-pensando .estado{border-color:rgba(245,158,11,.5)}.est-pensando .estado i{background:var(--warn);box-shadow:0 0 12px var(--warn)}
+.est-falando .estado{border-color:rgba(167,139,250,.6)}.est-falando .estado i{background:var(--pu);box-shadow:0 0 14px var(--pu)}
+#estSub{margin-top:6px}
+.ctl button{border-radius:10px}
+#avParar,#avMudo{background:rgba(239,68,68,.10);border-color:rgba(239,68,68,.4);color:#FCA5A5}
+#avParar:hover,#avMudo:hover{background:rgba(239,68,68,.2);border-color:var(--red)}
+#avMudo[aria-pressed=true]{background:rgba(239,68,68,.28);border-color:var(--red);color:#fff}
+#btnSil{background:rgba(239,68,68,.10);border-color:rgba(239,68,68,.4);color:#FCA5A5}
+.mic{border-radius:14px;background:radial-gradient(circle at 50% 30%,#1C2232,var(--pn3) 70%);border:1px solid var(--ln2);font:700 16px Inter,sans-serif;letter-spacing:.04em}
+.mic .bo{background:linear-gradient(135deg,#06B6D4,#8B5CF6);box-shadow:0 0 22px rgba(99,102,241,.35)}
+.mic.conv{border-color:rgba(16,185,129,.5)}
+#liveBox{border-radius:12px;border:1px solid rgba(167,139,250,.28);background:linear-gradient(180deg,rgba(139,92,246,.10),rgba(15,19,28,.6));padding:12px}
+#btnLive{border-radius:12px;background:linear-gradient(135deg,#06B6D4,#8B5CF6);border-color:transparent;font:700 16px Inter,sans-serif;letter-spacing:.02em}
+#btnLive.on{background:var(--pn2);border-color:var(--pu);color:#DDD6FE}
+.liveSt.ok{color:#6EE7B7}
+#liveNivel{border-radius:3px;background:#1F2533}#liveNivel i{border-radius:3px;background:linear-gradient(90deg,var(--cy),var(--pu))}
+#liveLog .ll.taty b{color:#C4B5FD}#liveLog .ll.eu b{color:#67E8F9}
+.b{border-radius:10px;background:var(--pn2);border-left:3px solid var(--pu)}.b.eu{background:rgba(34,211,238,.10);border-right:3px solid var(--cy)}
+/* fila */
+.sug{border-radius:12px;background:var(--pn3);border:1px solid var(--ln)}
+.sug.alvo{border-color:var(--cy);box-shadow:0 0 0 1px var(--cy)}
+.sug .tx{border-radius:8px;background:#161B27;border-left:3px solid var(--cy)}
+.sug .ord button{border-radius:8px}
+.vazio{border-radius:10px;border:1px dashed var(--ln2)}
+/* controles */
+.cmds button{border-radius:10px}
+.mini{border-bottom:1px solid var(--ln)}
+.mini .who{border-radius:6px}.mini .who.ia{color:#C4B5FD;border-color:rgba(167,139,250,.4)}.mini .who.eu{color:#67E8F9;border-color:rgba(34,211,238,.4)}
+.big{font-family:Rajdhani,Inter,sans-serif;text-shadow:0 0 20px rgba(34,211,238,.35)}
+.desafio{border-radius:10px;background:var(--pn3);border:1px solid var(--ln);border-left:3px solid var(--pu)}
+/* chat (gaveta) */
+.chatcard{border-radius:12px}
+.m{border-bottom:1px solid rgba(255,255,255,.04);border-radius:6px}
+.m:hover{background:#161B27}
+.m.sel{background:rgba(34,211,238,.10)!important;outline:1px solid var(--cy)}
+.m.ia{background:rgba(139,92,246,.08)}.m.ia .bar{background:var(--pu);box-shadow:0 0 8px var(--pu)}.m.ia .h b{color:#C4B5FD}
+.m.q{background:rgba(245,158,11,.06)}.m.me{background:rgba(34,211,238,.06)}
+.tg{border-radius:6px}
+#selbar{border-radius:12px;background:var(--pn2);border:1px solid rgba(34,211,238,.35)}
+#btnApagar,#btnTimeout{background:rgba(239,68,68,.10);border-color:rgba(239,68,68,.4);color:#FCA5A5}
+#novas{border-radius:999px}
+/* mobile */
+#mtabs{background:rgba(11,14,20,.95);border-top:1px solid var(--ln)}
+#mtabs button{border-radius:0}
+#mtabs button[aria-selected=true]{text-shadow:none}
+#mtabs button[aria-selected=true]::before{background:var(--cy);box-shadow:0 0 8px var(--cy);border-radius:2px}
+#mtabs .bd{background:var(--cy);color:#06202A}
+/* ajustes, barra, avisos */
+.plt{border-radius:12px;background:var(--pn3);border:1px solid var(--ln)}
+.chip{border-radius:999px;background:var(--pn2);border:1px solid var(--ln2)}.chip button{border-radius:999px}
+.dicaA,.autoCfg,.vst{border-radius:10px;background:var(--pn3);border:1px solid var(--ln)}
+.dicaA{border-left:3px solid var(--cy)}.autoCfg{border-left:3px solid var(--ok)}
+.vst.ok{border-color:rgba(16,185,129,.45);color:#6EE7B7}.vst.erro{border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.08);color:#FCA5A5}
+.meter{border-radius:5px;background:#1F2533;border:1px solid var(--ln)}.meter i{border-radius:5px;background:linear-gradient(90deg,var(--ok),#6EE7B7)}
+#barra{background:rgba(19,23,34,.96);border-top:1px solid rgba(34,211,238,.5);box-shadow:0 -10px 30px rgba(0,0,0,.4)}
+#toast{border-radius:12px;background:var(--pn2);border:1px solid rgba(34,211,238,.45);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#dlgRet{border-radius:16px;background:var(--pn);border:1px solid var(--ln2)}
+#dlgRet h2::before{background:var(--red);box-shadow:0 0 10px var(--red)}
+/* login */
+.lg .foto::before{background:radial-gradient(closest-side,rgba(139,92,246,.45),rgba(34,211,238,.15) 60%,transparent)}
+.lg .foto img{filter:drop-shadow(0 12px 30px rgba(0,0,0,.55))}
+.lg h1 span{color:var(--cy);text-shadow:0 0 18px rgba(34,211,238,.45)}
+#fLogin>div:first-child{color:var(--cy)!important}
+#loginErro{color:var(--red2)!important}
+/* novos cartões */
+.chipst{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font:600 12px Inter,sans-serif;background:var(--pn2);border:1px solid var(--ln2);color:var(--mut);white-space:nowrap}
+.chipst::before{content:"";width:7px;height:7px;border-radius:50%;background:#5B6275}
+.chipst.on{color:#6EE7B7;border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.1)}.chipst.on::before{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.chipst.pr{color:#67E8F9;border-color:rgba(34,211,238,.4)}.chipst.pr::before{background:var(--cy)}
+#memLista{margin-top:10px;max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin;scrollbar-color:#2A3142 transparent}
+.memi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 10px;border-radius:10px;background:var(--pn3);border:1px solid var(--ln)}
+.memi .tx{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.memi .mt{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:11px;color:var(--mut)}
+.memi .mt span{padding:1px 7px;border-radius:999px;background:var(--pn2);border:1px solid var(--ln)}
+.memi .mt .auto{color:#C4B5FD;border-color:rgba(167,139,250,.35)}.memi .mt .manual,.memi .mt .voz{color:#67E8F9;border-color:rgba(34,211,238,.35)}
+.memi button{min-height:32px;width:32px;padding:0;border-radius:8px}
+#cardMem.off #memLista{opacity:.5}
+</style>
+
+<script>
+{
+const FUNC = 'https://gfvtudfdhooavcchdpnm.supabase.co/functions/v1/sg-ia';
+const FRASE_TESTE = 'Oi! Essa é a minha voz. Ficou boa assim?';
+const VOZES = [['pt-BR-FranciscaNeural','Francisca (padrão)'],['pt-BR-ThalitaMultilingualNeural','Thalita (mais natural)'],['pt-BR-BrendaNeural','Brenda'],['pt-BR-ElzaNeural','Elza'],['pt-BR-GiovannaNeural','Giovanna'],['pt-BR-LeilaNeural','Leila'],['pt-BR-LeticiaNeural','Letícia'],['pt-BR-ManuelaNeural','Manuela'],['pt-BR-YaraNeural','Yara'],['pt-PT-RaquelNeural','Raquel (Portugal)']];
+const MODOS_MOD = { leve: 'Leve: só o grave (ódio, assédio, conteúdo sexual e golpe).', normal: 'Normal (recomendado): ofensa direta, links, flood e repetição.', rigido: 'Rígido: também apaga caps lock e palavrão, e a punição sobe mais rápido.' };
+const PNOME = { twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick', tiktok: 'TikTok', todas: 'Todas' };
+const PICO = { twitch: 'T', youtube: '▶', kick: 'K', tiktok: '♪', todas: '∗' };
+const DESTINOS = [['origem', 'Chat de origem'], ['todos', 'Todos os chats'], ['voz', 'Só voz'], ['voz_origem', 'Voz + chat de origem'], ['voz_todos', 'Voz + todos os chats']];
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const sem = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+let SENHA = '', P = null, SALVO = '', SALA = 'sg', DONO = 'streamer', vistos = [];
+let EST = null, CONTAS = (function () { try { return JSON.parse(localStorage.getItem('taty_contas_cache') || '{}'); } catch (_) { return {}; } })(), WID = {}, LIVE = null, CHAT = [], ultimoChat = 0, FILA = [], filaSig = '', ACOES = [], MOD = [], VOZROW = null, agoraSrv = Date.now(), difRel = 0;
+let filtro = 'todas', busca = '', selId = null, editando = {}, local = '';
+// SESSÃO: a senha validada fica guardada neste aparelho (localStorage) e o painel entra sozinho ao abrir.
+// Sem "Manter conectado", fica só até fechar o navegador (sessionStorage).
+function lerSessao() {
+  try {
+    const s = JSON.parse(localStorage.getItem('taty_sessao') || 'null');
+    if (s && s.senha) return s.senha;
+    const antiga = localStorage.getItem('taty_senha');      // versões antigas do app
+    if (antiga) return antiga;
+    return sessionStorage.getItem('taty_senha_temp') || '';
+  } catch (_) { return ''; }
+}
+function salvarSessao(senha, manter) {
+  try {
+    if (manter) { localStorage.setItem('taty_sessao', JSON.stringify({ senha, desde: Date.now() })); localStorage.setItem('taty_senha', senha); sessionStorage.removeItem('taty_senha_temp'); }
+    else { localStorage.removeItem('taty_sessao'); localStorage.removeItem('taty_senha'); sessionStorage.setItem('taty_senha_temp', senha); }
+  } catch (_) {}
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (_) {}   // pede pro Chrome não apagar sozinho
+}
+function apagarSessao() { try { localStorage.removeItem('taty_contas_cache'); localStorage.removeItem('taty_sessao'); localStorage.removeItem('taty_senha'); sessionStorage.removeItem('taty_senha_temp'); } catch (_) {} }
+SENHA = lerSessao();
+
+async function api(d) {
+  const r = await fetch(FUNC, { method: 'POST', body: JSON.stringify({ sala: SALA, ...d, senha: SENHA }) });
+  const j = await r.json().catch(() => ({}));
+  if (j && j.erro === 'senha') {
+    if (!senhaJaValeu || await senhaRecusadaMesmo()) { sair(); throw new Error('senha'); }
+    throw new Error('rede');                     // falha passageira do servidor: continua conectado
+  }
+  return j;
+}
+// o servidor pode recusar por um instante (ex.: acabou de acordar): confere de novo antes de esquecer a senha
+let conferindo = null, senhaJaValeu = false;   // senhaJaValeu: essa senha já entrou antes (salva ou desta sessão)
+function senhaRecusadaMesmo() {
+  if (!conferindo) conferindo = (async () => {
+    for (let i = 0; i < 2; i++) {
+      await new Promise((ok) => setTimeout(ok, 2500));
+      try {
+        const r = await fetch(FUNC, { method: 'POST', body: JSON.stringify({ acao: 'config', senha: SENHA }) });
+        const j = await r.json();
+        if (j && j.ok) return false;
+        if (!(j && j.erro === 'senha')) return false;
+      } catch (_) { return false; }               // sem internet: não é senha errada
+    }
+    return true;
+  })().finally(() => { setTimeout(() => { conferindo = null; }, 100); });
+  return conferindo;
+}
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 3400); }
+const altura = () => document.documentElement.style.setProperty('--hh', $('hdr').offsetHeight + 'px');
+addEventListener('resize', altura);
+
+// ---------- login ----------
+let ultimoErroEntrar = '';
+async function entrar() {
+  ultimoErroEntrar = '';
+  try {
+    const j = await api({ acao: 'config' });
+    if (!j.ok) throw new Error('rede');
+    P = j.painel; SALVO = JSON.stringify(P); vistos = j.comandosVistos || []; SALA = j.sala || 'sg'; EST = j.estado || null; sincEscuta();
+    $('login').hidden = true; $('app').hidden = false;
+    preencher(); SALVO = JSON.stringify(P); rota(); altura(); status(); ciclo(); topo();
+    $('conectando').hidden = true; senhaJaValeu = true;
+    if (window.TatyEventos) TatyEventos.ligar();   // eventos ao vivo do StreamElements (doações, bits, subs, raids…)
+    return true;
+  } catch (e) { ultimoErroEntrar = e && e.message === 'senha' ? 'senha' : 'rede'; return false; }
+}
+function sair() { if (window.TatyEventos) TatyEventos.desligar(); apagarSessao(); SENHA = ''; senhaJaValeu = false; $('app').hidden = true; $('conectando').hidden = true; $('login').hidden = false; }
+// abriu o painel com a senha salva: entra direto; se o servidor demorar, fica tentando (sem pedir a senha de novo)
+let tentandoEntrar = 0;
+async function entrarSalvo() {
+  senhaJaValeu = true;                         // veio salva: só esquece se o servidor recusar de verdade
+  $('login').hidden = true; $('conectando').hidden = false;
+  for (let n = 1; SENHA; n++) {
+    if (await entrar()) { $('conectando').hidden = true; autoEscuta(); return; }
+    if (ultimoErroEntrar === 'senha' || !SENHA) { $('conectando').hidden = true; $('login').hidden = false; $('loginErro').textContent = 'A senha salva não vale mais. Digite a senha da Taty.'; return; }
+    $('conTx').textContent = navigator.onLine === false ? 'Sem internet neste aparelho. Assim que voltar, eu entro sozinha.' : `O servidor ainda não respondeu. Tentando de novo… (${n})`;
+    await new Promise((ok) => setTimeout(ok, Math.min(15000, 2000 * n)));
+  }
+}
+$('conOutra').onclick = () => { sair(); };
+let sairConfirma = 0;
+$('btnSair').onclick = () => {
+  if (Date.now() - sairConfirma > 4000) { sairConfirma = Date.now(); $('btnSair').textContent = 'Clique de novo para confirmar'; setTimeout(() => { $('btnSair').textContent = 'Sair (esquecer a senha neste aparelho)'; }, 4000); return; }
+  location.hash = ''; sair(); toast('Você saiu. A senha foi apagada deste aparelho.');
+};
+$('fLogin').onsubmit = async (e) => {
+  e.preventDefault(); SENHA = $('senhaIn').value.trim(); $('loginErro').textContent = 'entrando…';
+  if (await entrar()) { salvarSessao(SENHA, $('manterIn').checked); $('loginErro').textContent = ''; $('sessaoTx').textContent = $('manterIn').checked ? 'Você fica conectado aqui mesmo fechando o painel.' : 'Conectado só até fechar o navegador.'; autoEscuta(); }
+  else { $('loginErro').textContent = ultimoErroEntrar === 'senha' ? 'Senha errada.' : 'O servidor não respondeu. Tente de novo em alguns segundos.'; SENHA = ''; }
+};
+
+// ---------- navegação ----------
+function rota() {
+  const aj = location.hash === '#ajustes';
+  $('painel').hidden = aj; $('mtabs').hidden = aj; $('ajustes').hidden = !aj;
+  if (aj) { contasHTML(); platCfgHTML(); scrollTo(0, 0); }
+}
+addEventListener('hashchange', rota);
+$('btnAjustes').onclick = () => { location.hash = location.hash === '#ajustes' ? '' : '#ajustes'; };
+$('btnVoltar').onclick = () => { location.hash = ''; };
+function aba(id) {
+  document.querySelectorAll('.col').forEach((c) => c.classList.toggle('at', c.id === id));
+  document.querySelectorAll('#mtabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.col === id)));
+  if (id === 'cChat') { lerChat = CHAT.length; $('bdChat').hidden = true; rolarFim(); }
+}
+document.querySelectorAll('#mtabs button').forEach((b) => b.onclick = () => aba(b.dataset.col));
+let lerChat = 0;
+function irFila() { if (!matchMedia('(max-width:1179px)').matches) return; aba('cTaty'); setTimeout(() => $('fila').closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }
+
+// ---------- topo: live, plataformas, emergência ----------
+function estadoPlat(p) {
+  const c = (EST && EST.plataformas && EST.plataformas[p]) || {};
+  if (p === 'kick' || p === 'tiktok') return { cor: '', l1: PNOME[p], l2: 'não conectada' };
+  const conta = CONTAS[p + '_bot'], visto = WID[p] && agoraSrv - WID[p] < 45000;
+  const l2 = EST && EST.emergencia ? 'parada' : !c.ligada ? 'pausada' : c.modo === 'assistido' ? 'assistido' : c.modo === 'auto' ? 'autônomo' : 'semiautônomo';
+  return { cor: visto ? 'v' : conta ? 'a' : '', l1: PNOME[p], l2, tip: (visto ? 'Chat chegando pelo widget do OBS' : 'Widget do OBS sem sinal') + ' · ' + (conta ? 'conta da Taty: ' + conta : 'sem conta da Taty') };
+}
+function topo() {
+  $('plats').innerHTML = ['twitch', 'youtube', 'kick', 'tiktok'].map((p) => { const e = estadoPlat(p); return `<button class="pc" data-pl="${p}" title="${esc(e.tip || 'Ainda não conectada: chega numa próxima etapa')}"><span class="pf ${p}">${PICO[p]}</span><span class="st">${e.l1}<small>${e.l2}</small></span><span class="ld ${e.cor}"></span></button>`; }).join('');
+  document.body.classList.toggle('emerg', !!(EST && EST.emergencia));
+  const sil = EST && EST.silencioAte > agoraSrv;
+  $('btnSil').textContent = sil ? 'Voltar a falar' : 'Silenciar 5 min';
+  $('silInfo').textContent = sil ? 'em silêncio até ' + new Date(EST.silencioAte - difRel).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const av = (EST && EST.avatar) || {};
+  [['avMudo', av.mudo, 'Silenciado', 'Silenciar'], ['avPausa', av.pausado, 'Pausada', 'Pausar'], ['avOculto', av.oculto, 'Oculta', 'Ocultar']].forEach(([id, on, a, b]) => { $(id).setAttribute('aria-pressed', String(!!on)); $(id).querySelector('span').textContent = on ? a : b; });
+  if (document.activeElement !== $('avVol')) { $('avVol').value = av.volume ?? 100; $('avVolN').textContent = av.volume ?? 100; }
+  $('cardAv').classList.toggle('av-pausado', !!av.pausado); $('cardAv').classList.toggle('av-oculto', !!av.oculto);
+  altura();
+}
+$('plats').onclick = (e) => { if (e.target.closest('[data-pl]')) { location.hash = '#ajustes'; setTimeout(() => $('secPlat').scrollIntoView({ behavior: 'smooth' }), 50); } };
+
+let audio = null;
+async function emergencia() {
+  pararVozAqui();
+  pararRec();
+  document.body.classList.add('emerg'); FILA = []; filaSig = ''; desenharFila(); $('filaInfo').textContent = ''; $('bdFila').hidden = true; altura();
+  try { const j = await api({ acao: 'emergencia', on: 1 }); if (j.estado) EST = j.estado; toast('Parada de emergência: voz cortada e fila cancelada.'); }
+  catch (_) { toast('Sem conexão: tente de novo. A voz local já foi cortada.'); }
+  topo();
+}
+$('btnEmerg').onclick = emergencia;
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.shiftKey) { e.preventDefault(); emergencia(); } });
+// retomar: segurar 2 s
+let segura = null;
+const rb = $('btnRetomar');
+const soltar = () => { clearTimeout(segura); segura = null; rb.querySelector('i').style.transition = 'none'; rb.querySelector('i').style.width = '0'; };
+rb.addEventListener('pointerdown', () => { const i = rb.querySelector('i'); i.style.transition = 'width 2s linear'; i.style.width = '100%'; segura = setTimeout(() => { soltar(); $('dlgRet').showModal(); }, 2000); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => rb.addEventListener(ev, soltar));
+rb.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!segura) rb.dispatchEvent(new PointerEvent('pointerdown')); } });
+rb.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') soltar(); });
+$('retCancel').onclick = () => $('dlgRet').close();
+$('retOk').onclick = async () => {
+  const pl = [$('retTw').checked && 'twitch', $('retYt').checked && 'youtube'].filter(Boolean).join(',');
+  $('dlgRet').close();
+  const j = await api({ acao: 'emergencia', on: 0, plats: pl }).catch(() => ({}));
+  if (j.estado) { EST = j.estado; topo(); toast(pl ? 'Taty de volta: ' + pl.split(',').map((x) => PNOME[x]).join(' e ') + '.' : 'Parada desligada, mas todas as plataformas ficaram pausadas.'); }
+};
+
+// ---------- ciclo: chat, fila, estado ----------
+async function ciclo() {
+  clearTimeout(ciclo.t);
+  const live = !!(window.TatyLive && (TatyLive.ativo || (TatyLive.pausada && TatyLive.pausada())));
+  if (SENHA && !$('app').hidden && !ciclo.rodando) {                    // aba escondida também (devagar): o Macro Deck consegue ligar a Taty
+    ciclo.rodando = true;
+    try {
+      const j = await api({ acao: 'feed', desde: ultimoChat, ...(live ? { vozpc: '1' } : {}) });
+      if (j.ok) {
+        agoraSrv = j.agora || Date.now(); difRel = agoraSrv - Date.now();
+        EST = j.estado; sincEscuta(); travaDiscord(); WID = j.widgets || {}; ACOES = j.acoes || []; MOD = j.mod || []; VOZROW = j.voz;
+        if (window.TatyLive) TatyLive.aoFeed(j);
+        novasMsgs(j.chat || []); receberFila(j.fila || []); historico(); topo(); estadoVoz(); vozPcUI(); extrasFeed(j);
+      }
+    } catch (_) { }
+    ciclo.rodando = false;
+  }
+  ciclo.t = setTimeout(ciclo, document.hidden && !live ? 5000 : 2000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ciclo(); });
+
+// ---------- chat unificado ----------
+const lista = $('lista');
+let colado = true;
+lista.addEventListener('scroll', () => { colado = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 40; if (colado) $('novas')?.remove(); });
+function rolarFim() { lista.scrollTop = lista.scrollHeight; colado = true; $('novas')?.remove(); }
+function marcas(m) { return String(m.marcas || '').split(',').filter(Boolean); }
+function passa(m) {
+  if (filtro === 'destaque') { const k = marcas(m); if (!k.some((x) => ['pergunta', 'mencao', 'primeira', 'ofensa'].includes(x))) return false; }
+  else if (filtro !== 'todas' && m.plataforma !== filtro) return false;
+  if (busca && !sem(m.autor + ' ' + m.texto).includes(busca)) return false;
+  return true;
+}
+const modTx = (t) => String(t).replace('/', ' → ').replace(/timeout:(\d+)/, (_, s) => 'timeout ' + Math.round(s / 60) + ' min').replace('apagar', 'apagada');
+function msgHTML(m) {
+  const k = marcas(m), cg = String(m.cargos || '').split(',').filter(Boolean);
+  const tags = [k.includes('pergunta') && '<span class="tg q">pergunta</span>', k.includes('mencao') && '<span class="tg me">chamou a Taty</span>', k.includes('primeira') && '<span class="tg nv">chegou</span>', k.includes('ofensa') && `<span class="tg of">moderada${m.moderada ? ': ' + esc(modTx(m.moderada)) : ''}</span>`, k.includes('aviso') && `<span class="tg q">aviso: ${esc(String(m.moderada || '').split('/')[0])}</span>`, k.includes('comando') && '<span class="tg">comando</span>', cg.includes('dono') ? '<span class="tg cg">dono</span>' : cg.includes('mod') ? '<span class="tg cg">mod</span>' : cg.includes('vip') ? '<span class="tg cg">vip</span>' : ''].filter(Boolean).join('');
+  const cls = [m.plataforma, k.includes('ia') && 'ia', k.includes('ofensa') && 'of', k.includes('pergunta') && 'q', k.includes('mencao') && 'me', m.id === selId && 'sel'].filter(Boolean).join(' ');
+  return `<div class="m ${cls}" data-id="${m.id}" tabindex="0" role="button" aria-label="${esc(PNOME[m.plataforma] + ', ' + m.autor + ': ' + m.texto)}"><span class="bar"></span><div><div class="h"><span class="pf ${m.plataforma}" aria-hidden="true">${PICO[m.plataforma] || '?'}</span><b>${esc(m.autor)}</b>${tags}<time>${hora(m.criado)}</time></div><div class="tx">${esc(m.texto)}</div></div></div>`;
+}
+function contar() {
+  const n = { twitch: 0, youtube: 0, kick: 0, tiktok: 0 }; CHAT.forEach((m) => { if (n[m.plataforma] !== undefined) n[m.plataforma]++; });
+  for (const p in n) $('n-' + p).textContent = n[p];
+  const ult = CHAT.at(-1); $('chatInfo').textContent = CHAT.length ? `${CHAT.length} mensagens · última ${hora(ult.criado)}` : 'sem mensagens ainda';
+}
+function desenharChat() {
+  const l = CHAT.filter(passa);
+  lista.innerHTML = l.length ? l.map(msgHTML).join('') : `<div class="vazio" style="margin-top:10px">${CHAT.length ? 'Nada com esse filtro.' : 'O chat aparece aqui quando o widget da Taty está aberto no OBS.'}</div>`;
+  rolarFim(); contar();
+}
+function novasMsgs(l) {
+  if (!l.length) { if (!ultimoChat && !lista.children.length) desenharChat(); return; }
+  const primeiro = !ultimoChat;
+  CHAT.push(...l); if (CHAT.length > 500) CHAT.splice(0, CHAT.length - 500);
+  ultimoChat = Math.max(ultimoChat, ...l.map((m) => m.id));
+  if (primeiro) { desenharChat(); lerChat = CHAT.length; return; }
+  const v = l.filter(passa);
+  if (v.length) {
+    lista.querySelector('.vazio')?.remove();
+    lista.insertAdjacentHTML('beforeend', v.map(msgHTML).join(''));
+    while (lista.children.length > 500) lista.firstChild.remove();
+    if (colado) rolarFim();
+    else if (!$('novas')) { const b = document.createElement('button'); b.id = 'novas'; b.className = 'p'; b.textContent = 'Mensagens novas ↓'; b.onclick = rolarFim; lista.append(b); }
+    else lista.append($('novas'));
+  }
+  contar();
+  if (!$('cChat').classList.contains('at') && matchMedia('(max-width:1179px)').matches) { const n = CHAT.length - lerChat; $('bdChat').hidden = n <= 0; $('bdChat').textContent = n > 99 ? '99+' : n; }
+}
+$('filt').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filtro = b.dataset.f; $('filt').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); desenharChat(); };
+let bt; $('busca').oninput = () => { clearTimeout(bt); bt = setTimeout(() => { busca = sem($('busca').value.trim()); desenharChat(); }, 200); };
+function selecionar(id) {
+  selId = selId === id ? null : id;
+  lista.querySelectorAll('.m.sel').forEach((x) => x.classList.remove('sel'));
+  const m = CHAT.find((x) => x.id === selId);
+  if (m) { lista.querySelector(`.m[data-id="${id}"]`)?.classList.add('sel'); $('selTxt').textContent = `${m.autor}: ${m.texto}`; }
+  $('selbar').classList.toggle('on', !!m); $('btnRespSel').disabled = !m;
+}
+lista.addEventListener('click', (e) => { const el = e.target.closest('.m'); if (el) selecionar(+el.dataset.id); });
+lista.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('m')) { e.preventDefault(); selecionar(+e.target.dataset.id); } });
+$('btnDesel').onclick = () => selecionar(selId);
+async function responderSel() {
+  const m = CHAT.find((x) => x.id === selId); if (!m) return;
+  if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
+  toast('Pedindo uma resposta para a Taty…');
+  const j = await api({ q: m.texto, user: m.autor, p: m.plataforma, canal: 'sg', nome: 'Taty', fila: 1 }).catch(() => ({}));
+  if (j.ok) { toast('Resposta na fila. Aprove para enviar.'); selecionar(selId); ciclo(); irFila(); }
+  else toast('A Taty não conseguiu responder essa. Tenta outra.');
+}
+async function moderarSel(castigo) {
+  const m = CHAT.find((x) => x.id === selId); if (!m) return;
+  if (castigo && !confirm(`Dar 10 minutos de timeout em ${m.autor}?`)) return;
+  const b = castigo ? $('btnTimeout') : $('btnApagar'); b.disabled = true;
+  const j = await api({ acao: 'apagar_msg', id: m.id, castigo: castigo ? '600' : '' }).catch(() => ({}));
+  b.disabled = false;
+  toast(j.texto || (j.ok ? 'Feito.' : 'Não consegui agora.'));
+  if (j.ok) { m.marcas = (m.marcas ? m.marcas + ',' : '') + 'ofensa'; m.moderada = castigo ? 'manual/timeout:600' : 'manual/apagar'; selecionar(selId); desenharChat(); }
+}
+$('btnApagar').onclick = () => moderarSel(false); $('btnTimeout').onclick = () => moderarSel(true);
+$('btnResp').onclick = responderSel; $('btnRespSel').onclick = responderSel;
+
+// ---------- fila de aprovação ----------
+function receberFila(l) {
+  notifFila(l);
+  const sig = JSON.stringify(l.map((s) => [s.id, s.texto, s.destino]));
+  FILA = l;
+  $('filaInfo').textContent = l.length ? l.length + (l.length > 1 ? ' esperando' : ' esperando') : '';
+  $('bdFila').hidden = !l.length; $('bdFila').textContent = l.length;
+  if (sig === filaSig) { atualizarVence(); return; }
+  if (document.activeElement && $('fila').contains(document.activeElement) && Object.keys(editando).length) return;   // não atrapalha quem está editando
+  filaSig = sig; desenharFila();
+}
+function origemHTML(s) {
+  const p = s.plataforma || 'todas';
+  if (s.origem_autor) return `<span class="pf ${p}">${PICO[p] || '∗'}</span><span class="ot"><b>${esc(s.origem_autor)}</b>: ${esc(s.origem_texto || '')}</span>`;
+  return `<span class="pf ${p}">${PICO[p] || '∗'}</span><span class="ot">${esc(s.origem_texto || 'Sugestão da Taty')}</span>`;
+}
+function desenharFila() {
+  if (!FILA.length) { $('fila').innerHTML = '<div class="vazio">Nenhuma fala esperando aprovação.<br><span class="muted">No modo Assistido, as respostas da Taty aparecem aqui antes de sair.</span></div>'; return; }
+  $('fila').innerHTML = FILA.map((s, i) => {
+    const ed = editando[s.id] !== undefined;
+    const dest = DESTINOS.filter(([v]) => (s.plataforma === 'todas' ? !v.endsWith('origem') : true)).map(([v, n]) => `<option value="${v}" ${v === s.destino ? 'selected' : ''}>${n}</option>`).join('');
+    return `<div class="sug" data-id="${s.id}" draggable="true">
+      <div class="ord"><span class="alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><button class="g" data-up="${i}" aria-label="Subir" ${i === 0 ? 'disabled' : ''}>▲</button><button class="g" data-dn="${i}" aria-label="Descer" ${i === FILA.length - 1 ? 'disabled' : ''}>▼</button></div>
+      <div class="or" style="padding-right:110px">${origemHTML(s)}</div>
+      ${ed ? `<textarea data-ed="${s.id}" aria-label="Editar fala">${esc(editando[s.id])}</textarea>` : `<div class="tx">${esc(s.texto)}</div>`}
+      <div class="ac"><button class="p s" data-ap="${s.id}">${ed ? 'Aprovar editada' : 'Aprovar'}</button>${ed ? `<button class="g s" data-ce="${s.id}">Cancelar edição</button>` : `<button class="s" data-ed2="${s.id}">Editar</button>`}<button class="s" data-rg="${s.id}">Gerar de novo</button><button class="g s" data-ds="${s.id}">Descartar</button><select data-dt="${s.id}" aria-label="Para onde enviar">${dest}</select><span class="vence" data-vc="${s.id}"></span></div>
+    </div>`;
+  }).join('');
+  atualizarVence();
+}
+function atualizarVence() {
+  FILA.forEach((s) => { const el = $('fila').querySelector(`[data-vc="${s.id}"]`); if (!el) return; const r = Math.max(0, Math.round((new Date(s.vence).getTime() - agoraSrv) / 1000)); el.textContent = r > 0 ? `vence em ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}` : 'vencendo'; });
+}
+async function ordem(ids) { FILA = ids.map((id) => FILA.find((s) => s.id === id)).filter(Boolean); filaSig = ''; desenharFila(); await api({ acao: 'fila', op: 'ordem', ids: ids.join(',') }).catch(() => {}); }
+$('fila').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset, id = +(d.ap || d.ed2 || d.ce || d.rg || d.ds || 0);
+  if (d.up !== undefined || d.dn !== undefined) { const i = +(d.up ?? d.dn), j = d.up !== undefined ? i - 1 : i + 1; const ids = FILA.map((s) => s.id); [ids[i], ids[j]] = [ids[j], ids[i]]; return ordem(ids); }
+  const s = FILA.find((x) => x.id === id); if (!s) return;
+  if (d.ed2) { editando[id] = s.texto; filaSig = ''; desenharFila(); $('fila').querySelector(`[data-ed="${id}"]`)?.focus(); return; }
+  if (d.ce) { delete editando[id]; filaSig = ''; desenharFila(); return; }
+  if (d.ap) {
+    if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
+    b.disabled = true;
+    const destino = $('fila').querySelector(`[data-dt="${id}"]`).value;
+    const j = await api({ acao: 'fila', op: 'aprovar', id, destino, texto: editando[id] ?? s.texto, canal: 'sg' }).catch(() => ({}));
+    if (j.ok) { delete editando[id]; FILA = FILA.filter((x) => x.id !== id); filaSig = ''; desenharFila(); toast(j.aviso ? 'Enviado, com aviso: ' + j.aviso : 'Aprovado e enviado.'); }
+    else { b.disabled = false; toast(j.erro || 'Não enviou.'); }
+    return ciclo();
+  }
+  if (d.ds) { FILA = FILA.filter((x) => x.id !== id); delete editando[id]; filaSig = ''; desenharFila(); await api({ acao: 'fila', op: 'descartar', id }).catch(() => {}); return; }
+  if (d.rg) {
+    b.disabled = true; b.textContent = 'Gerando…';
+    if (s.tipo === 'resposta' && s.origem_autor) await api({ q: s.origem_texto || '', user: s.origem_autor, p: s.plataforma, canal: 'sg', nome: 'Taty', fila: 1, substituir: id }).catch(() => {});
+    else { await api({ acao: 'fila', op: 'descartar', id }).catch(() => {}); await api({ acao: 'rapido', tipo: ['cumprimentar', 'resumir', 'perguntar'].includes(s.tipo) ? s.tipo : 'mudar_assunto' }).catch(() => {}); }
+    delete editando[id]; filaSig = ''; ciclo();
+  }
+});
+$('fila').addEventListener('input', (e) => { if (e.target.dataset.ed) editando[e.target.dataset.ed] = e.target.value; });
+$('fila').addEventListener('change', (e) => { const id = +e.target.dataset.dt; if (id) { const s = FILA.find((x) => x.id === id); if (s) s.destino = e.target.value; } });
+let arrastando = null;
+$('fila').addEventListener('dragstart', (e) => { const c = e.target.closest('.sug'); if (!c || e.target.closest('textarea,select,button')) return; arrastando = +c.dataset.id; c.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; });
+$('fila').addEventListener('dragover', (e) => { const c = e.target.closest('.sug'); if (!c || arrastando === null) return; e.preventDefault(); $('fila').querySelectorAll('.alvo').forEach((x) => x.classList.remove('alvo')); c.classList.add('alvo'); });
+$('fila').addEventListener('drop', (e) => { const c = e.target.closest('.sug'); if (!c || arrastando === null) return; e.preventDefault(); const ids = FILA.map((s) => s.id).filter((x) => x !== arrastando); ids.splice(ids.indexOf(+c.dataset.id), 0, arrastando); arrastando = null; ordem(ids); });
+$('fila').addEventListener('dragend', () => { arrastando = null; $('fila').querySelectorAll('.drag,.alvo').forEach((x) => x.classList.remove('drag', 'alvo')); });
+
+// ---------- estado da voz e avatar ----------
+const IMG = { esperando: 'taty-parada.webp', ouvindo: 'taty-surpresa.webp', pensando: 'taty-parada.webp', falando: 'taty-feliz.webp' };
+['taty-surpresa.webp', 'taty-feliz.webp'].forEach((s) => { const i = new Image(); i.src = s; });
+function estadoVoz() {
+  let e = 'esperando', sub = '';
+  if (local) e = local;
+  else if (VOZROW) {
+    const idade = agoraSrv - new Date(VOZROW.criado).getTime();
+    if ((VOZROW.estado === 'fala' || VOZROW.estado === 'voz') && idade < (String(VOZROW.texto || '').length * 75 + 3000)) { e = 'falando'; sub = VOZROW.texto || ''; }
+    else if ((VOZROW.estado === 'ouvindo' || VOZROW.estado === 'pensando') && idade < 15000) e = VOZROW.estado;
+  }
+  const av = (EST && EST.avatar) || {};
+  if (EST && EST.emergencia) sub = 'Parada de emergência';
+  else if (av.pausado) sub = 'Participação pausada';
+  else if (av.mudo && !sub) sub = 'Voz silenciada no OBS';
+  else if (av.oculto && !sub) sub = 'Avatar oculto no OBS';
+  const c = $('cardAv'); c.classList.remove('est-esperando', 'est-ouvindo', 'est-pensando', 'est-falando'); c.classList.add('est-' + e);
+  $('estTxt').textContent = { esperando: 'Esperando', ouvindo: 'Ouvindo', pensando: 'Pensando', falando: 'Falando' }[e];
+  $('estSub').textContent = sub.length > 110 ? sub.slice(0, 107) + '…' : sub;
+  const img = $('tatyImg'); if (!img.src.endsWith(IMG[e])) img.src = IMG[e];
+}
+async function avatar(cmd, v) {
+  const j = await api({ acao: 'avatar', cmd, v }).catch(() => ({}));
+  if (j.estado) { EST = j.estado; topo(); estadoVoz(); } else toast('Não consegui falar com o servidor.');
+}
+$('avParar').onclick = () => { pararVozAqui(); avatar('parar'); toast('Fala interrompida.'); };
+$('avMudo').onclick = () => avatar(EST && EST.avatar.mudo ? 'som' : 'mudo');
+$('avPausa').onclick = () => avatar(EST && EST.avatar.pausado ? 'retomar' : 'pausar');
+$('avOculto').onclick = () => avatar(EST && EST.avatar.oculto ? 'mostrar' : 'ocultar');
+let vt; $('avVol').oninput = () => { $('avVolN').textContent = $('avVol').value; clearTimeout(vt); vt = setTimeout(() => avatar('volume', +$('avVol').value), 400); };
+
+// ---------- comandos rápidos ----------
+document.querySelectorAll('[data-rap]').forEach((b) => b.onclick = async () => {
+  const tipo = b.dataset.rap;
+  if (tipo === 'encerrar' && !confirm('Encerrar a participação da Taty em todas as plataformas? Ela para de responder até você religar em Ajustes.')) return;
+  b.disabled = true;
+  const j = await api({ acao: 'rapido', tipo }).catch(() => ({}));
+  b.disabled = false; toast(j.texto || 'Não deu certo.'); ciclo();
+  if (j.ok && tipo !== 'encerrar') irFila();
+});
+$('btnSil').onclick = async () => {
+  const sil = EST && EST.silencioAte > agoraSrv;
+  const j = await api({ acao: 'rapido', tipo: sil ? 'dessilenciar' : 'silenciar', min: 5 }).catch(() => ({}));
+  toast(j.texto || 'Não deu certo.'); ciclo();
+};
+
+// ---------- histórico ----------
+const ACAO_TX = { sugeriu: 'sugeriu', aprovou: 'Você aprovou', falhou: 'Não enviou', descartou: 'Você descartou', emergencia: 'Você acionou a parada de emergência', retomou: 'Você retomou', falou: 'Você mandou falar', silenciou: 'Você silenciou', tirou_silencio: 'Você tirou o silêncio', encerrou: 'Você encerrou a participação', plataformas: 'Plataformas', avatar_parar: 'Você interrompeu a fala', avatar_mudo: 'Você silenciou a voz', avatar_som: 'Você ligou a voz', avatar_ocultar: 'Você ocultou o avatar', avatar_mostrar: 'Você mostrou o avatar', avatar_pausar: 'Você pausou a Taty', avatar_retomar: 'Você retomou a Taty' };
+function historico() {
+  const it = [...ACOES.map((a) => ({ t: a.criado, who: a.quem === 'ia' ? 'ia' : 'eu', tx: `${a.quem === 'ia' ? 'Sugeriu' : (ACAO_TX[a.acao] || a.acao)}${a.detalhe ? ': ' + a.detalhe : ''}`, pl: a.plataforma })),
+    ...MOD.map((r) => ({ t: r.criado, who: 'rg', tx: `${r.nome}: ${r.motivo} → ${r.acao.replace(/timeout:(\d+)/, (_, s) => 'timeout ' + Math.round(s / 60) + ' min')}`, pl: r.plataforma, des: r.acao !== 'desfeito' && r.acao !== 'aviso' ? r.id : 0 }))]
+    .sort((a, b) => (a.t < b.t ? 1 : -1)).slice(0, 40);
+  const html = it.length ? it.map((x) => `<div class="mini"><time>${hora(x.t)}</time><span class="who ${x.who}">${x.who === 'ia' ? 'Taty' : x.who === 'eu' ? 'Você' : 'Regra'}</span><span class="tx">${esc(x.tx)}</span>${x.des ? `<button class="g s" data-des="${x.des}">Desfazer</button>` : ''}</div>`).join('') : '<span class="muted">Nada ainda nesta live.</span>';
+  if ($('hist').dataset.h !== html) { $('hist').innerHTML = html; $('hist').dataset.h = html; }
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-des]'); if (!b) return;
+  b.disabled = true; const j = await api({ acao: 'desfazer', id: b.dataset.des }).catch(() => ({}));
+  toast(j.texto || 'Não deu certo.'); ciclo();
+});
+
+// ---------- status: live, mortes, desafio, contas ----------
+async function status() {
+  try {
+    const j = await api({ acao: 'status' });
+    LIVE = j.live; CONTAS = j.contas || {}; try { localStorage.setItem('taty_contas_cache', JSON.stringify(CONTAS)); } catch (_) {} DONO = CONTAS.twitch_dono || DONO;
+    const pl = $('pLive'); pl.className = 'pill' + (LIVE ? ' on' : '');
+    if (LIVE && !isNaN(new Date(LIVE.inicio).getTime())) { const m = Math.max(0, Math.round((Date.now() - new Date(LIVE.inicio).getTime()) / 60000)); pl.lastChild.textContent = `AO VIVO ${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; }
+    else pl.lastChild.textContent = LIVE ? 'AO VIVO' : 'live off';
+    $('vMortes').textContent = j.mortes ?? 0; $('vFila').textContent = j.fila ? j.fila + ' na fila' : '';
+    $('vDesafio').innerHTML = j.desafio ? `<b>${esc(j.desafio.autor)}</b>: ${esc(j.desafio.texto)} <span class="muted">(${j.desafio.status === 'aceito' ? 'aceito' : 'na tela'})</span>` : 'Nenhum desafio na tela.';
+    topo(); if (!$('ajustes').hidden) contasHTML();
+  } catch (_) {}
+}
+setInterval(() => { if (SENHA && !$('app').hidden && !document.hidden) status(); }, 15000);
+setInterval(() => { if (SENHA && !$('app').hidden) api({ acao: 'monitor' }).catch(() => {}); }, 180000);
+function contasHTML() {
+  const c = CONTAS;
+  const lin = [['twitch', 'bot', 'Twitch · conta da Taty'], ['twitch', 'dono', 'Twitch · sua conta'], ['youtube', 'bot', 'YouTube · conta da Taty'], ['youtube', 'dono', 'YouTube · sua conta']];
+  $('contas').innerHTML = lin.map(([p, pa, n]) => `<div class="sw"><div><b>${n}</b><div class="${c[p + '_' + pa] ? '' : 'muted'}">${c[p + '_' + pa] ? '✔ ' + esc(c[p + '_' + pa]) : 'não conectada'}</div></div><button class="g s" data-con="${p}:${pa}">${c[p + '_' + pa] ? 'Reconectar' : 'Conectar'}</button></div>`).join('')
+    + (c.faltam && c.faltam.length ? `<p class="muted">Falta no Supabase: ${esc(c.faltam.join(', '))}</p>` : '')
+    + '<p class="muted">Kick e TikTok ainda não têm conexão. O Kick chega numa próxima etapa; o TikTok não tem API oficial para o chat e vai entrar só como leitura.</p>';
+}
+$('contas').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-con]'); if (!b) return;
+  const [p, papel] = b.dataset.con.split(':'); const w = window.open('', '_blank');
+  const j = await api({ acao: 'conectar', p, papel }).catch(() => ({}));
+  if (j.ok && w) w.location = j.url; else { if (w) w.close(); toast(j.erro || 'Não consegui gerar o link.'); }
+});
+addEventListener('focus', () => { if (SENHA && P) status(); });
+
+// ---------- plataformas (modo por plataforma) ----------
+function platCfgHTML() {
+  const pl = (EST && EST.plataformas) || {};
+  $('platCfg').innerHTML = ['twitch', 'youtube', 'kick', 'tiktok'].map((p) => {
+    const c = pl[p] || {}, real = p === 'twitch' || p === 'youtube', e = estadoPlat(p);
+    const det = real ? `<div class="estp">Chat: ${WID[p] && agoraSrv - WID[p] < 45000 ? '<span class="okk">chegando pelo widget do OBS</span>' : '<span class="av">widget do OBS sem sinal</span>'} · Conta da Taty: ${CONTAS[p + '_bot'] ? '<b>' + esc(CONTAS[p + '_bot']) + '</b>' : '<span class="av">não conectada (usa o StreamElements)</span>'}</div>`
+      : `<div class="estp">${p === 'kick' ? 'Não conectada. A API oficial do Kick permite ler e escrever no chat; a conexão chega numa próxima etapa.' : 'Não conectada. O TikTok não tem API oficial para o chat da live; vai entrar só como leitura, marcado como não oficial.'}</div>`;
+    return `<div class="plt"><div class="hd2"><h3><span class="pf ${p}">${PICO[p]}</span>${PNOME[p]}</h3><div class="sw" style="padding:0;border:0"><input type="checkbox" data-pon="${p}" ${c.ligada && real ? 'checked' : ''} ${real ? '' : 'disabled'} aria-label="Taty ligada na ${PNOME[p]}"></div></div>
+      ${det}
+      <div class="seg" style="margin-top:10px"><button class="s" data-pm="${p}:assistido" aria-pressed="${real && c.modo === 'assistido'}" ${real ? '' : 'disabled'}>Assistido</button><button class="s" data-pm="${p}:semi" aria-pressed="${real && c.modo === 'semi'}" ${real ? '' : 'disabled'}>Semiautônomo</button><button class="s" data-pm="${p}:auto" aria-pressed="${real && c.modo === 'auto'}" ${real ? '' : 'disabled'}>Autônomo</button></div>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">${!real ? '' : c.modo === 'assistido' ? 'Tudo que ela quer dizer vai para a fila de aprovação.' : c.modo === 'auto' ? 'Responde quem chama e também entra sozinha na conversa quando tiver algo útil ou engraçado.' : 'Responde sozinha só quando alguém chama por ela.'}</p>
+      ${real && c.modo === 'auto' ? `<div class="autoCfg">
+        <label for="ai_${p}">No máximo 1 comentário espontâneo a cada <b>${fmtSeg(c.intervalo || 60)}</b></label>
+        <input type="range" id="ai_${p}" data-aint="${p}" min="20" max="1800" step="10" value="${c.intervalo || 60}">
+        <div class="sw" style="border:0;padding:6px 0 0"><div><b>Só entrar em perguntas</b><div class="muted">Ignora comentários soltos e só ajuda quem pergunta algo</div></div><input type="checkbox" data-aperg="${p}" ${c.soPerguntas ? 'checked' : ''} aria-label="Só entrar em perguntas"></div>
+        ${CONTAS[p + '_bot'] ? '' : '<p class="av" style="margin:6px 0 0;font-size:13px">Para falar sozinha ela precisa da conta da Taty conectada nesta plataforma (Ajustes > Contas).</p>'}
+      </div>` : ''}</div>`;
+  }).join('');
+}
+$('platCfg').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-pm]'); if (!b) return;
+  const [p, m] = b.dataset.pm.split(':'); const pl = JSON.parse(JSON.stringify(EST.plataformas)); pl[p].modo = m;
+  await salvarPlats(pl, `${PNOME[p]}: modo ${m === 'assistido' ? 'Assistido' : m === 'auto' ? 'Autônomo' : 'Semiautônomo'}.`);
+});
+$('platCfg').addEventListener('input', (e) => { const q = e.target.dataset.aint; if (q) e.target.previousElementSibling.querySelector('b').textContent = fmtSeg(Number(e.target.value)); });
+$('platCfg').addEventListener('change', async (e) => {
+  if (e.target.dataset.aint || e.target.dataset.aperg) {
+    const q = e.target.dataset.aint || e.target.dataset.aperg, pl = JSON.parse(JSON.stringify(EST.plataformas));
+    if (e.target.dataset.aint) pl[q].intervalo = Number(e.target.value); else pl[q].soPerguntas = e.target.checked;
+    return salvarPlats(pl, e.target.dataset.aint ? `${PNOME[q]}: no máximo 1 comentário a cada ${fmtSeg(pl[q].intervalo)}.` : `${PNOME[q]}: ${pl[q].soPerguntas ? 'só entra em perguntas' : 'entra em perguntas e comentários'}.`);
+  }
+  const p = e.target.dataset.pon; if (!p) return;
+  const pl = JSON.parse(JSON.stringify(EST.plataformas)); pl[p].ligada = e.target.checked;
+  await salvarPlats(pl, `Taty ${e.target.checked ? 'ligada' : 'pausada'} na ${PNOME[p]}.`);
+});
+async function salvarPlats(pl, msg) {
+  const j = await api({ acao: 'plataformas_salvar', plataformas: JSON.stringify(pl) }).catch(() => ({}));
+  if (j.ok) { EST = j.estado; platCfgHTML(); topo(); toast(msg); } else toast('Não salvou.');
+}
+
+// ---------- configuração (personalidade, voz, moderação, mensagens) ----------
+const pega = (k) => k.split('.').reduce((o, x) => (o || {})[x], P);
+const poe = (k, v) => { const ks = k.split('.'), u = ks.pop(); let o = P; for (const x of ks) o = o[x] = o[x] || {}; o[u] = v; sujo(); };
+function sujo() { $('barra').classList.toggle('on', JSON.stringify(P) !== SALVO); }
+function preencher() {
+  const opts = VOZES.map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('');
+  $('fVoz').innerHTML = opts; $('fVozR').innerHTML = opts;
+  document.querySelectorAll('[data-k]').forEach((el) => {
+    const v = pega(el.dataset.k);
+    if (el.classList.contains('seg')) el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+    else if (el.type === 'checkbox') el.checked = v !== false;
+    else if (el.dataset.l !== undefined) el.value = (v || []).join('\n');
+    else el.value = v ?? '';
+  });
+  rotulos(); listaCmds(); listaAuto(); listaVistos();
+}
+function rotulos() {
+  const sg = (n) => (n > 0 ? '+' : '') + n + '%';
+  $('lVel').textContent = sg(+$('fVel').value); $('lTom').textContent = sg(+$('fTom').value); $('lVelR').textContent = sg(+$('fVelR').value);
+  $('lHumor').textContent = $('fHumor').value; $('lInf').textContent = $('fInf').value;
+  $('modoDesc').textContent = MODOS_MOD[pega('moderacao.modo')] || ''; $('cSobre').textContent = $('fSobre').value.length;
+}
+function sincroniza(k) { document.querySelectorAll(`[data-k="${k}"]`).forEach((el) => { if (!el.classList.contains('seg') && el !== document.activeElement && el.type !== 'checkbox') el.value = pega(k) ?? ''; else if (el.classList.contains('seg')) el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === pega(k)))); else if (el.type === 'checkbox') el.checked = pega(k) !== false; }); }
+document.querySelectorAll('[data-k]').forEach((el) => {
+  if (el.classList.contains('seg')) el.querySelectorAll('button').forEach((b) => b.onclick = () => { poe(el.dataset.k, b.dataset.v); sincroniza(el.dataset.k); rotulos(); });
+  else el.addEventListener('input', () => {
+    const v = el.type === 'checkbox' ? el.checked : el.dataset.l !== undefined ? el.value.split('\n').map((s) => s.trim()).filter(Boolean) : el.dataset.n !== undefined ? Number(el.value) : el.value;
+    poe(el.dataset.k, v); sincroniza(el.dataset.k); rotulos();
+  });
+});
+$('btnSalvar').onclick = async () => {
+  $('btnSalvar').disabled = true;
+  try { const j = await api({ acao: 'config_salvar', painel: JSON.stringify(P) }); if (!j.ok) throw new Error(j.erro || 'erro'); P = j.painel; preencher(); SALVO = JSON.stringify(P); sujo(); toast('Salvo. A Taty já está usando.'); }
+  catch (e) { toast('Não salvou: ' + e.message); }
+  $('btnSalvar').disabled = false;
+};
+$('btnDesc').onclick = () => { P = JSON.parse(SALVO); preencher(); SALVO = JSON.stringify(P); sujo(); };
+addEventListener('beforeunload', (e) => { if (P && JSON.stringify(P) !== SALVO) e.preventDefault(); });
+function listaCmds() {
+  const l = P.comandos = P.comandos || [];
+  $('cmdList').innerHTML = l.length ? l.map((c, i) => `<div class="cmdi"><input data-ci="${i}" data-f="nome" value="${esc(c.nome)}" aria-label="Comando"><input data-ci="${i}" data-f="desc" value="${esc(c.desc)}" placeholder="o que faz" aria-label="Descrição"><button class="g" data-rc="${i}" aria-label="Remover">✕</button></div>`).join('') : '<span class="muted">Nenhum comando ainda.</span>';
+}
+$('cmdList').addEventListener('input', (e) => { const i = e.target.dataset.ci; if (i === undefined) return; P.comandos[i][e.target.dataset.f] = e.target.value; sujo(); });
+$('cmdList').addEventListener('click', (e) => { const i = e.target.dataset.rc; if (i === undefined) return; P.comandos.splice(+i, 1); listaCmds(); listaVistos(); sujo(); });
+$('btnAddCmd').onclick = () => { P.comandos.push({ nome: '!', desc: '' }); listaCmds(); sujo(); [...$('cmdList').querySelectorAll('.cmdi input')].at(-2)?.focus(); };
+function listaVistos() {
+  const tem = new Set((P.comandos || []).map((c) => c.nome.replace(/^!/, '').toLowerCase()));
+  const l = vistos.filter((v) => !tem.has(v));
+  $('vistos').innerHTML = l.length ? l.map((v) => `<span class="chip">!${esc(v)}<button data-av="${esc(v)}">+ adicionar</button></span>`).join('') : 'Nada novo. Comandos que aparecerem no chat surgem aqui.';
+}
+$('vistos').addEventListener('click', (e) => { const v = e.target.dataset.av; if (!v) return; P.comandos.push({ nome: '!' + v, desc: '' }); listaCmds(); listaVistos(); sujo(); });
+function listaAuto() {
+  const l = P.mensagens.automaticas = P.mensagens.automaticas || [];
+  $('autoList').innerHTML = l.length ? l.map((a, i) => `<div class="auto"><input data-ai="${i}" data-f="texto" value="${esc(a.texto)}" aria-label="Mensagem"><input data-ai="${i}" data-f="min" type="number" min="5" max="240" value="${a.min}" aria-label="A cada quantos minutos"><button class="g" data-ra="${i}" aria-label="Remover">✕</button></div>`).join('') + '<div class="muted">texto · a cada N minutos</div>' : '<span class="muted">Nenhuma. Ex.: “Segue o canal pra não perder a próxima live!” a cada 20 min.</span>';
+}
+$('autoList').addEventListener('input', (e) => { const i = e.target.dataset.ai; if (i === undefined) return; P.mensagens.automaticas[i][e.target.dataset.f] = e.target.dataset.f === 'min' ? Number(e.target.value) : e.target.value; sujo(); });
+$('autoList').addEventListener('click', (e) => { const i = e.target.dataset.ra; if (i === undefined) return; P.mensagens.automaticas.splice(+i, 1); listaAuto(); sujo(); });
+$('btnAddAuto').onclick = () => { P.mensagens.automaticas.push({ texto: '', min: 20 }); listaAuto(); sujo(); [...$('autoList').querySelectorAll('.auto input')].at(-2)?.focus(); };
+// ---------- áudio deste aparelho (salvo só aqui) ----------
+const AUD_PAD = { mic: '', escuta: false, auto: true, bipe: true, eco: true, chamar: 'thalita, talita, taty, tati, tatiana, tate', fim: 'era só isso\né só isso\nsó isso por enquanto\npor enquanto é isso\ntchau\nvaleu taty\nfalou taty\naté mais\npode descansar', espera: 60, aqui: false, saida: '', vol: 100 };
+let AUD = { ...AUD_PAD };
+try { AUD = { ...AUD_PAD, ...JSON.parse(localStorage.getItem('taty_audio') || '{}') }; } catch (_) {}
+function salvarAud() { try { localStorage.setItem('taty_audio', JSON.stringify(AUD)); } catch (_) {} }
+const palavra = (w) => sem(w).replace(/[^a-z0-9]/g, '');
+const limpo = (t) => ' ' + sem(t).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+const listaChamar = () => (AUD.chamar || AUD_PAD.chamar).split(',').map((x) => limpo(x).trim()).filter(Boolean);
+const listaFim = () => (AUD.fim || AUD_PAD.fim).split('\n').map((x) => limpo(x).trim()).filter(Boolean);
+let calaAte = 0, actx = null;
+async function tocar(src) {
+  try { if (audio) audio.pause(); } catch (_) {}
+  const a = audio = new Audio(src);
+  a.volume = Math.max(0, Math.min(1, (Number(AUD.vol) || 0) / 100));
+  a.onended = a.onpause = () => { calaAte = Date.now() + 900; };
+  if (AUD.saida && a.setSinkId) await a.setSinkId(AUD.saida).catch(() => {});
+  return a.play();
+}
+// toca e espera terminar (para tocar em pedaços)
+function tocarAte(src) {
+  return new Promise((ok, no) => {
+    tocar(src).then(() => {
+      const a = audio;
+      a.onended = () => { calaAte = Date.now() + 900; ok(); };
+      a.onpause = () => { calaAte = Date.now() + 900; if (!a.ended) no(new Error('parou')); };
+      a.onerror = () => no(new Error('erro'));
+    }).catch(no);
+  });
+}
+const pedacos = (t) => (String(t).match(/[^.!?]+[.!?]*/g) || [String(t)]).reduce((a, f) => { f = f.trim(); if (!f) return a; if (a.length && (a[a.length - 1] + ' ' + f).length <= 190) a[a.length - 1] += ' ' + f; else a.push(f.slice(0, 190)); return a; }, []);
+let vozNatural = null;   // null = não sei; true/false = a chave do Azure está (ou não) no servidor
+// voz neste aparelho: natural (Azure) → reserva do Google → voz do próprio navegador
+async function falarAqui(texto, s) {
+  if (vozNatural !== false && s) {
+    try { await tocar(`${FUNC}?acao=tts&t=${encodeURIComponent(texto)}&s=${s}`); return 'natural'; }
+    catch (e) { if (e && e.name === 'NotAllowedError') throw e; }
+  }
+  try { for (const p of pedacos(texto)) await tocarAte('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=pt-BR&q=' + encodeURIComponent(p)); return 'google'; }
+  catch (e) { if (e && e.message === 'parou') return 'parou'; if (e && e.name === 'NotAllowedError') throw e; }
+  if (!('speechSynthesis' in window)) throw new Error('sem voz');
+  const u = new SpeechSynthesisUtterance(texto); u.lang = 'pt-BR'; u.volume = Math.max(0, Math.min(1, (Number(AUD.vol) || 0) / 100));
+  const v = speechSynthesis.getVoices().find((x) => /pt[-_]BR/i.test(x.lang)); if (v) u.voice = v;
+  u.onend = u.onerror = () => { calaAte = Date.now() + 900; };
+  speechSynthesis.cancel(); speechSynthesis.speak(u); return 'navegador';
+}
+function pararVozAqui() { try { if (audio) audio.pause(); } catch (_) {} try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (_) {} }
+async function checarVozNatural() {
+  let motor = '';
+  try { const j = await (await fetch(`${FUNC}?acao=tts&check=1`)).json(); vozNatural = !!j.ok; motor = j.motor === 'gemini' ? 'Gemini' : j.motor === 'azure' ? 'Azure' : ''; } catch (_) { vozNatural = null; }
+  const el = $('vozStatus'); if (!el) return;
+  el.className = 'vst ' + (vozNatural ? 'ok' : vozNatural === false ? 'erro' : '');
+  el.innerHTML = vozNatural ? `✔ Voz natural funcionando no servidor${motor ? ' (' + motor + ')' : ''}.` : vozNatural === false
+    ? '✖ <b>A voz natural está desligada:</b> o servidor não tem chave do Azure nem do Gemini. Enquanto isso, o OBS e este aparelho usam a voz reserva do Google, que é mais robótica.'
+    : 'Não consegui conferir a voz natural agora.';
+}
+function bipe(f) {
+  if (!AUD.bipe) return;
+  try {
+    actx = actx || new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime;
+    o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+    o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + 0.2);
+  } catch (_) {}
+}
+$('btnOuvir').onclick = () => {
+  $('resVoz').textContent = 'tocando…';
+  tocar(`${FUNC}?acao=tts&previa=1&t=${encodeURIComponent(FRASE_TESTE)}&voz=${encodeURIComponent($('fVoz').value)}&vel=${$('fVel').value}&tom=${$('fTom').value}`)
+    .then(() => $('resVoz').textContent = '').catch(() => $('resVoz').textContent = 'não tocou (confira o volume)');
+};
+
+// ---------- conversar, mandar falar, escrever no chat ----------
+let modoTx = 'conversar';
+const PH = { conversar: 'Fale com a Taty… (ex.: o que você acha desse trator?)', falar: 'Escreva exatamente o que ela vai falar no OBS', chat: 'Mensagem que a Taty escreve no chat' };
+document.querySelectorAll('[data-modo]').forEach((b) => b.onclick = () => {
+  modoTx = b.dataset.modo; document.querySelectorAll('[data-modo]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  $('txtIn').placeholder = PH[modoTx]; $('dzP').hidden = modoTx !== 'chat'; $('txtIn').focus();
+});
+function bolha(cls, t, sub) { const d = document.createElement('div'); d.className = 'b ' + cls; d.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; d.append(s); } $('conv').prepend(d); }
+const estado = (e) => fetch(`${FUNC}?acao=estado&estado=${e}&sala=${encodeURIComponent(SALA)}`).catch(() => {});
+let ocupada = false;
+async function conversar(q, encerrar) {
+  if (window.TatyLive && TatyLive.ativo) { if (!TatyLive.texto(q)) toast('A Taty ao vivo ainda está conectando.'); return; }
+  q = q.trim(); if (!q || ocupada) return;
+  if (EST && EST.emergencia) return toast('Parada de emergência ligada. Retome para conversar.');
+  ocupada = true; bolha('eu', q); local = 'pensando'; micVisual('pen'); estadoVoz(); estado('pensando');
+  try {
+    const j = await api({ modo: 'voz', nome: 'Taty', user: DONO, q });
+    if (j && j.duplicada) { /* mesma frase chegou 2x: o servidor ignorou a repetida */ }
+    else if (j && j.texto) {
+      bolha(j.parada ? 'err' : '', j.texto, j.chat ? 'no chat: ' + j.chat : '');
+      if (typeof j.soChamar === 'boolean') { if (EST) EST.soChamar = j.soChamar; escutaMexidaEm = 0; sincEscuta(); }
+      if (!j.parada) falaObsAte = Date.now() + String(j.texto).length * 70 + 2500;   // tempo aproximado da fala no OBS
+      if (AUD.aqui && !j.parada) falarAqui(j.texto, j.s).catch(() => toast('O navegador bloqueou o som: toque em qualquer lugar da página uma vez.'));
+      if (j.enquete) setTimeout(async () => { const r = await api({ acao: 'resultado' }).catch(() => ({})); if (r.texto) bolha('', r.texto); }, (j.enquete + 4) * 1000);
+    } else { bolha('err', 'Ela não respondeu. Tenta de novo.'); estado('parado'); }
+  } catch (e) { if (e.message !== 'senha') bolha('err', 'Sem conexão com o servidor.'); estado('parado'); }
+  ocupada = false; local = ''; ultimaAtiv = Date.now(); if (encerrar) fecharConversa(); micVisual(); estadoVoz(); status(); ciclo();
+}
+async function enviarTexto() {
+  const t = $('txtIn').value.trim(); if (!t) return;
+  if (modoTx === 'conversar') { $('txtIn').value = ''; return conversar(t); }
+  if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
+  if (modoTx === 'falar') {
+    const j = await api({ acao: 'falar', texto: t }).catch(() => ({}));
+    if (j.ok) { $('txtIn').value = ''; bolha('', t, 'falado no OBS'); ciclo(); } else toast(j.erro || 'Não foi.');
+    return;
+  }
+  const ps = $('dzP').value === 'ambos' ? ['twitch', 'youtube'] : [$('dzP').value];
+  const res = [];
+  for (const p of ps) { const j = await api({ acao: 'dizer', p, msg: t }).catch(() => ({})); res.push(`${PNOME[p]}: ${j.ok ? 'enviado' : 'não foi (' + (j.motivo || 'erro') + ')'}`); }
+  bolha('', t, res.join(' · ')); if (res.some((r) => r.includes('enviado'))) $('txtIn').value = '';
+}
+$('btnEnviar').onclick = enviarTexto;
+$('txtIn').onkeydown = (e) => { if (e.key === 'Enter') enviarTexto(); };
+document.querySelectorAll('[data-cmd]').forEach((b) => b.onclick = () => conversar(b.dataset.cmd));
+$('btnEnquete').onclick = () => {
+  const p = $('eqP').value.trim(), o = $('eqO').value.split(',').map((s) => s.trim()).filter(Boolean);
+  if (!p || o.length < 2) return toast('Escreva a pergunta e pelo menos 2 opções.');
+  conversar(`abre uma enquete: ${p}. Opções: ${o.join(' ou ')}. ${$('eqT').value} minutos`);
+};
+$('btnPalpite').onclick = () => { const p = $('paP').value.trim(); if (!p) return toast('Escreva a pergunta do palpite.'); conversar(`abre um palpite: ${p}`); };
+$('btnPalpiteRes').onclick = () => { const r = $('paR').value.trim(); if (!r) return toast('Diga qual opção ganhou.'); conversar(`o resultado do palpite deu ${r}`); };
+
+// microfone (reconhecimento de voz do navegador)
+// Escuta contínua: fica ouvindo; ao ouvir "Taty" abre uma conversa e responde tudo até você se despedir
+// ("tchau", "era só isso"...) ou ficar em silêncio pelo tempo escolhido.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, ouvindo = false, maos = !!AUD.escuta, conversando = false, ultimaAtiv = 0, falaObsAte = 0;
+// TRAVA DO DISCORD: com a Taty numa call do Discord, quem ouve você é o Discord.
+// A escuta do navegador pausa sozinha (senão a mesma frase chega duas vezes) e volta quando ela sai da call.
+let discordLocal = false, discordTravado = false;
+function discordNaCall() { return discordLocal || !!(EST && (EST.discordEmCall || EST.discord)); }
+function travaDiscord() {
+  const on = discordNaCall();
+  if (on === discordTravado) return;
+  discordTravado = on;
+  if (on) { if (ouvindo) pararRec(); $('btnMic').disabled = true; micVisual(); toast('Áudio captado via Discord: o microfone daqui pausou.'); }
+  else { $('btnMic').disabled = !SR || !!(EST && EST.vozPc); micVisual(); autoEscuta(); }
+}
+setInterval(async () => {              // o programa do Discord no PC responde na hora (não espera o servidor)
+  try { const r = await fetch('http://127.0.0.1:18788/estado', { cache: 'no-store', signal: AbortSignal.timeout(1500) }); const j = await r.json(); discordLocal = !!j.naCall && !(j.ponte && window.TatyLive && TatyLive.ativo); }
+  catch (_) { discordLocal = false; }
+  travaDiscord();
+}, 3000);
+function falandoAgora() {
+  if (audio && !audio.paused && !audio.ended) return true;
+  if ('speechSynthesis' in window && speechSynthesis.speaking) return true;
+  if (Date.now() < calaAte) return true;
+  return !AUD.aqui && Date.now() < falaObsAte;
+}
+function micVisual(m) {
+  if (discordNaCall()) { $('btnMic').className = 'mic'; $('micTxt').textContent = 'Áudio captado via Discord'; return; }
+  if (EST && EST.vozPc) { $('btnMic').className = 'mic'; $('micTxt').textContent = window.TatyLive && TatyLive.ativo ? (EST.soChamar ? 'Taty ao vivo ligada · chame “Taty”' : 'Taty ao vivo ligada · é só falar') : 'Taty ao vivo ligada em outro lugar'; return; }
+  if (m === undefined) m = ocupada ? 'pen' : ouvindo ? 'ouv' : '';
+  $('btnMic').className = 'mic' + (m ? ' ' + m : '') + (conversando && m ? ' conv' : '');
+  $('micTxt').textContent = m === 'pen' ? 'Pensando…' : !ouvindo ? (maos ? 'Escuta parada · toque para voltar' : 'Toque para falar')
+    : !maos ? 'Ouvindo…' : conversando ? 'Conversando · diga “tchau” para encerrar' : 'Escutando · chame “Taty”';
+}
+if (!SR) { $('btnMic').disabled = true; $('micTxt').textContent = 'Use o Chrome ou o Edge para falar'; $('maos').disabled = true; }
+const NOMES_TATY = ['taty', 'tati', 'tathy', 'tatie', 'tatty', 'tatti', 'tate', 'tathi', 'tadi', 'tatiana', 'thalita', 'talita', 'thalyta', 'talyta'];
+function idxChamar(pal) {
+  const ch = [...new Set([...listaChamar(), ...NOMES_TATY, ...String((EST && EST.palavras) || '').split(',').map((x) => limpo(x).trim()).filter(Boolean)])];
+  for (let i = 0; i < pal.length; i++) { const w = palavra(pal[i]); if (w && (ch.includes(w) || (i + 1 < pal.length && (ch.includes(w + ' ' + palavra(pal[i + 1])) || ch.includes(w + palavra(pal[i + 1])))))) return i; }
+  return -1;
+}
+function ehFim(t) { const l = limpo(t); return l.trim().split(' ').length <= 8 && listaFim().some((f) => l.includes(' ' + f + ' ')); }
+function abrirConversa() { conversando = true; ultimaAtiv = Date.now(); bipe(880); micVisual(); estado('ouvindo'); }
+function fecharConversa(aviso) {
+  if (!conversando) return;
+  conversando = false; bipe(520); micVisual();
+  if (!ocupada) estado('parado');
+  if (aviso) toast(aviso);
+}
+function interromper() {
+  pararVozAqui();
+  calaAte = Date.now() + 700;
+  api({ acao: 'avatar', cmd: 'parar' }).catch(() => {});
+  toast('Ok, parei.');
+}
+setInterval(() => {
+  if (!conversando) return;
+  if (ocupada || falandoAgora()) { ultimaAtiv = Date.now(); return; }
+  if (Date.now() - ultimaAtiv > (Number(AUD.espera) || 60) * 1000) fecharConversa('Conversa com a Taty encerrada (silêncio). Chame “Taty” de novo quando quiser.');
+}, 2000);
+function ouviu(t) {
+  if (discordNaCall()) { travaDiscord(); return; }      // a Taty está na call: o Discord já ouviu essa frase
+  if (!maos) { conversar(t); return; }
+  const pal = t.split(/\s+/), iw = idxChamar(pal);
+  if (ocupada || (AUD.eco && falandoAgora())) {
+    if (iw >= 0 && /\b(para|pare|parar|chega|silencio|cala|quieta|espera)\b/.test(limpo(t))) interromper();
+    return;
+  }
+  if (iw < 0) return;                         // sem o nome da Taty: descarta aqui, nada vai pro servidor
+  bipe(880);
+  if (t.replace(/[,.!?\s]+/g, ' ').trim().split(' ').length > 1) conversar(t);
+}
+// microfone escolhido: o reconhecimento recebe a trilha dele (Chrome/Edge 135+ no computador)
+let trilha = null, iniciando = false;
+function soltarTrilha() { if (trilha) { try { trilha.stop(); } catch (_) {} trilha = null; } }
+async function pegarTrilha() {
+  if (!AUD.mic || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { soltarTrilha(); return null; }
+  if (trilha && trilha.readyState === 'live' && trilha.__mic === AUD.mic) return trilha;
+  soltarTrilha();
+  const abrir = async () => { const tratado = /voicemeeter|vb-audio|vaio|cable|voicemod|broadcast|krisp/i.test(AUD.micNome || ''); const st = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: AUD.mic }, echoCancellation: true, noiseSuppression: !tratado, autoGainControl: !tratado } }); trilha = st.getAudioTracks()[0]; trilha.__mic = AUD.mic; return trilha; };
+  await acharDisp();
+  try { return await abrir(); } catch (_) { /* o código do aparelho mudou: libera o microfone padrão um instante pra ler os nomes e tenta achar pelo nome */ }
+  try { const tmp = await navigator.mediaDevices.getUserMedia({ audio: true }); const antes = AUD.mic; await acharDisp(); tmp.getTracks().forEach((t) => t.stop()); if (AUD.mic !== antes) { listarDisp(); return await abrir(); } } catch (_) { /* */ }
+  toast('Não achei o microfone escolhido (' + (AUD.micNome || 'desconectado') + '). Usando o padrão.'); return null;
+}
+function comecar() {
+  if (trilha && trilha.readyState === 'live') {
+    try { rec.start(trilha); return; } catch (_) { /* navegador sem suporte: usa o microfone padrão */ }
+  }
+  rec.start();
+}
+async function iniciarRec() {
+  if (!SR || ouvindo || iniciando) return;
+  if (EST && EST.vozPc) return toast(window.TatyLive && TatyLive.ativo ? 'A Taty ao vivo já está te escutando: é só falar.' : 'A Taty ao vivo está ligada em outro lugar.');
+  if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
+  if (discordNaCall()) return toast('Áudio captado via Discord: a Taty está na call e te ouve por lá.');
+  iniciando = true; await pegarTrilha(); iniciando = false;
+  if (ouvindo) return;
+  const eu = rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = false; rec.continuous = maos; rec.maxAlternatives = 1;
+  rec.onresult = (e) => { if (eu !== rec) return; const r = e.results[e.results.length - 1]; if (!r.isFinal) return; const t = (r[0].transcript || '').trim(); if (t) ouviu(t); };
+  rec.onerror = (e) => {
+    if (eu !== rec) return;
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { ouvindo = false; conversando = false; micVisual(); toast('Libere o microfone para este site e toque no botão do microfone.'); }
+  };
+  rec.onend = () => {
+    if (eu !== rec) return;   // escuta antiga (trocou de microfone): ignora
+    rec.__rodando = false;
+    if (maos && ouvindo) { setTimeout(() => { if (maos && ouvindo) { try { comecar(); rec.__rodando = true; } catch (_) {} } }, 250); return; }
+    soltarTrilha(); ouvindo = false; conversando = false; if (!ocupada) { local = ''; estadoVoz(); } micVisual();
+  };
+  try { comecar(); rec.__rodando = true; ouvindo = true; micVisual(); if (!maos) { local = 'ouvindo'; estadoVoz(); estado('ouvindo'); } } catch (_) {}
+}
+function pararRec() { conversando = false; ouvindo = false; if (rec) { try { rec.stop(); } catch (_) {} } soltarTrilha(); micVisual(''); }
+// "Escutar o tempo todo (chame Taty)" = modo SÓ QUANDO CHAMAR, guardado no servidor (taty_config)
+// para o app, a Taty ao vivo e a Taty do Discord obedecerem juntas
+let escutaMexidaEm = 0;
+function setEscuta(on, doServidor) {
+  if (!doServidor) {
+    escutaMexidaEm = Date.now();
+    if (EST) EST.soChamar = !!on;
+    api({ acao: 'escuta', on: on ? 1 : 0 }).then((j) => { if (j && j.estado) { EST = j.estado; } else toast('Não consegui salvar no servidor.'); }).catch(() => toast('Não consegui salvar no servidor.'));
+  }
+  AUD.escuta = maos = !!on; salvarAud();
+  $('maos').checked = maos; $('aEscuta').checked = maos;
+  if (EST && EST.vozPc) { micVisual(); return; }      // a Taty ao vivo cuida do microfone (ela lê o modo do servidor)
+  pararRec(); if (maos) iniciarRec();
+}
+function sincEscuta() {
+  if (!EST || typeof EST.soChamar !== 'boolean' || Date.now() - escutaMexidaEm < 6000) return;
+  if (EST.soChamar === !!AUD.escuta) return;
+  const ouvia = ouvindo; setEscuta(EST.soChamar, true);
+  if (!ouvia && ouvindo && !(AUD.auto)) pararRec();
+  toast(EST.soChamar ? 'Modo: a Taty só responde quando você chamar “Taty”.' : 'Modo: a Taty responde tudo que você falar.');
+}
+function aplicarEstado(e) { if (e) { EST = e; escutaMexidaEm = 0; sincEscuta(); } }
+function autoEscuta() { if (SR && AUD.escuta && AUD.auto && !ouvindo && !(EST && EST.vozPc) && !discordNaCall()) iniciarRec(); }
+// Taty Live (voz em tempo real no PC) ligada: ela escuta você pelo programa do PC, então a escuta daqui desliga
+let vozPcAntes = false;
+function vozPcUI() {
+  const on = !!(EST && EST.vozPc);
+  if (on === vozPcAntes) return;
+  vozPcAntes = on;
+  const aqui = !!(window.TatyLive && TatyLive.ativo);
+  if (on) { if (ouvindo) pararRec(); $('btnMic').disabled = true; micVisual(); if (!aqui) toast('A Taty ao vivo está ligada em outro lugar: a escuta daqui foi desligada.'); }
+  else { $('btnMic').disabled = !SR || discordNaCall(); $('maos').disabled = !SR; micVisual(); autoEscuta(); }
+}
+$('btnMic').onclick = () => {
+  if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
+  if (ouvindo) { pararRec(); local = ''; estadoVoz(); estado('parado'); } else if (!ocupada) iniciarRec();
+};
+$('maos').onchange = () => setEscuta($('maos').checked);
+$('ouvirAqui').onchange = () => { AUD.aqui = $('ouvirAqui').checked; $('aAqui').checked = AUD.aqui; salvarAud(); };
+$('lnkAudio').onclick = (e) => { e.preventDefault(); location.hash = '#ajustes'; setTimeout(() => $('secAudio').scrollIntoView({ behavior: 'smooth' }), 50); };
+
+// ---------- painel de áudio (Ajustes) ----------
+const fmtSeg = (n) => n >= 60 ? `${Math.floor(n / 60)} min${n % 60 ? ' ' + (n % 60) + ' s' : ''}` : n + ' s';
+function preencherAud() {
+  $('maos').checked = maos; $('ouvirAqui').checked = !!AUD.aqui;
+  $('aEscuta').checked = maos; $('aAuto').checked = !!AUD.auto; $('aBipe').checked = !!AUD.bipe; $('aEco').checked = !!AUD.eco; $('aAqui').checked = !!AUD.aqui;
+  $('aChamar').value = AUD.chamar; $('aFim').value = AUD.fim; $('aEspera').value = AUD.espera; $('lEspera').textContent = fmtSeg(Number(AUD.espera));
+  $('aVol').value = AUD.vol; $('aVolN').textContent = AUD.vol;
+}
+$('aEscuta').onchange = () => setEscuta($('aEscuta').checked);
+[['aAuto', 'auto'], ['aBipe', 'bipe'], ['aEco', 'eco'], ['aAqui', 'aqui']].forEach(([id, k]) => $(id).onchange = () => { AUD[k] = $(id).checked; if (k === 'aqui') $('ouvirAqui').checked = AUD.aqui; salvarAud(); });
+$('aChamar').oninput = () => { AUD.chamar = $('aChamar').value; salvarAud(); };
+$('aChamar').onblur = () => { if (!listaChamar().length) { AUD.chamar = AUD_PAD.chamar; preencherAud(); salvarAud(); } };
+$('aFim').oninput = () => { AUD.fim = $('aFim').value; salvarAud(); };
+$('aFim').onblur = () => { if (!listaFim().length) { AUD.fim = AUD_PAD.fim; preencherAud(); salvarAud(); } };
+$('aEspera').oninput = () => { AUD.espera = Number($('aEspera').value); $('lEspera').textContent = fmtSeg(AUD.espera); salvarAud(); };
+$('aVol').oninput = () => { AUD.vol = Number($('aVol').value); $('aVolN').textContent = AUD.vol; if (audio) audio.volume = AUD.vol / 100; salvarAud(); };
+$('aMic').onchange = () => { AUD.mic = $('aMic').value; AUD.micNome = AUD.mic ? (($('aMic').selectedOptions[0] || {}).textContent || '') : ''; salvarAud(); listarDisp(); if (ouvindo) { pararRec(); iniciarRec(); } };
+// o Chrome pode trocar o código do aparelho de um dia pro outro (ex.: permissão "só desta vez"): reencontra pelo nome
+const nomeLimpo = (t) => String(t || '').replace(/^(Padrão|Default|Comunicação|Communications) - /, '').trim();
+async function acharDisp() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  const d = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  let mudou = false;
+  for (const [campo, nomeCampo, tipo] of [['mic', 'micNome', 'audioinput'], ['saida', 'saidaNome', 'audiooutput']]) {
+    const lista = d.filter((x) => x.kind === tipo && x.deviceId && x.deviceId !== 'default' && x.deviceId !== 'communications');
+    const atual = lista.find((x) => x.deviceId === AUD[campo]);
+    if (atual) { if (atual.label && AUD[nomeCampo] !== atual.label) { AUD[nomeCampo] = atual.label; mudou = true; } continue; }
+    if (!AUD[campo] || !AUD[nomeCampo]) continue;
+    const pelo = lista.find((x) => x.label && nomeLimpo(x.label) === nomeLimpo(AUD[nomeCampo]));
+    if (pelo) { AUD[campo] = pelo.deviceId; mudou = true; }
+  }
+  if (mudou) salvarAud();
+}
+function mudarSaida(v) {
+  AUD.saida = v || ''; { const o = [...$('aSaida').options].find((x) => x.value === AUD.saida); AUD.saidaNome = AUD.saida && o ? o.textContent : ''; } salvarAud();
+  if (audio && audio.setSinkId) audio.setSinkId(AUD.saida).catch(() => {});
+  if (window.TatyLive && TatyLive.saida) TatyLive.saida(AUD.saida).then((ok) => { if (!ok) toast('Não consegui usar essa saída de áudio.'); });
+  $('aSaida').value = AUD.saida; $('liveSaida').value = AUD.saida;
+}
+$('aSaida').onchange = () => mudarSaida($('aSaida').value);
+$('liveSaida').onchange = () => { mudarSaida($('liveSaida').value); const o = $('liveSaida').selectedOptions[0]; if (o && /cable|vb-audio|voicemeeter/i.test(o.textContent)) toast('Saindo no cabo virtual: no Discord, escolha esse cabo como microfone. Você não vai ouvir ela por aqui.'); };
+async function listarDisp() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) { $('micNome').textContent = 'Este navegador não mostra os dispositivos de áudio.'; return; }
+  await acharDisp();
+  const d = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  const mics = d.filter((x) => x.kind === 'audioinput'), padrao = mics.find((x) => x.deviceId === 'default') || mics[0];
+  const lista = mics.filter((x) => x.deviceId && x.deviceId !== 'default' && x.deviceId !== 'communications');
+  const sm = $('aMic'), semNome = lista.length && !lista[0].label;
+  sm.innerHTML = `<option value="">Padrão do sistema${padrao && padrao.label ? ' (' + esc(padrao.label.replace(/^(Padrão|Default) - /, '')) + ')' : ''}</option>`
+    + lista.map((o, i) => `<option value="${esc(o.deviceId)}">${esc(o.label || 'Microfone ' + (i + 1))}</option>`).join('');
+  if (AUD.mic && !lista.some((o) => o.deviceId === AUD.mic)) sm.insertAdjacentHTML('beforeend', `<option value="${esc(AUD.mic)}">Microfone escolhido (desconectado)</option>`);
+  sm.value = AUD.mic || '';
+  $('micNome').textContent = !mics.length ? 'Nenhum microfone encontrado.' : semNome || !mics.length ? 'Toque em “Testar microfone” uma vez para aparecerem os nomes dos microfones.' : AUD.mic && !lista.some((o) => o.deviceId === AUD.mic) ? 'O microfone escolhido não está conectado: ela usa o padrão até ele voltar.' : '';
+  const sel = $('aSaida');
+  if (!('setSinkId' in HTMLMediaElement.prototype)) { $('liveSaidaLin').hidden = true; sel.innerHTML = '<option value="">Padrão do sistema</option>'; sel.disabled = true; $('saidaInfo').textContent = 'Este navegador não deixa escolher a saída: o som sai pela saída padrão.'; return; }
+  const outs = d.filter((x) => x.kind === 'audiooutput' && x.deviceId !== 'default' && x.deviceId !== 'communications');
+  sel.innerHTML = '<option value="">Padrão do sistema</option>' + outs.map((o, i) => `<option value="${esc(o.deviceId)}">${esc(o.label || 'Saída de áudio ' + (i + 1))}</option>`).join('');
+  sel.value = AUD.saida || ''; if (sel.value !== (AUD.saida || '')) sel.value = '';
+  const ls = $('liveSaida'); ls.innerHTML = sel.innerHTML; ls.value = sel.value;
+  $('saidaInfo').textContent = outs.length && !outs[0].label ? 'Os nomes aparecem depois de testar o microfone uma vez.' : '';
+}
+let medidor = null;
+$('btnTesteMic').onclick = async () => {
+  if (medidor) return;
+  let st;
+  try { st = await navigator.mediaDevices.getUserMedia({ audio: AUD.mic ? { deviceId: { exact: AUD.mic } } : true }); }
+  catch (_) { try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) { $('resMic').textContent = 'Sem permissão para o microfone.'; return; } }
+  actx = actx || new AudioContext(); if (actx.state === 'suspended') actx.resume().catch(() => {});
+  const an = actx.createAnalyser(); an.fftSize = 512;
+  try { actx.createMediaStreamSource(st).connect(an); } catch (_) { st.getTracks().forEach((t) => t.stop()); $('resMic').textContent = 'Não consegui ler esse microfone.'; return; }
+  const buf = new Uint8Array(an.fftSize), fim = Date.now() + 6000; let max = 0;
+  $('resMic').textContent = 'Fale alguma coisa…';
+  medidor = setInterval(() => {
+    an.getByteTimeDomainData(buf); let pico = 0; for (const v of buf) pico = Math.max(pico, Math.abs(v - 128));
+    const n = Math.min(100, pico / 128 * 160); max = Math.max(max, n); $('micNivel').style.width = n + '%';
+    if (Date.now() > fim) {
+      clearInterval(medidor); medidor = null; st.getTracks().forEach((t) => t.stop()); $('micNivel').style.width = '0';
+      $('resMic').textContent = max > 12 ? '✔ Microfone funcionando' : 'Quase não ouvi nada. Confira o microfone.'; listarDisp();
+    }
+  }, 60);
+};
+$('btnTesteAqui').onclick = async () => {
+  $('resAud').textContent = 'tocando…';
+  try { await tocar(`${FUNC}?acao=tts&previa=1&t=${encodeURIComponent(FRASE_TESTE)}&voz=${encodeURIComponent((P.voz && P.voz.voz) || '')}&vel=${(P.voz && P.voz.vel) || 0}&tom=${(P.voz && P.voz.tom) || 0}`); $('resAud').textContent = 'Tocou a voz natural. Se não ouviu, confira a saída e o volume acima.'; return; }
+  catch (e) { if (e && e.name === 'NotAllowedError') { $('resAud').textContent = 'O navegador bloqueou o som. Toque de novo.'; return; } }
+  try { const m = await falarAqui(FRASE_TESTE, ''); $('resAud').textContent = `A voz natural não respondeu, então tocou a voz reserva (${m === 'google' ? 'Google' : 'do navegador'}). Se não ouviu, confira a saída e o volume acima.`; }
+  catch (_) { $('resAud').textContent = 'Não tocou nenhuma voz. Confira a saída de som e o volume do Windows.'; }
+  checarVozNatural();
+};
+$('btnTesteObs').onclick = async () => {
+  if (EST && EST.emergencia) return toast('Parada de emergência ligada.');
+  const j = await api({ acao: 'falar', texto: FRASE_TESTE }).catch(() => ({}));
+  $('resAud').textContent = j.ok ? 'Mandei a frase de teste pro OBS. Ela sai na live: se você não ouviu, ative o monitoramento da fonte TATY no OBS.' : (j.erro || 'Não foi.');
+};
+preencherAud(); checarVozNatural();
+addEventListener('pointerdown', () => { if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); });
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', listarDisp);
+listarDisp();
+
+// ---------- layout novo: chat como gaveta (moderação manual), Discord e memórias ----------
+let DISC = null, lidoGaveta = 0, MEMS = null, memSig = '', discSig = '';
+const largo = () => matchMedia('(min-width:1180px)').matches;
+function gaveta(abrir) {
+  const on = abrir ?? !document.body.classList.contains('gaveta');
+  document.body.classList.toggle('gaveta', on);
+  $('btnGaveta').setAttribute('aria-expanded', String(on));
+  if (on) { lidoGaveta = CHAT.length; $('bdGav').hidden = true; setTimeout(rolarFim, 30); }
+}
+$('btnGaveta').onclick = () => gaveta();
+$('btnGavetaX').onclick = () => gaveta(false);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.shiftKey && document.body.classList.contains('gaveta')) gaveta(false); });
+function badgeGaveta() {
+  if (document.body.classList.contains('gaveta')) { lidoGaveta = CHAT.length; return; }
+  const n = Math.max(0, CHAT.length - lidoGaveta);
+  $('bdGav').hidden = !n; $('bdGav').textContent = n > 99 ? '99+' : n;
+}
+// ---- Discord ----
+function discordUI() {
+  const d = DISC || {}, ch = $('dcChip'), tx = $('pDiscTx'), ld = $('pDiscLd');
+  const [cls, curto, longo] = d.naCall ? ['on', 'na call', 'Na call' + (d.call ? ': ' + d.call : '')] : d.bot ? ['pr', 'pronta', 'Programa aberto, fora da call'] : ['', 'desligada', 'Programa fechado no PC'];
+  ch.className = 'chipst ' + cls; ch.textContent = longo;
+  tx.textContent = curto; ld.className = 'ld ' + (d.naCall ? 'v' : d.bot ? 'a' : '');
+  $('pDisc').title = 'Taty do Discord: ' + longo;
+  const canais = Array.isArray(d.canais) ? d.canais : [];
+  const sig = JSON.stringify(canais) + '|' + (d.canal || '');
+  const sel = $('dcCanal');
+  if (sig !== discSig && document.activeElement !== sel) {
+    discSig = sig;
+    const atual = sel.value || d.canal || '';
+    sel.innerHTML = canais.length
+      ? '<option value="">Escolha o canal de voz</option>' + canais.map((c) => `<option value="${esc(c.id)}">${esc(c.servidor ? c.servidor + ' · ' : '')}${esc(c.nome)}</option>`).join('')
+      : '<option value="">Abra o programa da Taty do Discord no PC</option>';
+    if (canais.some((c) => c.id === atual)) sel.value = atual;
+  }
+  $('dcEntrar').disabled = !d.bot; $('dcSair').disabled = !d.bot || !d.naCall; $('dcReiniciar').disabled = !d.bot; $('dcDesligar').disabled = !d.bot;
+  $('dcSt').textContent = !d.bot ? 'Desligada. Para ligar: abra o programa Taty pelo ícone da Área de Trabalho.' : d.naCall ? 'Enquanto ela estiver na call, a Taty ao vivo daqui fica pausada pra não falar em dobro.' : 'Escolha o canal e toque em Entrar na call.';
+}
+async function discordCmd(cmd) {
+  const canal = $('dcCanal').value;
+  if (cmd === 'entrar' && !canal) return toast('Escolha o canal de voz primeiro.');
+  const b = $({ entrar: 'dcEntrar', sair: 'dcSair', reiniciar: 'dcReiniciar', desligar: 'dcDesligar' }[cmd]); b.disabled = true;
+  try {
+    const j = await api({ acao: 'discord', op: 'cmd', cmd, canal });
+    toast(j.ok ? j.texto : (j.erro || 'Não foi.'));
+    if (j.ok && canal && P) { P.discord = { canal }; const s = JSON.parse(SALVO || '{}'); s.discord = { canal }; SALVO = JSON.stringify(s); sujo(); }
+  } catch (_) { toast('Sem conexão. Tenta de novo.'); }
+  setTimeout(discordUI, 300);
+}
+$('dcEntrar').onclick = () => discordCmd('entrar');
+$('dcSair').onclick = () => discordCmd('sair');
+$('dcReiniciar').onclick = () => discordCmd('reiniciar');
+$('dcDesligar').onclick = () => {
+  const b = $('dcDesligar');
+  if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Toque de novo'; setTimeout(() => { b.dataset.conf = ''; b.textContent = '⏻ Desligar'; }, 3000); return; }
+  b.dataset.conf = ''; b.textContent = '⏻ Desligar'; discordCmd('desligar');
+};
+$('pDisc').onclick = () => { if (!largo()) aba('cCtl'); setTimeout(() => $('cardDisc').scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); };
+// ---- memórias ----
+const CAT = { piada_interna: 'piada interna', preferencia: 'preferência', acontecimento: 'acontecimento', inscrito: 'espectador', streamer: 'você', canal: 'canal', outro: 'outro', projeto: 'projeto', pessoal: 'você', rotina: 'rotina' };
+const ORIG = { auto: 'aprendeu sozinha', manual: 'você ensinou', voz: 'pela voz' };
+function memoriasUI() {
+  $('cardMem').classList.toggle('off', !!(P && P.memoria && P.memoria.ligada === false));
+  if (!MEMS) return;
+  const q = sem($('memBusca').value.trim());
+  const l = q ? MEMS.filter((m) => sem(m.conteudo + ' ' + (m.autor_relacionado || '')).includes(q)) : MEMS;
+  const sig = q + '|' + l.map((m) => m.id).join(',');
+  $('memInfo').textContent = MEMS.length ? `${MEMS.length} lembrança${MEMS.length > 1 ? 's' : ''}` : '';
+  if (sig === memSig) return; memSig = sig;
+  $('memLista').innerHTML = l.length ? l.map((m) => `<div class="memi"><div><div class="tx">${esc(m.conteudo)}</div><div class="mt"><span>${esc(CAT[m.categoria] || m.categoria || 'outro')}</span>${m.autor_relacionado ? `<span>${esc(m.autor_relacionado)}</span>` : ''}<span class="${esc(m.origem || '')}">${esc(ORIG[m.origem] || '')}</span><span>${new Date(m.criado_em).toLocaleDateString('pt-BR')}</span></div></div><button class="g" data-memdel="${m.id}" title="Apagar esta memória" aria-label="Apagar">✕</button></div>`).join('')
+    : `<div class="vazio">${q ? 'Nada encontrado.' : 'Ela ainda não guardou nenhuma lembrança. Ensine algo acima ou deixe ela aprender sozinha durante a live.'}</div>`;
+}
+async function carregarMemorias() {
+  try { const j = await api({ acao: 'memorias' }); if (j.ok) { MEMS = j.memorias || []; memSig = ''; memoriasUI(); } }
+  catch (_) { }
+}
+$('memBusca').addEventListener('input', memoriasUI);
+$('memAdd').onclick = async () => {
+  const t = $('memIn').value.trim(); if (!t) return;
+  $('memAdd').disabled = true;
+  try { const j = await api({ acao: 'memorias', op: 'add', texto: t }); if (j.ok) { MEMS = j.memorias || MEMS; memSig = ''; memoriasUI(); $('memIn').value = ''; toast(j.novas ? 'Guardado. Ela vai lembrar disso.' : 'Ela já sabia disso.'); } else toast(j.erro || 'Não guardou.'); }
+  catch (_) { toast('Sem conexão. Tenta de novo.'); }
+  $('memAdd').disabled = false;
+};
+$('memIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('memAdd').click(); });
+$('memAprender').onclick = async () => {
+  $('memAprender').disabled = true; $('memAprender').textContent = 'Aprendendo…';
+  try { const j = await api({ acao: 'memorias', op: 'aprender' }); if (j.memorias) { MEMS = j.memorias; memSig = ''; memoriasUI(); } toast(j.texto || 'Pronto.'); }
+  catch (_) { toast('Sem conexão. Tenta de novo.'); }
+  $('memAprender').disabled = false; $('memAprender').textContent = 'Aprender agora';
+};
+$('memLista').onclick = async (e) => {
+  const b = e.target.closest('[data-memdel]'); if (!b) return;
+  if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = '?'; b.title = 'Toque de novo para apagar'; setTimeout(() => { b.dataset.conf = ''; b.textContent = '✕'; }, 3000); return; }
+  b.disabled = true;
+  try { const j = await api({ acao: 'memorias', op: 'del', id: b.dataset.memdel }); if (j.ok) { MEMS = j.memorias || []; memSig = ''; memoriasUI(); toast('Memória apagada.'); } }
+  catch (_) { toast('Sem conexão.'); }
+};
+document.querySelectorAll('[data-k^="memoria."]').forEach((el) => el.addEventListener('input', memoriasUI));
+let memCarregada = 0;
+function extrasFeed(j) {
+  if (j.discord) { if (DISC && typeof DISC.naCall === 'boolean' && j.discord.naCall !== DISC.naCall) notificar(j.discord.naCall ? 'Taty entrou na call' : 'Taty saiu da call', j.discord.naCall ? (j.discord.call ? 'Conversando em ' + j.discord.call : 'Conversando no Discord') : 'A Taty do painel volta a ouvir você.', 'discord', 'cCtl'); DISC = j.discord; }
+  discordUI(); badgeGaveta();
+  if (Date.now() - memCarregada > 120000) { memCarregada = Date.now(); carregarMemorias(); }
+}
+discordUI();
+
+// ---------- início ----------
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.abrir) aba(e.data.abrir); });
+}
+// ---------- notificações da Taty (com o ícone dela) ----------
+const NOTIF_OK = 'Notification' in window && 'serviceWorker' in navigator;
+let notifLigada = (() => { try { return localStorage.getItem('taty_notif') === '1'; } catch (_) { return false; } })();
+function notifUI() {
+  const el = $('notifIn'); if (!el) return;
+  if (!NOTIF_OK) { el.disabled = true; el.checked = false; $('notifTx').textContent = 'Este navegador não mostra notificações.'; return; }
+  el.checked = notifLigada && Notification.permission === 'granted';
+  if (Notification.permission === 'denied') $('notifTx').textContent = 'As notificações estão bloqueadas para este site. Libere no cadeado ao lado do endereço (ou nas configurações do app) e marque de novo.';
+}
+if ($('notifIn')) $('notifIn').onchange = async () => {
+  if (!$('notifIn').checked) { notifLigada = false; try { localStorage.setItem('taty_notif', '0'); } catch (_) {} return; }
+  const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission().catch(() => 'denied');
+  notifLigada = p === 'granted'; try { localStorage.setItem('taty_notif', notifLigada ? '1' : '0'); } catch (_) {}
+  notifUI();
+  if (notifLigada) notificar('Notificações ligadas', 'É assim que a Taty vai te avisar.', 'teste', '', true);
+};
+notifUI();
+async function notificar(titulo, corpo, tag, abaId, mesmoAberto) {
+  if (!NOTIF_OK || !notifLigada || Notification.permission !== 'granted') return;
+  if (!mesmoAberto && document.visibilityState === 'visible' && document.hasFocus()) return;   // com o painel na frente, não precisa
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification(titulo, { body: corpo, icon: 'icon-192.png', badge: 'badge.png', tag: 'taty-' + tag, renotify: true, vibrate: [80, 40, 80], data: { aba: abaId || '' } });
+  } catch (_) { /* sem notificação */ }
+}
+// ---------- Testar tudo (pré-live) ----------
+async function testarTudo() {
+  const ul = $('testeLista'), bt = $('btnTestar'); bt.disabled = true; ul.innerHTML = '';
+  const item = (id, txt) => { const li = document.createElement('li'); li.id = 'tt_' + id; li.className = 'vai'; li.innerHTML = `<b>…</b><span>${txt}</span>`; ul.appendChild(li); return li; };
+  const marca = (li, ok, extra) => { li.className = ok ? 'ok' : 'ruim'; li.querySelector('b').textContent = ok ? '✔' : '✖'; if (extra) { const sm = document.createElement('small'); sm.textContent = ' ' + extra; li.querySelector('span').appendChild(sm); } };
+  const lS = item('srv', 'Servidor da Taty (sg-ia)'), lV = item('voz', 'Voz ao vivo (Gemini Live)');
+  const nomes = { twitch_bot: 'Twitch · conta da Taty', twitch_dono: 'Twitch · sua conta', youtube_bot: 'YouTube · conta da Taty', youtube_dono: 'YouTube · sua conta' };
+  const lc = Object.fromEntries(Object.entries(nomes).map(([k, v]) => [k, item(k, v)]));
+  const lD = item('disc', 'Taty do Discord (programa no PC)'), lO = item('obs', 'Overlay do OBS (frase de teste)'), lE = item('se', 'Eventos (StreamElements)');
+  const t0 = Date.now();
+  const sv = api({ acao: 'testar' }).catch(() => null).then(async (j) => {
+    if (!j || !('servidor' in j)) {                 // servidor ainda na versão anterior: confere do jeito antigo
+      const [ct, lv] = await Promise.all([api({ acao: 'contas' }).catch(() => null), api({ acao: 'live_token', so: 'token' }).catch(() => null)]);
+      if (!ct) throw new Error('sem conexão');
+      j = { ok: true, voz: !!(lv && lv.ok), vozErro: lv && lv.erro, contas: Object.fromEntries(Object.keys(nomes).map((k) => [k, ct[k] ? { ok: true, texto: ct[k] } : { ok: false, texto: 'não conectada' }])) };
+    }
+    marca(lS, !!j.ok, j.ok ? `respondeu em ${((Date.now() - t0) / 1000).toFixed(1)} s` : 'sem resposta');
+    marca(lV, !!j.voz, j.voz ? '' : (j.vozErro || 'o Google não liberou'));
+    for (const k of Object.keys(nomes)) { const c = (j.contas || {})[k] || {}; marca(lc[k], !!c.ok, c.texto || ''); }
+    const se = j.streamelements; marca(lE, !!(se && se.ok), se ? (se.ok ? se.texto + (window.TatyEventos && TatyEventos.ligado ? ' · tempo real ligado' : '') : se.texto) : 'servidor sem esse teste (cole o servidor novo)');
+  }).catch(() => { marca(lS, false, 'sem conexão'); marca(lV, false); marca(lE, false); for (const k of Object.keys(nomes)) marca(lc[k], false); });
+  const dc = (async () => {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 2500);
+    try { const e = await (await fetch('http://127.0.0.1:18788/estado', { signal: ctl.signal, cache: 'no-store' })).json(); marca(lD, true, e.naCall ? `na call ${e.canal || ''}${e.livre ? ' (conversa livre)' : ''}` : 'aberto, fora da call'); }
+    catch (_) { marca(lD, false, 'não está aberto neste PC (só precisa se for usar a Taty no Discord)'); } finally { clearTimeout(tm); }
+  })();
+  const ov = api({ acao: 'falar', texto: 'Teste do Comando Live: tô aqui e tô te ouvindo!' }).then((j) => marca(lO, !!j.ok, j.ok ? 'enviada: ela deve falar no OBS agora' : (j.erro || 'não foi'))).catch(() => marca(lO, false, 'sem conexão'));
+  await Promise.all([sv, dc, ov]); bt.disabled = false;
+}
+$('btnTestar').onclick = testarTudo;
+$('btnSimular').onclick = () => { if (!window.TatyEventos || !TatyEventos.simular($('seSimTipo').value)) return toast('Não consegui simular.'); toast('Evento de teste enviado: veja o overlay' + (window.TatyLive && TatyLive.ativo ? ' e ouça a Taty.' : '. (Ligue a Taty ao vivo para ela agradecer por voz.)')); };
+// ---------- resumo pós-live (pra postar no Discord) ----------
+$('btnResumo').onclick = async () => {
+  const bt = $('btnResumo'); bt.disabled = true;
+  try { const j = await api({ acao: 'resumo_live' }).catch(() => ({ ok: false, erro: 'O resumo fica disponível assim que o servidor da Taty for atualizado.' })); $('resumoTx').hidden = false; $('resumoTx').textContent = j.ok ? j.texto : (j.erro || 'O resumo fica disponível assim que o servidor da Taty for atualizado.'); $('btnResumoCp').hidden = !j.ok; }
+  catch (_) { toast('Sem conexão com a Taty.'); } finally { bt.disabled = false; }
+};
+$('btnResumoCp').onclick = async () => { try { await navigator.clipboard.writeText($('resumoTx').textContent); toast('Resumo copiado. É só colar no Discord.'); } catch (_) { toast('Não consegui copiar: selecione o texto e copie.'); } };
+let filaVistos = null;
+function notifFila(l) {
+  const ids = new Set(l.map((s) => s.id));
+  if (filaVistos) {
+    const novas = l.filter((s) => !filaVistos.has(s.id));
+    if (novas.length) {
+      const s = novas[novas.length - 1];
+      notificar(novas.length > 1 ? `${novas.length} sugestões pra aprovar` : 'Sugestão pra aprovar', (s.origem_autor ? s.origem_autor + ': ' : '') + String(s.texto || '').slice(0, 140), 'fila', 'cTaty');
+    }
+  }
+  filaVistos = ids;
+}
+// ponte para a Taty ao vivo (live/taty-live.js)
+window.TatyApp = { api, toast, aplicarEstado, listarDisp: () => listarDisp(), acharDisp: () => acharDisp(), ciclo: () => ciclo(), pararRec, ouvindo: () => ouvindo, est: () => EST, aud: () => AUD, ultimoChat: () => ultimoChat,
+  apelido: () => (P && P.personalidade && P.personalidade.apelido) || 'chefe', beacon: () => ({ url: FUNC, senha: SENHA, sala: SALA }) };
+if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getItem('taty_sessao') || localStorage.getItem('taty_senha'); } catch (_) { return ''; } })()); entrarSalvo(); } else $('login').hidden = false;
+}
+</script>
+<script src="live/eventos-live.js"></script>
+<script src="live/vts.js"></script>
+<script>
+// ---------- indicadores do topo: Taty ao vivo (Gemini) e StreamElements ----------
+(function () {
+  const $e = (id) => document.getElementById(id);
+  const minutos = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? 'agora' : m < 60 ? 'há ' + m + ' min' : 'há ' + Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+  function pinta(btn, ld, tx, cor, texto, piscar, dica) {
+    $e(ld).className = 'ld ' + cor + (piscar ? ' pisca' : ''); $e(tx).textContent = texto;
+    $e(btn).classList.toggle('ok', cor === 'v'); $e(btn).classList.toggle('ruim', cor === 'r'); $e(btn).title = dica;
+  }
+  function taty() {
+    const L = window.TatyLive; if (!L || !L.conexao) return;
+    const c = L.conexao();
+    if (c.estado === 'ok') pinta('pTaty', 'pTatyLd', 'pTatyTx', 'v', 'Conectado' + (c.naCall ? ' · Discord' : ''), false, 'Conectada ' + minutos(Date.now() - c.desde) + ' · clique para detalhes');
+    else if (c.estado === 'conectando') pinta('pTaty', 'pTatyLd', 'pTatyTx', 'a', 'Reconectando...', true, 'Conectando ao Gemini · clique para tentar de novo agora');
+    else if (c.estado === 'caiu') pinta('pTaty', 'pTatyLd', 'pTatyTx', 'r', 'Desconectado', false, 'A conexão caiu · clique para reconectar');
+    else pinta('pTaty', 'pTatyLd', 'pTatyTx', '', c.pausada ? 'Pausada (Discord)' : 'Desligada', false, 'Clique para ligar a Taty ao vivo');
+  }
+  function se() {
+    const E = window.TatyEventos; if (!E) return;
+    const s = E.status;
+    if (s === 'ok') pinta('pSE', 'pSELd', 'pSETx', 'v', 'SE Conectado', false, 'Recebendo alertas · clique para ver o último');
+    else if (s === 'conectando' || s === 'reconectando') pinta('pSE', 'pSELd', 'pSETx', 'a', 'Conectando...', true, 'Conectando ao StreamElements · clique para tentar de novo agora');
+    else pinta('pSE', 'pSELd', 'pSETx', 'r', 'SE Offline', false, (s === 'sem_jwt' ? 'Falta o Secret STREAMELEMENTS_JWT no servidor' : s === 'erro' ? 'O StreamElements recusou o JWT' : 'Desconectado') + ' · clique para reconectar');
+  }
+  $e('pTaty').onclick = () => {
+    const L = window.TatyLive; if (!L || !L.conexao) return;
+    const c = L.conexao();
+    if (c.estado === 'ok') toast('Taty conectada ' + minutos(Date.now() - c.desde) + ' · modo ' + (c.modo === 'chamar' ? 'só quando chamar "Taty"' : 'livre') + (c.naCall ? ' · na call do Discord "' + c.canal + '"' : ''));
+    else { toast(c.estado === 'conectando' ? 'Tentando reconectar agora…' : 'Ligando a Taty ao vivo…'); L.reconectarAgora(); }
+    taty();
+  };
+  $e('pSE').onclick = () => {
+    const E = window.TatyEventos; if (!E) return;
+    if (E.status === 'ok') {
+      const u = E.ultimo;
+      toast(u ? 'Último alerta: ' + (E.frase ? E.frase(u) : u.tipo) + ' · ' + minutos(Date.now() - (E.ultimoEm || Date.now())) : 'StreamElements conectado · nenhum alerta desde que abriu o painel');
+    } else { toast('Reconectando ao StreamElements…'); E.reconectar(); }
+    se();
+  };
+  // tema da live: fica salvo neste PC e vai pra Taty (no contexto e ao conectar)
+  const tema = $e('liveTema');
+  try { tema.value = localStorage.getItem('tatyTema') || ''; } catch (_) {}
+  let tTema = 0;
+  tema.addEventListener('input', () => { clearTimeout(tTema); tTema = setTimeout(() => { try { localStorage.setItem('tatyTema', tema.value.trim()); } catch (_) {} if (window.TatyLive && TatyLive.temaMudou) TatyLive.temaMudou(); }, 1200); });
+  // modelo de voz: fica salvo neste PC; vale na próxima vez que ligar a Taty (se o novo falhar, ela volta sozinha pro estável)
+  const mod = $e('liveModelo');
+  try { mod.value = localStorage.getItem('tatyModelo') || ''; } catch (_) {}
+  mod.addEventListener('change', () => { try { localStorage.setItem('tatyModelo', mod.value); } catch (_) {} if (window.TatyLive && TatyLive.ativo && window.TatyApp) TatyApp.toast('Desligue e ligue a Taty ao vivo para trocar o modelo.'); });
+  // voz e recursos de teste: ficam salvos neste PC; valem na próxima vez que ligar (se o Google recusar, ela desliga os testes sozinha)
+  const aviso = () => { if (window.TatyLive && TatyLive.ativo && window.TatyApp) TatyApp.toast('Desligue e ligue a Taty ao vivo para valer.'); };
+  const voz = $e('liveVoz'), busca = $e('liveBusca'), emo = $e('liveEmocao');
+  try { voz.value = localStorage.getItem('tatyVoz') || ''; busca.checked = localStorage.getItem('tatyBusca') === '1'; emo.checked = localStorage.getItem('tatyEmocao') === '1'; } catch (_) {}
+  voz.addEventListener('change', () => { try { localStorage.setItem('tatyVoz', voz.value); } catch (_) {} aviso(); });
+  busca.addEventListener('change', () => { try { localStorage.setItem('tatyBusca', busca.checked ? '1' : ''); } catch (_) {} aviso(); });
+  emo.addEventListener('change', () => { try { localStorage.setItem('tatyEmocao', emo.checked ? '1' : ''); } catch (_) {} aviso(); });
+  setInterval(() => { taty(); se(); }, 1000); taty(); se();
+})();
+</script>
+<script>
+document.getElementById('btnVts').onclick = () => TatyVTS.ligar();
+document.getElementById('btnVtsSair').onclick = () => TatyVTS.desligar();
+</script>
+<script src="live/taty-live.js"></script>
+</body>
+</html>
