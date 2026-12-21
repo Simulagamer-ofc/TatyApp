@@ -14,7 +14,8 @@
   async function trocarSaida(id) { if (audioEl && audioEl.setSinkId) { try { await audioEl.setSinkId(id || ''); return true; } catch (_) { return false; } } return true; }
 
   // ---------- estado ----------
-  let ws = null, pronto = false, setup = null, handle = null, modeloIdx = 0, tentativas = 0, renovando = false;
+  let ws = null, pronto = false, setup = null, handle = null, modeloIdx = 0, tentativas = 0, renovando = false, novoAtivo = '';
+  L.MODELOS_NOVOS = ['gemini-4-live'];
   let ctx = null, player = null, ganho = null, audioEl = null, micStream = null, micNode = null;
   let falaAte = 0, ultimaFalaStreamer = 0, tocando = false, blocosAltos = 0, timerAbaixado = 0;
   let turnoTexto = '', turnoOuvi = '', ultimoEventoFala = 0, eventoFalaPendente = 0;
@@ -298,6 +299,10 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     setup = j; handle = null; modeloIdx = 0; tentativas = 0;
     const OK = ['gemini-2.5-flash-native-audio-latest', 'gemini-2.5-flash-native-audio-preview-09-2025'];   // o gemini-live-2.5-flash-preview não existe mais
     setup.modelos = (setup.modelos || []).filter((m) => OK.includes(m)); if (!setup.modelos.length) setup.modelos = OK;
+    // modelo novo (opcional, escolhido no Comando Live): vai na frente; se o Google recusar, volta sozinho pro estável
+    novoAtivo = '';
+    let escolhido = ''; try { escolhido = localStorage.getItem('tatyModelo') || ''; } catch (_) {}
+    if (L.MODELOS_NOVOS.includes(escolhido)) { setup.modelos = [escolhido, ...setup.modelos]; novoAtivo = escolhido; }
     L.ativo = true; botao();
     if (A.ouvindo()) A.pararRec();   // a escuta antiga sai de cena
     cursor = A.ultimoChat();
@@ -338,6 +343,10 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     meu.onclose = (e) => {
       if (meu !== ws || !L.ativo) return;
       const eraPronto = pronto; pronto = false;
+      if (!eraPronto && novoAtivo && modeloIdx === 0 && setup.modelos.length > 1) {   // o modelo novo não aceitou a conexão: volta pro estável sem mexer em mais nada
+        console.warn('[Taty ao vivo] modelo novo recusado', e.code, e.reason); novoAtivo = ''; modeloIdx = 1; handle = null;
+        A.toast('O modelo novo não funcionou agora. Voltei pro modelo de sempre.'); reconectar(0); return;
+      }
       if (!eraPronto && handle && tentativas >= 1) handle = null;   // a sessão antiga não aceitou o jeito novo de ouvir: começa uma nova
       console.warn('[Taty ao vivo] conexão fechada', e.code, e.reason);
       if (/proactiv/i.test(e.reason || '') && proativo) { proativo = false; reconectar(0); return; }
@@ -364,6 +373,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 
   function receber(m, conexao, anterior) {
     if (m.setupComplete) {
+      if (novoAtivo && modeloIdx === 0 && !pronto && !L.avisouNovo) { L.avisouNovo = true; A.toast('Taty conectada no modelo novo (' + novoAtivo + ').'); }
       pronto = true; tentativas = 0; renovando = false; caiuSozinha = false; if (!sessaoDesde) sessaoDesde = Date.now(); ultimoContexto = Date.now() - 235000;   // manda o contexto da live uns segundos depois de conectar
       if (anterior && anterior !== conexao) try { anterior.close(); } catch (_) {}
       status(modoChamar ? 'Ao vivo · só quando chamar "Taty"' + (pelaVoz ? ' (ela ouve e reconhece o nome)' : '') : 'Ao vivo · te escutando', 'ok');
