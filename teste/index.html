@@ -320,6 +320,11 @@ body.emerg #faixa{display:flex}
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer" title="O silêncio também é cobrado pelo Google: com isto ligado, só vai áudio quando tem voz"><input type="checkbox" id="liveEconomia" style="width:auto"> 💰 Economia (não mandar silêncio)</label>
       </div>
       <div class="row" style="align-items:center;margin:6px 0 0;gap:8px;flex-wrap:wrap">
+        <label for="linkTaty" class="muted" style="white-space:nowrap">🔗 Link pra Thalita:</label>
+        <input id="linkTaty" placeholder="cole um link (site, notícia, YouTube, Twitch)" style="flex:1 1 200px;width:auto">
+        <button id="btnLink" type="button">Mandar</button>
+      </div>
+      <div class="row" style="align-items:center;margin:6px 0 0;gap:8px;flex-wrap:wrap">
         <label for="outraLive" class="muted" style="white-space:nowrap">📺 Outra live:</label>
         <input id="outraLive" placeholder="link da Twitch (twitch.tv/canal) ou o nome" style="flex:1 1 200px;width:auto">
         <button id="btnOutra" type="button">Acompanhar chat</button>
@@ -1968,6 +1973,9 @@ if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getI
   busca.addEventListener('change', () => { try { localStorage.setItem('tatyBusca', busca.checked ? '1' : ''); } catch (_) {} aviso(); });
   emo.addEventListener('change', () => { try { localStorage.setItem('tatyEmocao', emo.checked ? '1' : ''); } catch (_) {} aviso(); });
   // outra live (chat) e assistir tela — só na versão de teste
+  const linkIn = $e('linkTaty');
+  const mandarLink = () => { if (!window.TatyLive) return; const r = TatyLive.mandarLink(linkIn.value); if (!r.ok) { TatyApp.toast(r.erro); return; } linkIn.value = ''; TatyApp.toast('Link enviado. Pergunte: "Thalita, olha esse link que te mandei".'); };
+  $e('btnLink').addEventListener('click', mandarLink); linkIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') mandarLink(); });
   const outIn = $e('outraLive'), outBt = $e('btnOutra'), verBt = $e('btnVer'), verCom = $e('verComentar');
   try { verCom.value = localStorage.getItem('tatyComentar') || '60'; } catch (_) {}
   verCom.addEventListener('change', () => { try { localStorage.setItem('tatyComentar', verCom.value); } catch (_) {} });

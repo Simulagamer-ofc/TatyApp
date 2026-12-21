@@ -71,6 +71,19 @@
   };
   L.outraCanal = () => OUTRA.canal; L.outraMsgs = () => OUTRA.msgs.slice();
 
+  // ===== LINK PRA ELA VER (site, notícia, vídeo do YouTube, canal da Twitch) — só abre quando o streamer pede (economia) =====
+  let ultimoLink = '';
+  const FERR_LINK = { functionDeclarations: [{ name: 'read_link', description: 'Abre e lê um link que o streamer mandou (site, notícia, vídeo do YouTube ou canal da Twitch) e devolve um resumo curto. Use só quando ele pedir pra você ver/comentar o link. Sem url, usa o último link que ele mandou no painel. Para vídeo do YouTube, primeiro chame sem watch (vem só título e canal, de graça); use watch=true só se ele quiser saber do que o vídeo fala.', parameters: { type: 'OBJECT', properties: { url: { type: 'STRING', description: 'O link (opcional: sem ele usa o último que o streamer mandou; também pode ser um link que apareceu no chat).' }, question: { type: 'STRING', description: 'O que o streamer quer saber sobre o link (opcional).' }, watch: { type: 'BOOLEAN', description: 'Só para YouTube: assistir o vídeo pra saber do que ele fala (gasta um pouco mais).' } } } }] };
+  L.mandarLink = (texto) => {
+    const m = String(texto || '').match(/https?:\/\/[^\s<>"']+/i);
+    if (!m) return { ok: false, erro: 'Cole um link que comece com http:// ou https://' };
+    ultimoLink = m[0];
+    log('sistema', '🔗 link pra Thalita: ' + ultimoLink, true);
+    if (ws && ws.readyState === 1 && pronto) ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[LINK — não responda agora] O streamer mandou este link: ' + ultimoLink + '. Quando ele pedir pra você ver ou comentar, use read_link.' }] }], turnComplete: false } }));
+    return { ok: true, link: ultimoLink };
+  };
+  L.ultimoLink = () => ultimoLink;
+
   // ===== ASSISTIR UMA TELA (o streamer compartilha uma janela/aba; vai 1 imagem por segundo) =====
   const VER = { stream: null, video: null, canvas: null, timer: 0, enviadas: 0, desde: 0, ultimoComent: 0, comentarios: 0 };
   // comentar sozinha: de tempos em tempos (escolhido no painel) ela olha a tela e comenta SE tiver algo legal; se não, fica quieta
@@ -466,7 +479,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         model: 'models/' + modelo,
         generationConfig: { responseModalities: ['AUDIO'], ...(semPensar ? { thinkingConfig: { thinkingBudget: 0 } } : {}), speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: teste().voz || setup.voz } } } },
         systemInstruction: { parts: [{ text: IDIOMA + NOME + setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') + (temaLive() ? '\n\nTEMA DA LIVE DE HOJE (o streamer escreveu): ' + temaLive() : '') }], role: 'user' },
-        tools: [...setup.ferramentas, ...(teste().busca ? [{ googleSearch: {} }] : []), ...(teste().outra ? [FERR_OUTRA] : [])],
+        tools: [...setup.ferramentas, FERR_LINK, ...(teste().busca ? [{ googleSearch: {} }] : []), ...(teste().outra ? [FERR_OUTRA] : [])],
         inputAudioTranscription: idiomaFixo ? { languageCodes: ['pt-BR'] } : {}, outputAudioTranscription: {},
         contextWindowCompression: memoriaCurta ? { triggerTokens: 40000, slidingWindow: { targetTokens: 20000 } } : { slidingWindow: {} },   // economia: não carrega o papo de horas atrás em cada resposta
         sessionResumption: handle ? { handle } : {},
@@ -653,6 +666,14 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       log('sistema', '🔎 pesquisando: ' + q, true); evento({ tipo: 'pensando', ms: 9000 });   // o overlay mostra ela pensando
       const j = await Promise.race([api({ acao: 'search_web', q }), new Promise((r) => setTimeout(() => r({ ok: false, erro: 'A busca demorou demais. Diga que não conseguiu ver agora.' }), 9000))]).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor agora.' }));
       return j && j.ok ? { ok: true, resultado: j.resultado } : { ok: false, error: (j && (j.erro || j.error)) || 'A busca falhou agora.' };
+    }
+    if (nome === 'read_link') {
+      const link = String(a.url || ultimoLink || '').trim();
+      if (!link) return { ok: false, error: 'O streamer ainda não mandou nenhum link. Peça pra ele colar no campo "Link pra Thalita" do painel.' };
+      log('sistema', '🔗 abrindo: ' + link.slice(0, 80) + (a.watch ? ' (assistindo o vídeo)' : ''), true); evento({ tipo: 'pensando', ms: 12000 });
+      const j = await Promise.race([api({ acao: 'ler_link', link, pergunta: String(a.question || '').slice(0, 300), assistir: a.watch ? '1' : '' }), new Promise((r) => setTimeout(() => r({ ok: false, erro: 'O link demorou demais. Diga que não conseguiu ver agora.' }), 28000))]).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor agora.' }));
+      if (j && j.ok) { const { ok, ...resto } = j; return { ok: true, ...resto }; }
+      return { ok: false, error: (j && (j.erro || j.error)) || 'Não consegui abrir o link agora.' };
     }
     if (nome === 'read_other_live_chat') {
       if (!OUTRA.canal) return { ok: false, error: 'Nenhuma outra live está sendo acompanhada.' };
