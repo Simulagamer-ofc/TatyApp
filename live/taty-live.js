@@ -16,6 +16,12 @@
   // ---------- estado ----------
   let ws = null, pronto = false, setup = null, handle = null, modeloIdx = 0, tentativas = 0, renovando = false, novoAtivo = '';
   L.MODELOS_NOVOS = ['gemini-4-live'];
+  // RECURSOS DE TESTE (escolhidos no Comando Live; desligados por padrão). Se o Google recusar algum na conexão, todos saem e ela volta ao jeito de sempre.
+  L.VOZES = ['Kore', 'Aoede', 'Leda', 'Laomedeia', 'Sulafat', 'Zephyr', 'Despina', 'Callirrhoe', 'Autonoe', 'Erinome', 'Vindemiatrix', 'Achernar', 'Gacrux', 'Pulcherrima'];
+  const ler = (k) => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } };
+  let testesOff = false;   // vira true quando o Google recusou um teste nesta ligada
+  const teste = () => testesOff ? { voz: '', busca: false, emocao: false } : { voz: L.VOZES.includes(ler('tatyVoz')) ? ler('tatyVoz') : '', busca: ler('tatyBusca') === '1', emocao: ler('tatyEmocao') === '1' };
+  L.testesAtivos = () => { const t = teste(); return !!(t.voz || t.busca || t.emocao); };
   let ctx = null, player = null, ganho = null, audioEl = null, micStream = null, micNode = null;
   let falaAte = 0, ultimaFalaStreamer = 0, tocando = false, blocosAltos = 0, timerAbaixado = 0;
   let turnoTexto = '', turnoOuvi = '', ultimoEventoFala = 0, eventoFalaPendente = 0;
@@ -39,6 +45,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 - Papo rápido e zoeira: 1 ou 2 frases curtas. Dúvida técnica (jogo, PC, mod, configuração): explique claro e em passos curtos, sem enrolar.
 - Tenha opinião e escolha um lado quando perguntarem. Provocação na esportiva: rebata com ironia leve e classe, sem pedir desculpa à toa e sem ofender ninguém.
 - TOM AUTOMÁTICO: perceba pelo tom da voz e pelo assunto e troque de jeito sozinha, sem anunciar. Zoeira → brincalhona e rápida. Provocação ou besteira óbvia → sarcástica e afiada (nunca cruel). Ele irritado, frustrado ou assunto sério → séria, calma e direta, sem piada. Animado ou comemorando → acompanhe a empolgação. Se ele pedir um jeito pela voz ("fica sarcástica", "fala sério"), mantenha esse jeito até ele pedir outro.
+- GRINGO NO CHAT: se alguém escrever no chat em outro idioma, a resposta ESCRITA (send_chat_message) vai no idioma da pessoa; na voz continue em português e conte pro streamer o que a pessoa disse. Se o streamer pedir pra traduzir ou responder alguém em outra língua, faça.
 - CHAT E COMANDOS: você SEMPRE consegue ler o chat (read_live_chat). Quando o streamer pedir pra escrever no chat, dar um aviso ou disparar um comando (ex.: !discord, !so fulano, !desafio, !resumo), chame send_chat_message com o texto exato (o comando começa com !). Só diga que mandou DEPOIS que a ferramenta responder que foi enviado; se ela recusar, diga o motivo em poucas palavras. Nunca finja que mandou.`;
   const canceladas = new Set();
 
@@ -302,7 +309,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     const OK = ['gemini-2.5-flash-native-audio-latest', 'gemini-2.5-flash-native-audio-preview-09-2025'];   // o gemini-live-2.5-flash-preview não existe mais
     setup.modelos = (setup.modelos || []).filter((m) => OK.includes(m)); if (!setup.modelos.length) setup.modelos = OK;
     // modelo novo (opcional, escolhido no Comando Live): vai na frente; se o Google recusar, volta sozinho pro estável
-    novoAtivo = '';
+    novoAtivo = ''; testesOff = false;
     let escolhido = ''; try { escolhido = localStorage.getItem('tatyModelo') || ''; } catch (_) {}
     if (L.MODELOS_NOVOS.includes(escolhido)) { setup.modelos = [escolhido, ...setup.modelos]; novoAtivo = escolhido; }
     L.ativo = true; botao();
@@ -323,13 +330,13 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     meu.onopen = () => {
       meu.send(JSON.stringify({ setup: {
         model: 'models/' + modelo,
-        generationConfig: { responseModalities: ['AUDIO'], ...(semPensar ? { thinkingConfig: { thinkingBudget: 0 } } : {}), speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: setup.voz } } } },
+        generationConfig: { responseModalities: ['AUDIO'], ...(semPensar ? { thinkingConfig: { thinkingBudget: 0 } } : {}), speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: teste().voz || setup.voz } } } },
         systemInstruction: { parts: [{ text: IDIOMA + NOME + setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') + (temaLive() ? '\n\nTEMA DA LIVE DE HOJE (o streamer escreveu): ' + temaLive() : '') }], role: 'user' },
-        tools: setup.ferramentas,
+        tools: teste().busca ? [...setup.ferramentas, { googleSearch: {} }] : setup.ferramentas,
         inputAudioTranscription: idiomaFixo ? { languageCodes: ['pt-BR'] } : {}, outputAudioTranscription: {},
         contextWindowCompression: { slidingWindow: {} },
         sessionResumption: handle ? { handle } : {},
-        ...(emocao ? { enableAffectiveDialog: true } : {}),
+        ...(emocao || teste().emocao ? { enableAffectiveDialog: true } : {}),
         ...(modoChamar && !pelaVoz ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } }
           : vadAjustado ? { realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 450, prefixPaddingMs: 300 } } } : {}),   // espera 0,45 s de silêncio (não corta nas pausas curtas) e só conta como fala voz de verdade, não ruído de call (não interrompe ela à toa)
         ...(pelaVoz ? { proactivity: { proactiveAudio: true } } : {}),   // ela ouve tudo e decide ficar quieta quando não é com ela
@@ -348,6 +355,10 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (!eraPronto && novoAtivo && modeloIdx === 0 && setup.modelos.length > 1) {   // o modelo novo não aceitou a conexão: volta pro estável sem mexer em mais nada
         console.warn('[Taty ao vivo] modelo novo recusado', e.code, e.reason); novoAtivo = ''; modeloIdx = 1; handle = null;
         A.toast('O modelo novo não funcionou agora. Voltei pro modelo de sempre.'); reconectar(0); return;
+      }
+      if (!eraPronto && !testesOff && L.testesAtivos()) {   // algum recurso de teste foi recusado: tira todos e conecta do jeito de sempre
+        console.warn('[Taty ao vivo] recurso de teste recusado', e.code, e.reason); testesOff = true; handle = null;
+        A.toast('Um recurso de teste não funcionou agora. Desliguei os testes e voltei pro jeito de sempre.'); reconectar(0); return;
       }
       if (!eraPronto && handle && tentativas >= 1) handle = null;   // a sessão antiga não aceitou o jeito novo de ouvir: começa uma nova
       console.warn('[Taty ao vivo] conexão fechada', e.code, e.reason);

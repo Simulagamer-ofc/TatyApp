@@ -303,6 +303,15 @@ body.emerg #faixa{display:flex}
         <label for="liveModelo" class="muted" style="white-space:nowrap">🧠 Modelo de voz:</label>
         <select id="liveModelo" style="flex:1 1 200px;width:auto"><option value="">Estável · Gemini 2.5 (o de sempre)</option><option value="gemini-4-live">Novo · Gemini 4 Live (teste)</option></select>
       </div>
+      <div class="row" style="align-items:center;margin:6px 0 0;gap:8px">
+        <label for="liveVoz" class="muted" style="white-space:nowrap">🗣 Voz dela:</label>
+        <select id="liveVoz" style="flex:1 1 200px;width:auto"><option value="">Kore (a de sempre)</option><option>Aoede</option><option>Leda</option><option>Laomedeia</option><option>Sulafat</option><option>Zephyr</option><option>Despina</option><option>Callirrhoe</option><option>Autonoe</option><option>Erinome</option><option>Vindemiatrix</option><option>Achernar</option><option>Gacrux</option><option>Pulcherrima</option></select>
+      </div>
+      <div class="row" style="align-items:center;margin:6px 0 0;gap:14px;flex-wrap:wrap">
+        <span class="muted">🧪 Testes:</span>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="liveBusca" style="width:auto"> Pesquisa do Google embutida</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="liveEmocao" style="width:auto"> Emoção na voz</label>
+      </div>
       <div class="row" id="liveSaidaLin" style="align-items:center;margin:6px 0 0;gap:8px">
         <label for="liveSaida" class="muted" style="white-space:nowrap">🔊 Voz dela sai em:</label>
         <select id="liveSaida" style="flex:1 1 200px;width:auto"><option value="">Padrão do sistema</option></select>
@@ -1936,6 +1945,13 @@ if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getI
   const mod = $e('liveModelo');
   try { mod.value = localStorage.getItem('tatyModelo') || ''; } catch (_) {}
   mod.addEventListener('change', () => { try { localStorage.setItem('tatyModelo', mod.value); } catch (_) {} if (window.TatyLive && TatyLive.ativo && window.TatyApp) TatyApp.toast('Desligue e ligue a Taty ao vivo para trocar o modelo.'); });
+  // voz e recursos de teste: ficam salvos neste PC; valem na próxima vez que ligar (se o Google recusar, ela desliga os testes sozinha)
+  const aviso = () => { if (window.TatyLive && TatyLive.ativo && window.TatyApp) TatyApp.toast('Desligue e ligue a Taty ao vivo para valer.'); };
+  const voz = $e('liveVoz'), busca = $e('liveBusca'), emo = $e('liveEmocao');
+  try { voz.value = localStorage.getItem('tatyVoz') || ''; busca.checked = localStorage.getItem('tatyBusca') === '1'; emo.checked = localStorage.getItem('tatyEmocao') === '1'; } catch (_) {}
+  voz.addEventListener('change', () => { try { localStorage.setItem('tatyVoz', voz.value); } catch (_) {} aviso(); });
+  busca.addEventListener('change', () => { try { localStorage.setItem('tatyBusca', busca.checked ? '1' : ''); } catch (_) {} aviso(); });
+  emo.addEventListener('change', () => { try { localStorage.setItem('tatyEmocao', emo.checked ? '1' : ''); } catch (_) {} aviso(); });
   setInterval(() => { taty(); se(); }, 1000); taty(); se();
 })();
 </script>
