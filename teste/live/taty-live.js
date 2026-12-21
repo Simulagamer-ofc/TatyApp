@@ -70,6 +70,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   let proativo = true;
   let vadAjustado = true, idiomaFixo = true, semPensar = false, emocao = false;   // emocao: recurso do Google de voz com emoção (desligado: não testado ao vivo)   // (desligado: com ele a sessão de voz não respondia)   // semPensar: ela responde sem "pensar" antes (bem mais rápido)
   let sessaoDesde = 0, caiuSozinha = false, ultimoMicAlto = 0, nomeValido = false;   // indicador do topo · proteção do nome
+  const CELULAR = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);   // no celular o microfone é mais baixo: deixa o Google perceber o começo da fala com a sensibilidade normal
   const MIC_ALTO = 0.045;                        // acima do ruído normal do microfone (mesmo limite do barge-in)
   L.conexao = () => ({
     estado: !L.ativo ? (caiuSozinha ? 'caiu' : 'off') : (pronto && ws && ws.readyState === 1 ? 'ok' : 'conectando'),
@@ -338,7 +339,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         sessionResumption: handle ? { handle } : {},
         ...(emocao || teste().emocao ? { enableAffectiveDialog: true } : {}),
         ...(modoChamar && !pelaVoz ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } }
-          : vadAjustado ? { realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 800, prefixPaddingMs: 300 } } } : {}),   // espera 0,8 s de silêncio (versão de teste) (não corta nas pausas curtas) e só conta como fala voz de verdade, não ruído de call (não interrompe ela à toa)
+          : vadAjustado ? { realtimeInputConfig: { automaticActivityDetection: { ...(CELULAR ? {} : { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW' }), endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 800, prefixPaddingMs: 300 } } } : {}),   // espera 0,8 s de silêncio (versão de teste) (não corta nas pausas curtas) e só conta como fala voz de verdade, não ruído de call (não interrompe ela à toa)
         ...(pelaVoz ? { proactivity: { proactiveAudio: true } } : {}),   // ela ouve tudo e decide ficar quieta quando não é com ela
       } }));
     };
