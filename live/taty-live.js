@@ -16,6 +16,10 @@
   // ---------- estado ----------
   let ws = null, pronto = false, setup = null, handle = null, modeloIdx = 0, tentativas = 0, renovando = false, novoAtivo = '';
   L.MODELOS_NOVOS = ['gemini-4-live'];
+  // DUAS CONTAS DO GOOGLE: começa na grátis; se a grátis bater no limite (ou a paga ficar sem crédito), troca pra outra sozinha
+  let contaLive = 'gratis', trocasConta = 0, contaInfo = { conta: '', temGratis: false, temPaga: false };
+  function tokenLive(extra) { return api({ acao: 'live_token', conta: contaLive, ...extra }).then((j) => { if (j && j.ok && j.conta) contaInfo = { conta: j.conta, temGratis: !!j.temGratis, temPaga: !!j.temPaga }; return j; }); }
+  L.contaLive = () => contaInfo.conta;
   // RECURSOS DE TESTE (escolhidos no Comando Live; desligados por padrão). Se o Google recusar algum na conexão, todos saem e ela volta ao jeito de sempre.
   L.VOZES = ['Kore', 'Aoede', 'Leda', 'Laomedeia', 'Sulafat', 'Zephyr', 'Despina', 'Callirrhoe', 'Autonoe', 'Erinome', 'Vindemiatrix', 'Achernar', 'Gacrux', 'Pulcherrima'];
   const ler = (k) => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } };
@@ -280,7 +284,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (m === modoChamar) return;
     fecharPorta();
     toast(m ? 'Taty: só respondo quando você me chamar pelo nome.' : 'Taty: agora respondo tudo que você falar.');
-    const j = await api({ acao: 'live_token', so: 'token' }).catch(() => ({ ok: false }));
+    const j = await tokenLive({ so: 'token' }).catch(() => ({ ok: false }));
     if (j.ok && L.ativo) conectar(j.token);
   }
 
@@ -392,14 +396,14 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   // ---------- conexão com o Gemini ----------
   async function ligar() {
     if (L.ativo) return;
-    caiuSozinha = false; sessaoDesde = 0;
+    caiuSozinha = false; sessaoDesde = 0; contaLive = 'gratis'; trocasConta = 0;   // cada vez que liga, começa pela conta grátis
     const EST = A.est();
     if (EST && EST.emergencia) return toast('Parada de emergência ligada. Retome primeiro.');
     if (!('AudioWorkletNode' in window)) return toast('Use o Chrome ou o Edge no computador para a Taty ao vivo.');
     status('Preparando microfone…');
     try { await prepararAudio(); } catch (e) { status('Sem microfone', 'ruim'); return toast('Libere o microfone para este site e tente de novo.'); }
     status('Conectando ao Gemini…');
-    const j = await api({ acao: 'live_token' }).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor da Taty.' }));
+    const j = await tokenLive({}).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor da Taty.' }));
     if (!j.ok) { soltarMic(); status('Desligada'); return toast(j.erro || 'Não consegui ligar a Taty ao vivo.'); }
     setup = j; handle = null; modeloIdx = 0; tentativas = 0;
     const OK = ['gemini-2.5-flash-native-audio-latest', 'gemini-2.5-flash-native-audio-preview-09-2025'];   // o gemini-live-2.5-flash-preview não existe mais
@@ -449,7 +453,12 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (meu !== ws || !L.ativo) return;
       const eraPronto = pronto; pronto = false;
       if (/credits? (are )?depleted|prepayment|billing|quota|RESOURCE_EXHAUSTED|exceeded your current/i.test(e.reason || '')) {   // acabou o crédito/cota do Google: não é culpa de teste nenhum
-        log('sistema', '💳 O Google recusou por falta de crédito/cota: ' + String(e.reason || '').slice(0, 160), true);
+        log('sistema', '💳 O Google recusou por falta de crédito/cota (conta ' + (contaInfo.conta === 'gratis' ? 'grátis' : 'paga') + '): ' + String(e.reason || '').slice(0, 160), true);
+        if (contaInfo.temGratis && contaInfo.temPaga && trocasConta < 1) {   // tem a outra conta: troca e continua
+          trocasConta++; contaLive = contaInfo.conta === 'gratis' ? 'paga' : 'gratis'; handle = null; tentativas = 0;
+          const msg = contaLive === 'paga' ? 'A cota grátis do Google acabou: passei pra conta paga.' : 'A conta paga está sem crédito: passei pra conta grátis.';
+          log('sistema', '💳 ' + msg, true); A.toast(msg); reconectar(0); return;
+        }
         A.toast('Acabou o crédito do Google (AI Studio). A Taty não consegue falar até recarregar em aistudio.google.com → Billing.');
         caiuSozinha = true; desligar(); status('Sem crédito no Google', 'ruim'); return;
       }
@@ -483,7 +492,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     limparAudio(); fecharTurno(false);
     await new Promise((r) => setTimeout(r, espera * tentativas));
     if (!L.ativo) return;
-    const j = await api({ acao: 'live_token', so: 'token' }).catch(() => ({ ok: false }));
+    const j = await tokenLive({ so: 'token' }).catch(() => ({ ok: false }));
     if (!j.ok) return reconectar(2000, j.erro);
     conectar(j.token);
   }
@@ -550,7 +559,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (m.sessionResumptionUpdate && m.sessionResumptionUpdate.resumable && m.sessionResumptionUpdate.newHandle) handle = m.sessionResumptionUpdate.newHandle;
     if (m.goAway && !renovando) {                                   // o Google vai encerrar a sessão: renova sem cortar
       renovando = true;
-      api({ acao: 'live_token', so: 'token' }).then((j) => { if (j.ok && L.ativo) conectar(j.token); else renovando = false; }).catch(() => { renovando = false; });
+      tokenLive({ so: 'token' }).then((j) => { if (j.ok && L.ativo) conectar(j.token); else renovando = false; }).catch(() => { renovando = false; });
     }
   }
 
