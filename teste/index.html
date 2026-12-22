@@ -137,6 +137,7 @@ body.emerg #faixa{display:flex}
     <button class="pc" id="pSE" title="StreamElements (alertas)"><span class="pf se">⚡</span><span class="st">StreamElements<small id="pSETx">…</small></span><span class="ld" id="pSELd"></span></button>
     <div class="plats" id="plats" aria-label="Plataformas"></div>
     <button class="pc" id="pDisc" title="Taty do Discord"><span class="pf discord">D</span><span class="st">Discord<small id="pDiscTx">…</small></span><span class="ld" id="pDiscLd"></span></button>
+    <button class="pc" id="pOBS" title="OBS (cenas, áudio e replay pela voz)"><span class="pf obs">🎬</span><span class="st">OBS<small id="pOBSTx">…</small></span><span class="ld" id="pOBSLd"></span></button>
     <span class="sp"></span>
     <button class="g" id="btnGaveta" title="Abrir o chat para moderar à mão" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Moderação manual</span><span class="bdg" id="bdGav" hidden></span></button>
     <button class="g ic" id="btnAjustes" aria-label="Ajustes" title="Ajustes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
@@ -703,7 +704,7 @@ label{font-size:11px;letter-spacing:.08em}
 .sw input:checked{background:rgba(16,185,129,.35);border-color:var(--ok)}.sw input:checked::after{background:#fff;box-shadow:0 0 10px rgba(16,185,129,.8)}
 .chk input{border-radius:6px;background:var(--pn3);border-color:var(--ln2)}.chk input:checked{background:var(--cy);border-color:var(--cy)}.chk input:checked::after{color:#06202A}
 details>summary{font:600 13px Inter,sans-serif;letter-spacing:.04em}details>summary::before{color:var(--cy)}
-.pf{border-radius:5px}.pf.discord{background:#5865F2}
+.pf{border-radius:5px}.pf.discord{background:#5865F2}.pf.obs{background:#302e31}
 /* topo */
 header{background:rgba(11,14,20,.82);border-bottom:1px solid var(--ln);box-shadow:none}
 .logo .av{border-radius:10px;clip-path:none;border:1px solid var(--ln2);background-color:#161B27}
@@ -1987,6 +1988,14 @@ if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getI
   // OBS, anúncio e boas-vindas — guardados só neste PC
   const obsUrl = $e('obsUrl'), obsSenha = $e('obsSenha'), obsSt = $e('obsSt');
   try { obsUrl.value = localStorage.getItem('tatyObsUrl') || 'ws://127.0.0.1:4455'; obsSenha.value = localStorage.getItem('tatyObsSenha') || ''; } catch (_) {}
+  // chip do OBS no topo: verde conectado, vermelho com erro, cinza sem configurar; tenta reconectar sozinho a cada 30 s
+  const obsChip = () => { const e = TatyLive.obsEstado(), conf = !!(localStorage.getItem('tatyObsSenha') || localStorage.getItem('tatyObsUrl'));
+    $e('pOBSTx').textContent = e.ok ? 'Conectado' : !conf ? 'Não configurado' : e.erro ? 'Erro' : 'Desconectado';
+    $e('pOBSLd').className = 'ld' + (e.ok ? ' v' : conf ? ' r' : ''); $e('pOBS').title = e.ok ? 'OBS conectado' : (e.erro || 'Clique para conectar o OBS'); obsSt.textContent = e.ok ? '✅ conectado' : e.erro ? '❌ ' + e.erro : obsSt.textContent; };
+  $e('pOBS').addEventListener('click', async () => { if (!(localStorage.getItem('tatyObsSenha') || localStorage.getItem('tatyObsUrl'))) { obsUrl.scrollIntoView({ behavior: 'smooth', block: 'center' }); obsSenha.focus(); return; } $e('pOBSTx').textContent = 'Conectando…'; await TatyLive.obsConectar(); obsChip(); });
+  setInterval(obsChip, 2000);
+  setInterval(() => { if (!TatyLive.obsEstado().ok && (localStorage.getItem('tatyObsSenha') || localStorage.getItem('tatyObsUrl')) && !document.hidden) TatyLive.obsConectar().then(obsChip); }, 30000);
+  setTimeout(() => { if (localStorage.getItem('tatyObsSenha') || localStorage.getItem('tatyObsUrl')) TatyLive.obsConectar().then(obsChip); else obsChip(); }, 1500);
   $e('btnObs').addEventListener('click', async () => { try { localStorage.setItem('tatyObsUrl', obsUrl.value.trim()); localStorage.setItem('tatyObsSenha', obsSenha.value); } catch (_) {} obsSt.textContent = 'conectando…'; const ok = await TatyLive.obsConectar(); obsSt.textContent = ok ? '✅ conectado' : '❌ ' + (TatyLive.obsEstado().erro || 'não conectou'); });
   for (const [id, k] of [['avisoAds', 'tatyAvisoAds'], ['boasVindas', 'tatyBoasVindas']]) { const c = $e(id); try { c.checked = localStorage.getItem(k) !== '0'; } catch (_) {} c.addEventListener('change', () => { try { localStorage.setItem(k, c.checked ? '1' : '0'); } catch (_) {} if (k === 'tatyBoasVindas' && TatyLive.ativo) TatyLive.boasConectar(); }); }
   const linkIn = $e('linkTaty');
