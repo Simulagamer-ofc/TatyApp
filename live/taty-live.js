@@ -339,7 +339,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (!ctx) {
       ctx = new AudioContext({ latencyHint: 'interactive' });
       await ctx.audioWorklet.addModule('live/player-worklet.js');
-      await ctx.audioWorklet.addModule('live/mic-worklet.js');
+      await ctx.audioWorklet.addModule('live/mic-worklet.js?v=20261221');
       player = new AudioWorkletNode(ctx, 'player-processor', { outputChannelCount: [1] });
       ganho = ctx.createGain();
       const destino = ctx.createMediaStreamDestination();
