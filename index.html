@@ -121,6 +121,18 @@ body.emerg #faixa{display:flex}
 #btnRetomar i{position:absolute;inset:0;width:0;background:#3ecf7a55;transition:none}
 @media(max-width:460px){.logo h1{display:none}}
 @media(max-width:760px){.top{flex-wrap:wrap;gap:8px;padding:8px 10px}.logo h1{font-size:18px}.logo .av{width:32px;height:32px}.plats{order:5;flex:1 1 100%}#btnEmerg{margin-left:auto;padding:6px 12px;font-size:15px}#pLive span:last-child{max-width:90px;overflow:hidden;text-overflow:ellipsis}}
+.grp{margin:8px 0 0;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:rgba(255,255,255,.02)}
+.grp>summary{cursor:pointer;padding:8px 12px;font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#cfd2dc;list-style:none;display:flex;align-items:center;gap:8px}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary small{font-weight:500;text-transform:none;letter-spacing:0}
+.grp .gr,.gr-tema{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:8px;padding:4px 12px}.gr-tema{padding:6px 0 0}
+.grp .gr:last-child,.grp .gchk:last-child{padding-bottom:10px}
+.gl{white-space:nowrap;color:var(--muted,#9aa0ad);font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.gc{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.gc>input{flex:1 1 170px;width:auto}.gc>select{width:auto}
+.gr select,.gr-tema input{width:100%}
+.gchk{display:flex;flex-wrap:wrap;gap:8px 18px;padding:4px 12px}.gchk>label{display:flex;align-items:center;gap:6px;cursor:pointer}
+@media (max-width:640px){.grp .gr,.gr-tema{grid-template-columns:1fr}}
+.gr[hidden]{display:none}
 </style>
 <div id="app" hidden>
 <header id="hdr">
@@ -131,6 +143,7 @@ body.emerg #faixa{display:flex}
     <button class="pc" id="pSE" title="StreamElements (alertas)"><span class="pf se">⚡</span><span class="st">StreamElements<small id="pSETx">…</small></span><span class="ld" id="pSELd"></span></button>
     <div class="plats" id="plats" aria-label="Plataformas"></div>
     <button class="pc" id="pDisc" title="Taty do Discord"><span class="pf discord">D</span><span class="st">Discord<small id="pDiscTx">…</small></span><span class="ld" id="pDiscLd"></span></button>
+    <button class="pc" id="pOBS" title="OBS (cenas, áudio e replay pela voz)"><span class="pf obs">🎬</span><span class="st">OBS<small id="pOBSTx">…</small></span><span class="ld" id="pOBSLd"></span></button>
     <span class="sp"></span>
     <button class="g" id="btnGaveta" title="Abrir o chat para moderar à mão" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Moderação manual</span><span class="bdg" id="bdGav" hidden></span></button>
     <button class="g ic" id="btnAjustes" aria-label="Ajustes" title="Ajustes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
@@ -295,36 +308,27 @@ body.emerg #faixa{display:flex}
         <button id="btnLive" type="button">🎙 Ligar Taty ao vivo</button>
         <span id="liveSt" class="liveSt">Desligada</span>
       </div>
-      <div class="row" style="align-items:center;margin:6px 0 0;gap:8px">
-        <label for="liveTema" class="muted" style="white-space:nowrap">🎯 Tema da live:</label>
-        <input id="liveTema" maxlength="300" placeholder="ex.: colheita de soja na fazenda nova · meta 100 follows" style="flex:1 1 240px;width:auto">
-      </div>
-      <div class="row" style="align-items:center;margin:6px 0 0;gap:8px">
-        <label for="liveModelo" class="muted" style="white-space:nowrap">🧠 Modelo de voz:</label>
-        <select id="liveModelo" style="flex:1 1 200px;width:auto"><option value="">Estável · Gemini 2.5 (o de sempre)</option><option value="gemini-4-live">Novo · Gemini 4 Live (teste)</option></select>
-      </div>
-      <div class="row" style="align-items:center;margin:6px 0 0;gap:8px">
-        <label for="liveVoz" class="muted" style="white-space:nowrap">🗣 Voz dela:</label>
-        <select id="liveVoz" style="flex:1 1 200px;width:auto"><option value="">Kore (a de sempre)</option><option>Aoede</option><option>Leda</option><option>Laomedeia</option><option>Sulafat</option><option>Zephyr</option><option>Despina</option><option>Callirrhoe</option><option>Autonoe</option><option>Erinome</option><option>Vindemiatrix</option><option>Achernar</option><option>Gacrux</option><option>Pulcherrima</option></select>
-      </div>
-      <div class="row" style="align-items:center;margin:6px 0 0;gap:14px;flex-wrap:wrap">
-        <span class="muted">🧪 Testes:</span>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="liveBusca" style="width:auto"> Pesquisa do Google embutida</label>
-        <label style="display:none"><input type="checkbox" id="liveEmocao" style="width:auto"> Emoção na voz</label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer" title="O silêncio também é cobrado pelo Google: com isto ligado, só vai áudio quando tem voz"><input type="checkbox" id="liveEconomia" style="width:auto"> 💰 Economia (não mandar silêncio)</label>
-      </div>
-      <div class="row" style="align-items:center;margin:6px 0 0;gap:8px;flex-wrap:wrap">
-        <label for="outraLive" class="muted" style="white-space:nowrap">📺 Outra live:</label>
-        <input id="outraLive" placeholder="link da Twitch (twitch.tv/canal) ou o nome" style="flex:1 1 200px;width:auto">
-        <button id="btnOutra" type="button">Acompanhar chat</button>
-        <button id="btnVer" type="button">👁 Ela assistir uma tela</button>
-        <label for="verComentar" class="muted" style="white-space:nowrap">comentar sozinha:</label>
-        <select id="verComentar" style="width:auto"><option value="0">não (só se eu perguntar)</option><option value="30">a cada 30 s</option><option value="60">a cada 1 min</option><option value="120">a cada 2 min</option><option value="300">a cada 5 min</option></select>
-      </div>
-      <div class="row" id="liveSaidaLin" style="align-items:center;margin:6px 0 0;gap:8px">
-        <label for="liveSaida" class="muted" style="white-space:nowrap">🔊 Voz dela sai em:</label>
-        <select id="liveSaida" style="flex:1 1 200px;width:auto"><option value="">Padrão do sistema</option></select>
-      </div>
+      <div class="gr gr-tema"><label class="gl" for="liveTema">🎯 Tema da live</label><input id="liveTema" maxlength="300" placeholder="ex.: colheita de soja na fazenda nova · meta 100 follows" style="flex:1 1 240px;width:auto"></div>
+      <details class="grp" data-grp="voz" open><summary>🎙 Voz dela</summary>
+        <div class="gr"><label class="gl" for="liveModelo">🧠 Modelo</label><select id="liveModelo" style="flex:1 1 200px;width:auto"><option value="">Estável · Gemini 2.5 (o de sempre)</option><option value="gemini-4-live">Novo · Gemini 4 Live (teste)</option></select></div>
+        <div class="gr"><label class="gl" for="liveVoz">🗣 Voz</label><select id="liveVoz" style="flex:1 1 200px;width:auto"><option value="">Kore (a de sempre)</option><option>Aoede</option><option>Leda</option><option>Laomedeia</option><option>Sulafat</option><option>Zephyr</option><option>Despina</option><option>Callirrhoe</option><option>Autonoe</option><option>Erinome</option><option>Vindemiatrix</option><option>Achernar</option><option>Gacrux</option><option>Pulcherrima</option></select></div>
+        <div class="gr" id="liveSaidaLin"><label class="gl" for="liveSaida">🔊 Sai em</label><select id="liveSaida" style="flex:1 1 200px;width:auto"><option value="">Padrão do sistema</option></select></div>
+      </details>
+      <details class="grp" data-grp="conexoes"><summary>🔌 Conexões <small id="grpObsResumo" class="muted"></small></summary>
+        <div class="gr"><label class="gl">🎬 OBS</label><div class="gc"><input id="obsUrl" placeholder="ws://127.0.0.1:4455" style="flex:1 1 150px;width:auto"><input id="obsSenha" type="password" placeholder="senha do WebSocket do OBS" autocomplete="off" style="flex:1 1 150px;width:auto"><button id="btnObs" type="button">Conectar OBS</button><span id="obsSt" class="muted">desligado</span></div></div>
+      </details>
+      <details class="grp" data-grp="live"><summary>📺 Na live</summary>
+        <div class="gchk"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="avisoAds" style="width:auto"> 📺 Avisar 1 min antes do anúncio da Twitch</label><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="boasVindas" style="width:auto"> 👋 Boas-vindas a quem escreve pela 1ª vez</label><label style="display:flex;align-items:center;gap:6px;cursor:pointer" title="O silêncio também é cobrado pelo Google: com isto ligado, só vai áudio quando tem voz"><input type="checkbox" id="liveEconomia" style="width:auto"> 💰 Economia (não mandar silêncio)</label></div>
+      </details>
+      <details class="grp" data-grp="links"><summary>🔗 Links, outra live e tela</summary>
+        <div class="gr"><label class="gl" for="linkTaty">🔗 Link</label><div class="gc"><input id="linkTaty" placeholder="cole um link (site, notícia, YouTube, Twitch)" style="flex:1 1 200px;width:auto"><button id="btnLink" type="button">Mandar</button></div></div>
+        <div class="gr"><label class="gl" for="outraLive">📺 Outra live</label><div class="gc"><input id="outraLive" placeholder="link da Twitch (twitch.tv/canal) ou o nome" style="flex:1 1 200px;width:auto"><button id="btnOutra" type="button">Acompanhar chat</button></div></div>
+        <div class="gr"><label class="gl">👁 Tela</label><div class="gc"><button id="btnVer" type="button">👁 Ela assistir uma tela</button><label class="muted" for="verComentar" style="white-space:nowrap">comentar sozinha:</label><select id="verComentar" style="width:auto"><option value="0">não (só se eu perguntar)</option><option value="30">a cada 30 s</option><option value="60">a cada 1 min</option><option value="120">a cada 2 min</option><option value="300">a cada 5 min</option></select></div></div>
+      </details>
+      <details class="grp" data-grp="testes"><summary>🧪 Testes</summary>
+        <div class="gr"><label class="gl">🎧 Diagnóstico</label><div class="gc"><button id="btnOuvido" type="button">Ouvir o que ela ouve (10 s)</button><span class="muted">grava 10 s do áudio que vai pro Google e toca de volta</span></div></div>
+        <div class="gchk"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="liveBusca" style="width:auto"> Pesquisa do Google embutida</label><label style="display:none"><input type="checkbox" id="liveEmocao" style="width:auto"> Emoção na voz</label></div>
+      </details>
       <div id="liveNivel" title="Nível do microfone"><i></i></div>
       <div id="liveLog"></div>
     </div>
@@ -681,7 +685,7 @@ label{font-size:11px;letter-spacing:.08em}
 .sw input:checked{background:rgba(16,185,129,.35);border-color:var(--ok)}.sw input:checked::after{background:#fff;box-shadow:0 0 10px rgba(16,185,129,.8)}
 .chk input{border-radius:6px;background:var(--pn3);border-color:var(--ln2)}.chk input:checked{background:var(--cy);border-color:var(--cy)}.chk input:checked::after{color:#06202A}
 details>summary{font:600 13px Inter,sans-serif;letter-spacing:.04em}details>summary::before{color:var(--cy)}
-.pf{border-radius:5px}.pf.discord{background:#5865F2}
+.pf{border-radius:5px}.pf.discord{background:#5865F2}.pf.obs{background:#302e31}
 /* topo */
 header{background:rgba(11,14,20,.82);border-bottom:1px solid var(--ln);box-shadow:none}
 .logo .av{border-radius:10px;clip-path:none;border:1px solid var(--ln2);background-color:#161B27}
@@ -1962,6 +1966,25 @@ if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getI
   busca.addEventListener('change', () => { try { localStorage.setItem('tatyBusca', busca.checked ? '1' : ''); } catch (_) {} aviso(); });
   emo.addEventListener('change', () => { try { localStorage.setItem('tatyEmocao', emo.checked ? '1' : ''); } catch (_) {} aviso(); });
   // outra live (chat) e assistir tela — só na versão de teste
+  // blocos que abrem e fecham: lembra como você deixou
+  document.querySelectorAll('details.grp').forEach((d) => { const k = 'tatyGrp_' + d.dataset.grp; try { const v = localStorage.getItem(k); if (v) d.open = v === '1'; } catch (_) {} d.addEventListener('toggle', () => { try { localStorage.setItem(k, d.open ? '1' : '0'); } catch (_) {} }); });
+  // OBS, anúncio e boas-vindas — guardados só neste PC
+  const obsUrl = $e('obsUrl'), obsSenha = $e('obsSenha'), obsSt = $e('obsSt');
+  try { obsUrl.value = localStorage.getItem('tatyObsUrl') || 'ws://127.0.0.1:4455'; obsSenha.value = localStorage.getItem('tatyObsSenha') || ''; } catch (_) {}
+  // chip do OBS no topo: verde conectado, vermelho com erro, cinza sem configurar; tenta reconectar sozinho a cada 30 s
+  const obsChip = () => { const e = TatyLive.obsEstado(), conf = !!(localStorage.getItem('tatyObsSenha') || localStorage.getItem('tatyObsUrl'));
+    $e('pOBSTx').textContent = e.ok ? 'Conectado' : !conf ? 'Não configurado' : e.erro ? 'Erro' : 'Desconectado';
+    $e('pOBSLd').className = 'ld' + (e.ok ? ' v' : conf ? ' r' : ''); $e('pOBS').title = e.ok ? 'OBS conectado' : (e.erro || 'Clique para conectar o OBS'); const rs = $e('grpObsResumo'); if (rs) rs.textContent = e.ok ? '· OBS conectado' : conf ? '· OBS desconectado' : ''; obsSt.textContent = e.ok ? '✅ conectado' : e.erro ? '❌ ' + e.erro : obsSt.textContent; };
+  $e('pOBS').addEventListener('click', async () => { if (!(localStorage.getItem('tatyObsSenha') || localStorage.getItem('tatyObsUrl'))) { obsUrl.scrollIntoView({ behavior: 'smooth', block: 'center' }); obsSenha.focus(); return; } $e('pOBSTx').textContent = 'Conectando…'; await TatyLive.obsConectar(); obsChip(); });
+  setInterval(obsChip, 2000);
+  setInterval(() => { if (!TatyLive.obsEstado().ok && (localStorage.getItem('tatyObsSenha') || localStorage.getItem('tatyObsUrl')) && !document.hidden) TatyLive.obsConectar().then(obsChip); }, 30000);
+  setTimeout(() => { if (localStorage.getItem('tatyObsSenha') || localStorage.getItem('tatyObsUrl')) TatyLive.obsConectar().then(obsChip); else obsChip(); }, 1500);
+  $e('btnObs').addEventListener('click', async () => { try { localStorage.setItem('tatyObsUrl', obsUrl.value.trim()); localStorage.setItem('tatyObsSenha', obsSenha.value); } catch (_) {} obsSt.textContent = 'conectando…'; const ok = await TatyLive.obsConectar(); obsSt.textContent = ok ? '✅ conectado' : '❌ ' + (TatyLive.obsEstado().erro || 'não conectou'); });
+  for (const [id, k] of [['avisoAds', 'tatyAvisoAds'], ['boasVindas', 'tatyBoasVindas']]) { const c = $e(id); try { c.checked = localStorage.getItem(k) !== '0'; } catch (_) {} c.addEventListener('change', () => { try { localStorage.setItem(k, c.checked ? '1' : '0'); } catch (_) {} if (k === 'tatyBoasVindas' && TatyLive.ativo) TatyLive.boasConectar(); }); }
+  $e('btnOuvido').addEventListener('click', async () => { const b = $e('btnOuvido'); b.disabled = true; b.textContent = '🔴 gravando… fale'; const r = await TatyLive.gravarOuvido(10); b.disabled = false; b.textContent = 'Ouvir o que ela ouve (10 s)'; if (!r.ok) TatyApp.toast(r.erro); });
+  const linkIn = $e('linkTaty');
+  const mandarLink = () => { if (!window.TatyLive) return; const r = TatyLive.mandarLink(linkIn.value); if (!r.ok) { TatyApp.toast(r.erro); return; } linkIn.value = ''; TatyApp.toast('Link enviado. Pergunte: "Thalita, olha esse link que te mandei".'); };
+  $e('btnLink').addEventListener('click', mandarLink); linkIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') mandarLink(); });
   const outIn = $e('outraLive'), outBt = $e('btnOutra'), verBt = $e('btnVer'), verCom = $e('verComentar');
   try { verCom.value = localStorage.getItem('tatyComentar') || '60'; } catch (_) {}
   verCom.addEventListener('change', () => { try { localStorage.setItem('tatyComentar', verCom.value); } catch (_) {} });
@@ -1977,6 +2000,6 @@ if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getI
 document.getElementById('btnVts').onclick = () => TatyVTS.ligar();
 document.getElementById('btnVtsSair').onclick = () => TatyVTS.desligar();
 </script>
-<script src="live/taty-live.js?v=20261221"></script>
+<script src="live/taty-live.js?v=20261222"></script>
 </body>
 </html>

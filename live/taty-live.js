@@ -71,6 +71,152 @@
   };
   L.outraCanal = () => OUTRA.canal; L.outraMsgs = () => OUTRA.msgs.slice();
 
+  // ===== LINK PRA ELA VER (site, notícia, vídeo do YouTube, canal da Twitch) — só abre quando o streamer pede (economia) =====
+  let ultimoLink = '';
+  const FERR_LINK = { functionDeclarations: [{ name: 'read_link', description: 'Abre e lê um link que o streamer mandou (site, notícia, vídeo do YouTube ou canal da Twitch) e devolve um resumo curto. Use só quando ele pedir pra você ver/comentar o link. Sem url, usa o último link que ele mandou no painel. Para vídeo do YouTube, primeiro chame sem watch (vem só título e canal, de graça); use watch=true só se ele quiser saber do que o vídeo fala.', parameters: { type: 'OBJECT', properties: { url: { type: 'STRING', description: 'O link (opcional: sem ele usa o último que o streamer mandou; também pode ser um link que apareceu no chat).' }, question: { type: 'STRING', description: 'O que o streamer quer saber sobre o link (opcional).' }, watch: { type: 'BOOLEAN', description: 'Só para YouTube: assistir o vídeo pra saber do que ele fala (gasta um pouco mais).' } } } }] };
+  L.mandarLink = (texto) => {
+    const m = String(texto || '').match(/https?:\/\/[^\s<>"']+/i);
+    if (!m) return { ok: false, erro: 'Cole um link que comece com http:// ou https://' };
+    ultimoLink = m[0];
+    log('sistema', '🔗 link pra Thalita: ' + ultimoLink, true);
+    if (ws && ws.readyState === 1 && pronto) ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[LINK — não responda agora] O streamer mandou este link: ' + ultimoLink + '. Quando ele pedir pra você ver ou comentar, use read_link.' }] }], turnComplete: false } }));
+    return { ok: true, link: ultimoLink };
+  };
+  L.ultimoLink = () => ultimoLink;
+
+  // ===== OBS PELA VOZ (obs-websocket 5, no PC; não gasta crédito) =====
+  const OBS = { ws: null, ok: false, pend: new Map(), n: 0, erro: '' };
+  const obsCfg = () => ({ url: ler('tatyObsUrl') || 'ws://127.0.0.1:4455', senha: ler('tatyObsSenha') });
+  async function sha256b64(t) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return btoa(String.fromCharCode(...new Uint8Array(h))); }
+  L.obsConectar = () => new Promise((res) => {
+    try { OBS.ws && OBS.ws.close(); } catch (_) {}
+    OBS.ok = false; OBS.erro = '';
+    const c = obsCfg(); let w; try { w = new WebSocket(c.url, 'obswebsocket.json'); } catch (_) { OBS.erro = 'Endereço do OBS inválido.'; return res(false); }
+    OBS.ws = w; const t = setTimeout(() => { OBS.erro = OBS.erro || 'O OBS não respondeu. Confira se ele está aberto e com o WebSocket ligado (Ferramentas → Configurações do servidor WebSocket).'; try { w.close(); } catch (_) {} res(false); }, 6000);
+    w.onmessage = async (e) => {
+      let m; try { m = JSON.parse(e.data); } catch (_) { return; }
+      if (m.op === 0) { const d = { rpcVersion: 1, eventSubscriptions: 0 }; const au = m.d && m.d.authentication; if (au) { if (!c.senha) { OBS.erro = 'O OBS pede senha: coloque a senha do WebSocket no painel.'; } d.authentication = await sha256b64((await sha256b64(c.senha + au.salt)) + au.challenge); } w.send(JSON.stringify({ op: 1, d })); }
+      else if (m.op === 2) { OBS.ok = true; clearTimeout(t); log('sistema', '🎬 OBS conectado', true); res(true); setTimeout(obsNomesPraEla, 500); }
+      else if (m.op === 7) { const p = OBS.pend.get(m.d.requestId); if (p) { OBS.pend.delete(m.d.requestId); p(m.d); } }
+    };
+    w.onclose = (e) => { if (OBS.ws !== w) return; if (!OBS.ok && e.code === 4009) OBS.erro = 'Senha do OBS errada.'; OBS.ok = false; clearTimeout(t); res(false); };
+    w.onerror = () => {};
+  });
+  L.obsEstado = () => ({ ok: OBS.ok, erro: OBS.erro });
+  // conta pra ela os nomes das cenas e fontes de áudio do OBS: assim ela entende "som de pad" = Soundpad, "live pix" = LivePix
+  async function obsNomesPraEla() {
+    if (!OBS.ok || !ws || ws.readyState !== 1 || !pronto) return;
+    const c = await obsPedir('GetSceneList'), f = await obsPedir('GetInputList');
+    const cenas = ((c && c.responseData && c.responseData.scenes) || []).map((x) => x.sceneName).reverse(), fontes = ((f && f.responseData && f.responseData.inputs) || []).map((x) => x.inputName);
+    if (!cenas.length && !fontes.length) return;
+    OBS.nomes = { cenas, fontes };
+    ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[OBS — só para você saber, não responda] Nomes exatos no OBS do streamer. Cenas: ' + cenas.join(', ') + '. Fontes (áudio e outras): ' + fontes.join(', ') + '. Quando ele pedir pra trocar cena ou mutar algo, use obs_control com o nome EXATO desta lista que mais parece com o que ele falou (ex.: "som de pad" = Soundpad).' }] }], turnComplete: false } }));
+    log('sistema', '🎬 contei pra ela os nomes do OBS (' + cenas.length + ' cenas, ' + fontes.length + ' fontes)', true);
+  }
+  L.obsNomesPraEla = obsNomesPraEla;
+  function obsPedir(tipo, dados) { return new Promise((res) => { if (!OBS.ok || !OBS.ws || OBS.ws.readyState !== 1) return res(null); const id = 'r' + (++OBS.n); OBS.pend.set(id, res); OBS.ws.send(JSON.stringify({ op: 6, d: { requestType: tipo, requestId: id, requestData: dados || {} } })); setTimeout(() => { if (OBS.pend.has(id)) { OBS.pend.delete(id); res(null); } }, 5000); }); }
+  const nrm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // acha o nome mais parecido (o Google escreve "som de pad" pra "Soundpad", "musica off" pra "Música OFF"...)
+  const VAZIAS = /\b(o|a|os|as|do|da|dos|das|de|fonte|audio|som|cena|a cena|pra|para)\b/g;
+  const juntar = (t) => nrm(t).replace(/ /g, '');
+  function parecido(a, b) {   // 0..1: pares de letras em comum (Dice) + bônus se um contém o outro
+    a = juntar(a); b = juntar(b); if (!a || !b) return 0; if (a === b) return 1;
+    const pares = (t) => { const m = new Map(); for (let i = 0; i < t.length - 1; i++) { const k = t.slice(i, i + 2); m.set(k, (m.get(k) || 0) + 1); } return m; };
+    const pa = pares(a), pb = pares(b); let comum = 0; for (const [k, n] of pa) comum += Math.min(n, pb.get(k) || 0);
+    const dice = (2 * comum) / Math.max(1, a.length - 1 + b.length - 1);
+    return Math.min(1, dice + ((a.includes(b) || b.includes(a)) && Math.min(a.length, b.length) >= 3 ? 0.25 : 0));
+  }
+  function melhorNome(lista, pedido) {
+    const p = nrm(pedido); if (!p) return '';
+    const exato = lista.find((x) => nrm(x) === p) || lista.find((x) => nrm(x).includes(p) && p.length >= 3); if (exato) return exato;
+    const limpo = p.replace(VAZIAS, ' ').replace(/\s+/g, ' ').trim() || p;
+    let melhor = '', nota = 0;
+    for (const x of lista) { const n = Math.max(parecido(x, p), parecido(x, limpo), parecido(nrm(x).replace(VAZIAS, ' '), limpo)); if (n > nota) { nota = n; melhor = x; } }
+    return nota >= 0.5 ? melhor : '';
+  }
+  L.melhorNome = melhorNome;   // usado pelos testes
+  async function obsAcao(a) {
+    if (!OBS.ok) { await L.obsConectar(); if (!OBS.ok) return { ok: false, error: OBS.erro || 'OBS não conectado. Conecte no painel (🎬 OBS).' }; }
+    const acao = String(a.action || ''), nome = String(a.name || '');
+    const resp = (r, extra) => r && r.requestStatus && r.requestStatus.result ? { ok: true, ...extra } : { ok: false, error: (r && r.requestStatus && r.requestStatus.comment) || 'O OBS não aceitou.' };
+    if (acao === 'scenes' || acao === 'switch_scene') {
+      const r = await obsPedir('GetSceneList'); const cenas = ((r && r.responseData && r.responseData.scenes) || []).map((x) => x.sceneName).reverse();
+      if (acao === 'scenes') return { ok: true, cenas, atual: r && r.responseData && r.responseData.currentProgramSceneName };
+      const alvo = melhorNome(cenas, nome); if (!alvo) return { ok: false, error: 'Não achei essa cena. Cenas: ' + cenas.join(', ') };
+      return resp(await obsPedir('SetCurrentProgramScene', { sceneName: alvo }), { cena: alvo });
+    }
+    if (['mute', 'unmute', 'toggle_mute', 'audio'].includes(acao)) {
+      const r = await obsPedir('GetInputList'); const fontes = ((r && r.responseData && r.responseData.inputs) || []).map((x) => x.inputName);
+      if (acao === 'audio') return { ok: true, fontes };
+      const sp = await obsPedir('GetSpecialInputs'); const esp = (sp && sp.responseData) || {};
+      const pn = nrm(nome), apelido = /\b(mic|microfone|minha voz)\b/.test(pn) ? esp.mic1 : /^(o )?(som )?(do )?(jogo|game|desktop|pc|computador)$/.test(pn) || pn === 'som' ? esp.desktop1 : '';
+      const alvo = (apelido && fontes.includes(apelido) && apelido) || melhorNome(fontes, nome); if (!alvo) return { ok: false, error: 'Não achei essa fonte de áudio. Fontes: ' + fontes.join(', ') };
+      if (acao === 'toggle_mute') return resp(await obsPedir('ToggleInputMute', { inputName: alvo }), { fonte: alvo });
+      return resp(await obsPedir('SetInputMute', { inputName: alvo, inputMuted: acao === 'mute' }), { fonte: alvo, mudo: acao === 'mute' });
+    }
+    if (acao === 'save_replay') return resp(await obsPedir('SaveReplayBuffer'), { replay: 'salvo' });
+    if (acao === 'start_recording') return resp(await obsPedir('StartRecord'), { gravando: true });
+    if (acao === 'stop_recording') return resp(await obsPedir('StopRecord'), { gravando: false });
+    return { ok: false, error: 'Ação desconhecida.' };
+  }
+  const FERR_OBS = { name: 'obs_control', description: 'Controla o OBS do streamer (só quando ELE pedir): trocar de cena, mutar/desmutar áudio (jogo, microfone ou fonte pelo nome), salvar replay, gravar. Use action=scenes ou audio pra ver os nomes.', parameters: { type: 'OBJECT', properties: { action: { type: 'STRING', enum: ['scenes', 'switch_scene', 'audio', 'mute', 'unmute', 'toggle_mute', 'save_replay', 'start_recording', 'stop_recording'] }, name: { type: 'STRING', description: 'Nome da cena ou da fonte de áudio (pode ser aproximado; "jogo"/"desktop" e "mic" também valem).' } }, required: ['action'] } };
+
+  // ===== LEMBRETES PELA VOZ (no navegador; não gasta crédito até a hora de falar) =====
+  const LEMB = { lista: [], n: 0 };
+  function lembreteDisparar(l) {
+    // a mensagem do chat foi pedida pelo streamer quando criou o lembrete: vai mesmo com ele calado (antes o filtro "só quando o streamer pedir" barrava)
+    if (l.chat) escreverNoChat('ambas', l.chat, true).then((r) => log('sistema', '⏰ lembrete no chat: ' + (r && r.ok ? 'enviado ✓' : 'não foi ✗ ' + JSON.stringify((r && (r.resultado || r.error)) || '')), true)).catch(() => {});
+    if (l.texto && L.ativo) aoEvento({ tipo: 'lembrete', em: Date.now(), prioridade: 2, rotulo: '⏰ lembrete: ' + l.texto, texto: '[EVENTO LEMBRETE] Lembre o streamer agora, em uma frase curta e natural: ' + l.texto + '.' + (l.chat ? ' A mensagem do chat desse lembrete JÁ FOI ENVIADA automaticamente: NÃO chame send_chat_message pra ela.' : '') + ' Não continue o assunto anterior.' });
+    if (l.repetir) l.quando = Date.now() + l.min * 60000; else LEMB.lista = LEMB.lista.filter((x) => x !== l);
+  }
+  setInterval(() => { const ag = Date.now(); for (const l of LEMB.lista.slice()) if (ag >= l.quando) lembreteDisparar(l); }, 5000);
+  L.lembretes = () => LEMB.lista.map((l) => ({ id: l.id, texto: l.texto, chat: l.chat, em_min: Math.max(0, Math.round((l.quando - Date.now()) / 60000)), repetir: l.repetir }));
+  L.lembreteAgora = (id) => { const l = LEMB.lista.find((x) => x.id === id); if (l) l.quando = 0; };   // usado pelos testes
+  const FERR_LEMB = [
+    { name: 'set_reminder', description: 'Cria um lembrete pro streamer (só quando ele pedir): daqui a X minutos você fala o lembrete; pode repetir e/ou mandar uma mensagem no chat (ex.: divulgar o Discord a cada 20 min).', parameters: { type: 'OBJECT', properties: { minutes: { type: 'INTEGER', description: 'Daqui a quantos minutos (1 a 240).' }, text: { type: 'STRING', description: 'O que lembrar em voz (pode ficar vazio se for só mensagem no chat).' }, repeat: { type: 'BOOLEAN', description: 'Repetir a cada X minutos.' }, chat_message: { type: 'STRING', description: 'Mensagem pra mandar no chat na hora (opcional). Sem links: para divulgar algo use o comando do canal (ex.: !discord).' } }, required: ['minutes'] } },
+    { name: 'list_reminders', description: 'Lista os lembretes ativos.', parameters: { type: 'OBJECT', properties: {} } },
+    { name: 'cancel_reminders', description: 'Cancela um lembrete (pelo id) ou todos (id="todos").', parameters: { type: 'OBJECT', properties: { id: { type: 'STRING' } }, required: ['id'] } },
+  ];
+  const FERR_TITULO = { name: 'update_stream_info', description: 'Troca o título e/ou o jogo (categoria) da live na Twitch. Só quando o streamer pedir claramente; antes, repita em voz o que vai trocar.', parameters: { type: 'OBJECT', properties: { title: { type: 'STRING' }, game: { type: 'STRING' } } } };
+  const FERR_EXTRA = { functionDeclarations: [FERR_OBS, ...FERR_LEMB, FERR_TITULO] };
+
+  // ===== AVISO DE ANÚNCIO DA TWITCH (1 min antes) =====
+  const ADS = { prox: 0, avisado: 0, falhou: 0 };
+  async function conferirAnuncio() {
+    if (!L.ativo || ler('tatyAvisoAds') === '0' || Date.now() - ADS.falhou < 30 * 60000) return;
+    const j = await api({ acao: 'anuncio' }).catch(() => null);
+    if (!j || !j.ok) { ADS.falhou = Date.now(); if (j && j.reconectar) log('sistema', '📺 aviso de anúncio: ' + j.erro, true); return; }
+    ADS.prox = j.proximo ? new Date(j.proximo).getTime() : 0; ADS.duracao = j.duracao;
+  }
+  setInterval(() => {
+    const ag = Date.now();
+    if (L.ativo && ag - (ADS.ultimaConsulta || 0) > 120000) { ADS.ultimaConsulta = ag; conferirAnuncio(); }
+    if (L.ativo && ADS.prox && ADS.prox - ag < 65000 && ADS.prox - ag > 0 && ADS.avisado !== ADS.prox) {
+      ADS.avisado = ADS.prox;
+      aoEvento({ tipo: 'anuncio', em: ag, prioridade: 1, rotulo: '📺 anúncio da Twitch em 1 minuto', texto: '[EVENTO ANUNCIO] Daqui a 1 minuto entra o intervalo comercial da Twitch' + (ADS.duracao ? ' (' + ADS.duracao + ' segundos)' : '') + '. Avise o streamer e o chat agora, em uma frase curta e divertida (tipo: hora de pegar uma água). Não continue o assunto anterior.' });
+    }
+  }, 5000);
+  L.anuncioEm = (ms) => { ADS.prox = Date.now() + ms; ADS.ultimaConsulta = Date.now(); };   // usado pelos testes
+
+  // ===== BOAS-VINDAS a quem manda a PRIMEIRA mensagem no chat da Twitch (leitura sem conta) =====
+  const BOAS = { ws: null, canal: '', vistos: new Set() };
+  function boasConectar() {
+    try { BOAS.ws && BOAS.ws.close(); } catch (_) {}
+    BOAS.ws = null; const canal = (ler('tatyCanalTwitch') || 'simulagamer').toLowerCase();
+    if (ler('tatyBoasVindas') === '0' || !L.ativo) return;
+    const w = new WebSocket('wss://irc-ws.chat.twitch.tv:443'); BOAS.ws = w; BOAS.canal = canal;
+    w.onopen = () => { w.send('CAP REQ :twitch.tv/tags'); w.send('PASS SCHMOOPIIE'); w.send('NICK justinfan' + (10000 + Math.floor(Math.random() * 80000))); w.send('JOIN #' + canal); };
+    w.onmessage = (e) => { for (const ln of String(e.data).split('\r\n')) {
+      if (ln.startsWith('PING')) { w.send('PONG :tmi.twitch.tv'); continue; }
+      const m = ln.match(/^@(\S+) :([^!]+)!\S+ PRIVMSG #\S+ :(.*)$/); if (!m || !/(?:^|;)first-msg=1(?:;|$)/.test(m[1])) continue;
+      const nome = (m[1].match(/(?:^|;)display-name=([^;]*)/) || [])[1] || m[2];
+      if (BOAS.vistos.has(nome)) continue; BOAS.vistos.add(nome);
+      aoEvento({ tipo: 'primeira_mensagem', em: Date.now(), prioridade: 2, rotulo: '👋 primeira mensagem de ' + nome, texto: '[EVENTO PRIMEIRA_MENSAGEM] ' + nome + ' mandou a PRIMEIRA mensagem no chat da Twitch: "' + m[3].slice(0, 140) + '". Dê boas-vindas curtas e calorosas chamando pelo nome. Não continue o assunto anterior.' });
+    } };
+    w.onclose = () => { if (BOAS.ws === w && L.ativo) setTimeout(() => { if (BOAS.ws === w) boasConectar(); }, 5000); };
+  }
+  L.boasConectar = boasConectar;
+
   // ===== ASSISTIR UMA TELA (o streamer compartilha uma janela/aba; vai 1 imagem por segundo) =====
   const VER = { stream: null, video: null, canvas: null, timer: 0, enviadas: 0, desde: 0, ultimoComent: 0, comentarios: 0 };
   // comentar sozinha: de tempos em tempos (escolhido no painel) ela olha a tela e comenta SE tiver algo legal; se não, fica quieta
@@ -134,7 +280,7 @@
   const filaEventos = [];   // doações, bits, subs, raids… (prioridade sobre o chat)
   let ultimoEventoFalado = 0, ultimoContexto = 0, ultimoContextoTexto = '', ultimoContextoEnviado = 0;
   const filaChat = [], porAutor = new Map(), espontAutor = new Map(), espontPlat = {}, ultimoChatPlat = {};
-  let ultimoEnvioChat = 0;
+  let ultimoEnvioChat = 0, ultimoTextoChat = "";
   const CHAMAR = `
 
 MODO "SÓ QUANDO CHAMAR" (agora)
@@ -151,14 +297,17 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 - Tenha opinião e escolha um lado quando perguntarem. Provocação na esportiva: rebata com ironia leve e classe, sem pedir desculpa à toa e sem ofender ninguém.
 - TOM AUTOMÁTICO: perceba pelo tom da voz e pelo assunto e troque de jeito sozinha, sem anunciar. Zoeira → brincalhona e rápida. Provocação ou besteira óbvia → sarcástica e afiada (nunca cruel). Ele irritado, frustrado ou assunto sério → séria, calma e direta, sem piada. Animado ou comemorando → acompanhe a empolgação. Se ele pedir um jeito pela voz ("fica sarcástica", "fala sério"), mantenha esse jeito até ele pedir outro.
 - GRINGO NO CHAT: se alguém escrever no chat em outro idioma, a resposta ESCRITA (send_chat_message) vai no idioma da pessoa; na voz continue em português e conte pro streamer o que a pessoa disse. Se o streamer pedir pra traduzir ou responder alguém em outra língua, faça.
-- CHAT E COMANDOS: você SEMPRE consegue ler o chat (read_live_chat). Quando o streamer pedir pra escrever no chat, dar um aviso ou disparar um comando (ex.: !discord, !so fulano, !desafio, !resumo), chame send_chat_message com o texto exato (o comando começa com !). Só diga que mandou DEPOIS que a ferramenta responder que foi enviado; se ela recusar, diga o motivo em poucas palavras. Nunca finja que mandou.`;
+- CHAT E COMANDOS: você SEMPRE consegue ler o chat (read_live_chat). Quando o streamer pedir pra escrever no chat, dar um aviso ou disparar um comando (ex.: !discord, !so fulano, !desafio, !resumo), chame send_chat_message com o texto exato (o comando começa com !). Só diga que mandou DEPOIS que a ferramenta responder que foi enviado; se ela recusar, diga o motivo em poucas palavras. Nunca finja que mandou.
+- AÇÕES = RESPOSTA CURTA: ao mutar/desmutar, trocar cena, mandar no chat, marcar ou cancelar lembrete e trocar título/jogo, depois que a ferramenta confirmar responda só "Feito", "Pronto" ou "Ok" (no máximo 3 palavras), sem repetir o que fez. Se falhar, diga o motivo em uma frase curta.
+- ENTENDER DIREITO: se não entendeu o pedido, pergunte curto ("repete o nome da fonte?") em vez de chutar. Não fique comentando a qualidade do áudio.
+- FERRAMENTAS: use os nomes exatos de cenas e fontes que você recebeu. Se uma ferramenta der erro, diga o motivo em poucas palavras e tente no máximo mais uma vez; não invente que funcionou.`;
   const canceladas = new Set();
 
   // ---------- MODO "SÓ QUANDO CHAMAR" (trava real, antes do Gemini) ----------
   // Ligado: o áudio do microfone NÃO vai pro Gemini. O reconhecimento de voz do Chrome escuta aqui no PC;
   // só quando a frase tem o nome da Taty o áudio daquela frase é enviado. Frase sem o nome é descartada aqui.
   const NOMES = ['taty', 'tati', 'tathy', 'tatie', 'tatty', 'tatti', 'tate', 'tathi', 'tadi', 'tatiana', 'tarte', 'tache', 'tatche', 'tachi', 'tatchi', 'tady', 'thati', 'thaty',
-    'thalita', 'talita', 'thalyta', 'talyta', 'tallita', 'thalitta', 'talitta', 'thalitah', 'talitha', 'talete', 'talite', 'thalete', 'thalite'];   // nome novo: Thalita (Taty virou apelido)
+    'thalita', 'talita', 'thalyta', 'talyta', 'tallita', 'thalitta', 'talitta', 'thalitah', 'talitha', 'talete', 'talite', 'thalete', 'thalite', 'tale', 'thale', 'tali', 'thali', 'talitá'];   // nome novo: Thalita (Taty virou apelido)
   const normaliza = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   function idxNome(texto) {
     const e = A.est() || {}, extra = String(e.palavras || '').split(',').map(normaliza).filter(Boolean);
@@ -194,6 +343,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   const limparCtrl = (t) => String(t || '').replace(/<\s*ctrl\s*\d+\s*>/gi, '').replace(/<\/?(?:ctrl|eos|bos|pad)[^>]*>/gi, '');                         // o Google aceita ela decidir ficar quieta? (se recusar, volta pro jeito antigo)
   let turnoMudo = false;                       // ela tentou responder sem ser chamada: essa resposta não sai
   let naoRenovar = false;   // "era só isso" / "só volta quando eu chamar": a despedida dela não reabre a conversa
+  let falouNoTurno = false;   // a voz dela saiu neste turno?
   let conversaAte = 0;                         // depois que ela responde (ou que chamam ela), 30 s em que não precisa repetir o nome
   const CONVERSA_MS = 60000;   // 1 minuto de conversa sem precisar repetir o nome
   const LIMIAR = 0.012, FIM_MS = 900;          // volume que conta como voz e silêncio que fecha a frase
@@ -224,7 +374,24 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     }
   }
   L.economiaInfo = () => ({ enviados: ECON.enviados, poupados: ECON.poupados, enviando: ECON.enviando, maxRms: ECON.maxRms, piso: ECON.mins.length ? Math.min(...ECON.mins) : 0 });
-  function enviarBloco(pcm) { ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(pcm), mimeType: 'audio/pcm;rate=16000' } } })); }
+  function enviarBloco(pcm) { if (GRAV.ate) gravarBloco(pcm); ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(pcm), mimeType: 'audio/pcm;rate=16000' } } })); }
+  // 🎧 OUVIR O QUE ELA OUVE: grava 10 s exatamente do áudio que vai pro Google e toca de volta (diagnóstico)
+  const GRAV = { ate: 0, partes: [] };
+  function gravarBloco(pcm) { if (Date.now() > GRAV.ate) return; GRAV.partes.push(new Int16Array(pcm instanceof ArrayBuffer ? pcm : pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength))); }
+  L.gravarOuvido = (seg = 10) => new Promise((res) => {
+    if (!L.ativo) { res({ ok: false, erro: 'Ligue a Taty ao vivo primeiro.' }); return; }
+    GRAV.partes = []; GRAV.ate = Date.now() + seg * 1000;
+    log('sistema', '🎧 gravando ' + seg + ' s do que ela ouve… fale normal', true);
+    setTimeout(async () => {
+      GRAV.ate = 0; const n = GRAV.partes.reduce((t, p) => t + p.length, 0);
+      if (!n) { log('sistema', '🎧 nada foi mandado nesses ' + seg + ' s (com a economia, silêncio não vai)', true); res({ ok: true, amostras: 0 }); return; }
+      const ctx = new (window.AudioContext || window.webkitAudioContext)(), buf = ctx.createBuffer(1, n, 16000), ch = buf.getChannelData(0); let i = 0, pico = 0;
+      for (const p of GRAV.partes) for (const v of p) { ch[i++] = v / 32768; pico = Math.max(pico, Math.abs(v / 32768)); }
+      log('sistema', '🎧 tocando o que ela ouviu (' + (n / 16000).toFixed(1) + ' s, volume máximo ' + Math.round(pico * 100) + '%)', true);
+      const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start(); src.onended = () => ctx.close();
+      res({ ok: true, amostras: n, pico });
+    }, seg * 1000 + 200);
+  });
   function abrirPorta(texto) {
     if (!pronto || bloqueio || !ws || ws.readyState !== 1 || porta) return;
     const agora = Date.now();
@@ -411,6 +578,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   L.paradaHa = (ms) => { ultimaAtividade = Date.now() - ms; };   // usado pelos testes
   function conferirParada(agora) {
     if (!L.ativo || PONTE.naCall || VER.stream || agora - ultimaAtividade < PARADA_MS) return;
+    if (LEMB.lista.some((l) => l.texto)) return;   // tem lembrete de voz marcado: ela não pode desligar antes da hora
     log('sistema', '💤 desliguei sozinha: 15 minutos sem ninguém falar comigo (economia). É só ligar de novo.', true);
     A.toast('A Taty desligou sozinha depois de 15 minutos parada (economia).'); desligar();
   }
@@ -452,7 +620,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     novoAtivo = ''; testesOff = false;
     let escolhido = ''; try { escolhido = localStorage.getItem('tatyModelo') || ''; } catch (_) {}
     if (L.MODELOS_NOVOS.includes(escolhido)) { setup.modelos = [escolhido, ...setup.modelos]; novoAtivo = escolhido; }
-    L.ativo = true; botao(); manterTela();
+    L.ativo = true; botao(); manterTela(); setTimeout(boasConectar, 1500); if (ler('tatyObsSenha') || ler('tatyObsUrl')) L.obsConectar();
     if (A.ouvindo()) A.pararRec();   // a escuta antiga sai de cena
     cursor = A.ultimoChat();
     ultimoFeed = 0;
@@ -472,7 +640,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         model: 'models/' + modelo,
         generationConfig: { responseModalities: ['AUDIO'], ...(semPensar ? { thinkingConfig: { thinkingBudget: 0 } } : {}), speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: teste().voz || setup.voz } } } },
         systemInstruction: { parts: [{ text: IDIOMA + NOME + setup.sistema + JEITO + (pelaVoz ? CHAMAR : '') + (temaLive() ? '\n\nTEMA DA LIVE DE HOJE (o streamer escreveu): ' + temaLive() : '') }], role: 'user' },
-        tools: [...setup.ferramentas, ...(teste().busca ? [{ googleSearch: {} }] : []), ...(teste().outra ? [FERR_OUTRA] : [])],
+        tools: [...setup.ferramentas, FERR_LINK, FERR_EXTRA, ...(teste().busca ? [{ googleSearch: {} }] : []), ...(teste().outra ? [FERR_OUTRA] : [])],
         inputAudioTranscription: idiomaFixo ? { languageCodes: ['pt-BR'] } : {}, outputAudioTranscription: {},
         contextWindowCompression: memoriaCurta ? { triggerTokens: 40000, slidingWindow: { targetTokens: 20000 } } : { slidingWindow: {} },   // economia: não carrega o papo de horas atrás em cada resposta
         sessionResumption: handle ? { handle } : {},
@@ -519,7 +687,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (/proactiv/i.test(e.reason || '') && proativo) { proativo = false; reconectar(0); return; }
       if (!eraPronto && emocao && /affective|unknown name|invalid json payload/i.test(e.reason || '')) { emocao = false; console.warn('[Taty ao vivo] voz com emoção recusada, seguindo sem'); reconectar(0); return; }
       if (!eraPronto && semPensar && /think/i.test(e.reason || '')) { semPensar = false; console.warn('[Taty ao vivo] modo sem pensar recusado, seguindo com o padrão'); reconectar(0); return; }
-      if (!eraPronto && idiomaFixo && /language|transcription/i.test(e.reason || '')) { idiomaFixo = false; console.warn('[Taty ao vivo] idioma fixo recusado, seguindo sem ele'); reconectar(0); return; }
+      if (!eraPronto && idiomaFixo && /language|transcription/i.test(e.reason || '')) { idiomaFixo = false; console.warn('[Taty ao vivo] idioma fixo recusado, seguindo sem ele'); log('sistema', '⚠ o Google recusou fixar o idioma em português: ela vai ouvir em modo automático (' + String(e.reason || '').slice(0, 80) + ')', true); reconectar(0); return; }
       if (!eraPronto && vadAjustado && /sensitiv|silence|prefix|activity|realtime_?input/i.test(e.reason || '')) { vadAjustado = false; console.warn('[Taty ao vivo] ajuste de fim de fala recusado, seguindo com o padrão'); reconectar(0); return; }   // sem esse recurso: volta pro jeito antigo (reconhecedor do Chrome)
       if (!eraPronto && /model|not found|not supported|unsupported/i.test(e.reason || '') && modeloIdx + 1 < setup.modelos.length) { modeloIdx++; reconectar(0); return; }
       reconectar(eraPronto ? 300 : 1500, e.reason);
@@ -540,8 +708,9 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 
   function receber(m, conexao, anterior) {
     if (m.setupComplete) {
+      if (!pronto) log('sistema', '🔧 conectada · modelo ' + String((setup.modelos || [])[modeloIdx] || '?').replace(/^models\//, '') + ' · idioma: ' + (idiomaFixo ? 'português fixo' : 'AUTOMÁTICO') + ' · economia: ' + (economia() ? 'ligada' : 'desligada') + ' · conta ' + (contaInfo.conta || '?'), true);
       if (novoAtivo && modeloIdx === 0 && !pronto && !L.avisouNovo) { L.avisouNovo = true; A.toast('Taty conectada no modelo novo (' + novoAtivo + ').'); }
-      setTimeout(() => { avisarVer(); if (OUTRA.canal && ws && ws.readyState === 1) ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[AVISO — não responda agora] O streamer pediu para você acompanhar a live de ' + OUTRA.canal + ' na Twitch. Quando ele perguntar do chat de lá, use read_other_live_chat.' }] }], turnComplete: false } })); }, 1500);
+      setTimeout(() => { avisarVer(); obsNomesPraEla(); if (OUTRA.canal && ws && ws.readyState === 1) ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[AVISO — não responda agora] O streamer pediu para você acompanhar a live de ' + OUTRA.canal + ' na Twitch. Quando ele perguntar do chat de lá, use read_other_live_chat.' }] }], turnComplete: false } })); }, 1500);
       pronto = true; tentativas = 0; renovando = false; caiuSozinha = false; if (!sessaoDesde) sessaoDesde = Date.now(); ultimoContexto = Date.now() - 235000; ultimoContextoTexto = '';   // manda o contexto da live uns segundos depois de conectar
       if (anterior && anterior !== conexao) try { anterior.close(); } catch (_) {}
       status(modoChamar ? 'Ao vivo · só quando chamar "Taty"' + (pelaVoz ? ' (ela ouve e reconhece o nome)' : '') : 'Ao vivo · te escutando', 'ok');
@@ -561,6 +730,8 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
             if (tocando && Date.now() - ultimoMicAlto > 1500) log('sistema', '🔇 ouvi "Taty" enquanto ela falava, mas seu microfone estava baixo: era a voz dela vazando (ignorado)', true);
             else { nomeValido = true; naoRenovar = false; conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); if (!vigia) vigiar(); }   // chamou "Taty": abre a conversa
           }
+          // "só me responde quando eu chamar" / "tchau" dito na conversa: ela responde ESTA vez e depois fecha a conversa (volta a exigir o nome)
+          if (pelaVoz && !naoRenovar && pedidoEscuta(turnoOuvi) === true) { naoRenovar = true; log('sistema', '🤐 entendi: daqui pra frente só respondo quando chamarem meu nome', true); pedirSoChamar(); }
         }
       }
       // jeito novo do só quando chamar: se ela for responder sem ter sido chamada (e fora da conversa), essa resposta não sai
@@ -572,6 +743,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         if (!d || !d.data || !/^audio\//.test(d.mimeType || '')) continue;
         if (bloqueio || turnoMudo) continue;                      // PARAR TUDO / Silenciar / não era com ela: a voz não sai
         if (vigia) respondeu();
+        falouNoTurno = true;
         const buf = deB64(d.data);
         falaAte = Math.max(Date.now(), falaAte) + (buf.byteLength / 2 / 24000) * 1000;
         if (PONTE.naCall) ponteVoz(buf);                         // a voz vai pra call do Discord
@@ -593,7 +765,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (sc.turnComplete) turnoMudo = false;
       if (sc.turnComplete && !modoChamar && turnoOuvi.trim() && pedidoEscuta(turnoOuvi) === true) { encerrarConversa(ehFim(turnoOuvi) ? 'fim de papo' : 'só quando chamar'); pedirSoChamar(); }   // "era só isso" na conversa livre: volta pro só quando chamar
       if (sc.turnComplete) ponteMandar({ t: 'fim' });
-      if (sc.turnComplete) { fecharTurno(true); if (naoRenovar) { conversaAte = 0; naoRenovar = false; } else conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); }
+      if (sc.turnComplete) { fecharTurno(true); if (naoRenovar) { conversaAte = 0; naoRenovar = false; } else if (falouNoTurno) conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); falouNoTurno = false; }   // só reabre a conversa se ela FALOU (turno ignorado não reabre)
     }
     if (m.toolCall && m.toolCall.functionCalls) { if (vigia) respondeu(); ferramentas(m.toolCall.functionCalls); }
     if (m.toolCallCancellation) for (const id of m.toolCallCancellation.ids || []) canceladas.add(id);
@@ -630,6 +802,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       const a = c.args || {};
       let r;
       try { r = await executar(c.name, a); } catch (e) { r = { ok: false, error: e.message || 'erro' }; }
+      if (!['read_live_chat', 'get_current_time', 'trigger_avatar_expression'].includes(c.name)) log('sistema', '🛠 ' + c.name + ' ' + JSON.stringify(a).slice(0, 120) + (r && r.ok === false ? ' → ✗ ' + String(r.error || '').slice(0, 100) : ' → ✓'), true);   // diagnóstico (versão de teste)
       return { id: c.id, name: c.name, response: r };
     }));
     const validas = respostas.filter((x) => !(x.id && canceladas.delete(x.id)));
@@ -660,6 +833,33 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       const j = await Promise.race([api({ acao: 'search_web', q }), new Promise((r) => setTimeout(() => r({ ok: false, erro: 'A busca demorou demais. Diga que não conseguiu ver agora.' }), 9000))]).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor agora.' }));
       return j && j.ok ? { ok: true, resultado: j.resultado } : { ok: false, error: (j && (j.erro || j.error)) || 'A busca falhou agora.' };
     }
+    if (nome === 'obs_control') { const r = await obsAcao(a); log('sistema', '🎬 OBS: ' + (a.action || '') + (a.name ? ' ' + a.name : '') + (r.ok ? ' ✓' : ' ✗ ' + (r.error || '')), true); return r; }
+    if (nome === 'set_reminder') {
+      const min = Math.max(1, Math.min(240, Math.round(Number(a.minutes) || 0))); if (!a.minutes) return { ok: false, error: 'Diga em quantos minutos.' };
+      const l = { id: 'L' + (++LEMB.n), texto: String(a.text || '').slice(0, 200), chat: String(a.chat_message || '').slice(0, 300), min, repetir: !!a.repeat, quando: Date.now() + min * 60000 };
+      if (!l.texto && !l.chat) return { ok: false, error: 'Diga o que lembrar ou a mensagem do chat.' };
+      if (l.repetir && l.min < 5) l.min = 5;   // repetir no chat a cada 1 min vira flood: mínimo 5 min entre repetições (a 1ª vez sai no tempo pedido)
+      // o mesmo lembrete pedido de novo ("você entendeu?") não vira dois: atualiza o que já existe
+      const igual = LEMB.lista.find((x) => normaliza(x.texto + '|' + x.chat) === normaliza(l.texto + '|' + l.chat));
+      if (igual) { Object.assign(igual, { min: l.min, repetir: l.repetir, quando: l.quando }); log('sistema', '⏰ lembrete já existia: horário atualizado (' + min + ' min)', true); return { ok: true, id: igual.id, em_minutos: min, repetir: igual.repetir, aviso: 'Esse lembrete já estava marcado: só atualizei o horário. Não crie outro.' }; }
+      LEMB.lista.push(l); log('sistema', '⏰ lembrete em ' + min + ' min' + (l.repetir ? ' (repete)' : '') + ': ' + (l.texto || l.chat), true);
+      return { ok: true, id: l.id, em_minutos: min, repetir: l.repetir };
+    }
+    if (nome === 'list_reminders') return { ok: true, lembretes: L.lembretes() };
+    if (nome === 'cancel_reminders') { const id = String(a.id || ''); const antes = LEMB.lista.length; LEMB.lista = /^todos|all$/i.test(id) ? [] : LEMB.lista.filter((x) => x.id !== id); log('sistema', '⏰ lembrete cancelado', true); return { ok: true, cancelados: antes - LEMB.lista.length }; }
+    if (nome === 'update_stream_info') {
+      const j = await api({ acao: 'canal_editar', titulo: String(a.title || '').slice(0, 140), jogo: String(a.game || '').slice(0, 80) }).catch(() => null);
+      if (j && j.ok) { log('sistema', '📝 live: ' + [j.titulo && 'título "' + j.titulo + '"', j.jogo && 'jogo ' + j.jogo].filter(Boolean).join(' · '), true); const { ok, ...r } = j; return { ok: true, ...r }; }
+      return { ok: false, error: (j && (j.erro || j.error)) || 'Não consegui trocar agora.' };
+    }
+    if (nome === 'read_link') {
+      const link = String(a.url || ultimoLink || '').trim();
+      if (!link) return { ok: false, error: 'O streamer ainda não mandou nenhum link. Peça pra ele colar no campo "Link pra Thalita" do painel.' };
+      log('sistema', '🔗 abrindo: ' + link.slice(0, 80) + (a.watch ? ' (assistindo o vídeo)' : ''), true); evento({ tipo: 'pensando', ms: 12000 });
+      const j = await Promise.race([api({ acao: 'ler_link', link, pergunta: String(a.question || '').slice(0, 300), assistir: a.watch ? '1' : '' }), new Promise((r) => setTimeout(() => r({ ok: false, erro: 'O link demorou demais. Diga que não conseguiu ver agora.' }), 30000))]).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor agora.' }));
+      if (j && j.ok) { const { ok, ...resto } = j; return { ok: true, ...resto }; }
+      return { ok: false, error: (j && (j.erro || j.error)) || 'Não consegui abrir o link agora.' };
+    }
     if (nome === 'read_other_live_chat') {
       if (!OUTRA.canal) return { ok: false, error: 'Nenhuma outra live está sendo acompanhada.' };
       const n = Math.max(1, Math.min(40, Math.round(Number(a.limit) || 15)));
@@ -668,16 +868,19 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (nome === 'send_chat_message') return escreverNoChat(String(a.platform || ''), String(a.text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 280));
     return { ok: false, error: 'Ferramenta desconhecida: ' + nome };
   }
-  async function escreverNoChat(p, texto) {
+  async function escreverNoChat(p, texto, doLembrete = false) {
     if (!['twitch', 'youtube', 'ambas'].includes(p)) return { ok: false, error: 'platform deve ser twitch, youtube ou ambas.' };
     if (!texto) return { ok: false, error: 'Texto vazio.' };
     if (bloqueio) return { ok: false, error: bloqueio };
     const agora = Date.now(), plats = p === 'ambas' ? ['twitch', 'youtube'] : [p];
     const pediu = agora - ultimaFalaStreamer < 180000, respondendo = plats.some((x) => agora - (ultimoChatPlat[x] || 0) < 120000);
-    if (!pediu && !respondendo) return { ok: false, error: 'Só use para responder alguém do chat ou quando o streamer pedir.' };
-    if (agora - ultimoEnvioChat < 2000) return { ok: false, error: 'Espere 2 segundos entre uma mensagem e outra e tente de novo.' };
-    if (/https?:\/\/|www\./i.test(texto)) return { ok: false, error: 'Sem links no chat.' };
-    ultimoEnvioChat = agora;
+    if (!doLembrete && !pediu && !respondendo) return { ok: false, error: 'Só use para responder alguém do chat ou quando o streamer pedir.' };
+    // mesma mensagem há menos de 30 s = repetição (era assim que o !discord saía 4 vezes seguidas)
+    const chaveMsg = normaliza(texto);
+    if (chaveMsg && chaveMsg === ultimoTextoChat && agora - ultimoEnvioChat < 30000) return { ok: false, ja_enviada: true, error: 'Essa mesma mensagem já foi enviada há ' + Math.round((agora - ultimoEnvioChat) / 1000) + ' segundos. Não mande de novo; diga ao streamer que já foi.' };
+    if (agora - ultimoEnvioChat < 2000) { if (!doLembrete) return { ok: false, error: 'Espere 2 segundos entre uma mensagem e outra e tente de novo.' }; await new Promise((r) => setTimeout(r, 2100)); }
+    if (/https?:\/\/|www\./i.test(texto)) return { ok: false, error: 'Sem links no chat: use o comando do canal (ex.: !discord).' };
+    ultimoEnvioChat = agora; ultimoTextoChat = chaveMsg;
     const res = {};
     for (const x of plats) {
       const EST = A.est(), c = EST && EST.plataformas && EST.plataformas[x];
@@ -769,6 +972,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     while (filaEventos.length > 6) filaEventos.pop();   // rajada enorme: fica com os mais importantes
   }
   function linhaEvento(ev) {
+    if (ev.texto) return ev.texto;   // avisos prontos (lembrete, anúncio, primeira mensagem)
     const F = window.TatyEventos && window.TatyEventos.frase ? window.TatyEventos.frase(ev) : ev.nome + ' ' + ev.tipo;
     const msg = String(ev.mensagem || '').replace(/\b[A-Za-z]+\d+\b/g, '').replace(/\s{2,}/g, ' ').trim();
     return `[EVENTO ${String(ev.tipo).toUpperCase()}${ev.teste ? ' · TESTE' : ''}] ${F}.${msg && ev.tipo !== 'resgate' ? ` Mensagem: "${msg.slice(0, 160)}".` : ''} (Alerta da live.) Agradeça agora, em uma frase curta e animada, chamando pelo nome. É um alerta novo: não continue o assunto anterior.`;
@@ -792,7 +996,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       const ev = filaEventos.shift();
       ultimoEventoFalado = agora; falaAte = agora + 1500;
       ws.send(JSON.stringify({ realtimeInput: { text: linhaEvento(ev) } }));
-      log('chat', '🎉 ' + (window.TatyEventos && window.TatyEventos.frase ? window.TatyEventos.frase(ev) : ev.tipo), true); fecharLinha();
+      log('chat', ev.rotulo || ('🎉 ' + (window.TatyEventos && window.TatyEventos.frase ? window.TatyEventos.frase(ev) : ev.tipo)), true); fecharLinha();
       return;   // um por vez: o chat espera a próxima volta
     }
     for (let i = filaChat.length - 1; i >= 0; i--) if (agora - filaChat[i].em > (filaChat[i].chamou ? 60000 : 30000)) filaChat.splice(i, 1);
@@ -819,6 +1023,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   // ---------- desligar ----------
   function desligar() {
     clearTimeout(vigia); vigia = 0; faltas = 0; soltarTela(); if (VER.stream) pararVer('desligou');
+    { const w = BOAS.ws; BOAS.ws = null; try { w && w.close(); } catch (_) {} }
     if (ECON.enviados + ECON.poupados > 250) log('sistema', '💰 economia desta vez: ' + Math.round(100 * ECON.poupados / (ECON.enviados + ECON.poupados)) + '% do áudio era silêncio e não foi cobrado', true);
     ECON.enviados = 0; ECON.poupados = 0; ECON.enviando = false; ECON.pre = [];
     if (!L.ativo) return;
