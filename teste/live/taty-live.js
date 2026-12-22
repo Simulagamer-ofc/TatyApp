@@ -293,7 +293,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   // Ligado: o áudio do microfone NÃO vai pro Gemini. O reconhecimento de voz do Chrome escuta aqui no PC;
   // só quando a frase tem o nome da Taty o áudio daquela frase é enviado. Frase sem o nome é descartada aqui.
   const NOMES = ['taty', 'tati', 'tathy', 'tatie', 'tatty', 'tatti', 'tate', 'tathi', 'tadi', 'tatiana', 'tarte', 'tache', 'tatche', 'tachi', 'tatchi', 'tady', 'thati', 'thaty',
-    'thalita', 'talita', 'thalyta', 'talyta', 'tallita', 'thalitta', 'talitta', 'thalitah', 'talitha', 'talete', 'talite', 'thalete', 'thalite'];   // nome novo: Thalita (Taty virou apelido)
+    'thalita', 'talita', 'thalyta', 'talyta', 'tallita', 'thalitta', 'talitta', 'thalitah', 'talitha', 'talete', 'talite', 'thalete', 'thalite', 'tale', 'thale', 'tali', 'thali', 'talitá'];   // nome novo: Thalita (Taty virou apelido)
   const normaliza = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   function idxNome(texto) {
     const e = A.est() || {}, extra = String(e.palavras || '').split(',').map(normaliza).filter(Boolean);
