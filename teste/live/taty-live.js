@@ -166,7 +166,7 @@
   function lembreteDisparar(l) {
     // a mensagem do chat foi pedida pelo streamer quando criou o lembrete: vai mesmo com ele calado (antes o filtro "só quando o streamer pedir" barrava)
     if (l.chat) escreverNoChat('ambas', l.chat, true).then((r) => log('sistema', '⏰ lembrete no chat: ' + (r && r.ok ? 'enviado ✓' : 'não foi ✗ ' + JSON.stringify((r && (r.resultado || r.error)) || '')), true)).catch(() => {});
-    if (l.texto && L.ativo) aoEvento({ tipo: 'lembrete', em: Date.now(), prioridade: 2, rotulo: '⏰ lembrete: ' + l.texto, texto: '[EVENTO LEMBRETE] Lembre o streamer agora, em uma frase curta e natural: ' + l.texto + '. Não continue o assunto anterior.' });
+    if (l.texto && L.ativo) aoEvento({ tipo: 'lembrete', em: Date.now(), prioridade: 2, rotulo: '⏰ lembrete: ' + l.texto, texto: '[EVENTO LEMBRETE] Lembre o streamer agora, em uma frase curta e natural: ' + l.texto + '.' + (l.chat ? ' A mensagem do chat desse lembrete JÁ FOI ENVIADA automaticamente: NÃO chame send_chat_message pra ela.' : '') + ' Não continue o assunto anterior.' });
     if (l.repetir) l.quando = Date.now() + l.min * 60000; else LEMB.lista = LEMB.lista.filter((x) => x !== l);
   }
   setInterval(() => { const ag = Date.now(); for (const l of LEMB.lista.slice()) if (ag >= l.quando) lembreteDisparar(l); }, 5000);
@@ -280,7 +280,7 @@
   const filaEventos = [];   // doações, bits, subs, raids… (prioridade sobre o chat)
   let ultimoEventoFalado = 0, ultimoContexto = 0, ultimoContextoTexto = '', ultimoContextoEnviado = 0;
   const filaChat = [], porAutor = new Map(), espontAutor = new Map(), espontPlat = {}, ultimoChatPlat = {};
-  let ultimoEnvioChat = 0;
+  let ultimoEnvioChat = 0, ultimoTextoChat = "";
   const CHAMAR = `
 
 MODO "SÓ QUANDO CHAMAR" (agora)
@@ -298,6 +298,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 - TOM AUTOMÁTICO: perceba pelo tom da voz e pelo assunto e troque de jeito sozinha, sem anunciar. Zoeira → brincalhona e rápida. Provocação ou besteira óbvia → sarcástica e afiada (nunca cruel). Ele irritado, frustrado ou assunto sério → séria, calma e direta, sem piada. Animado ou comemorando → acompanhe a empolgação. Se ele pedir um jeito pela voz ("fica sarcástica", "fala sério"), mantenha esse jeito até ele pedir outro.
 - GRINGO NO CHAT: se alguém escrever no chat em outro idioma, a resposta ESCRITA (send_chat_message) vai no idioma da pessoa; na voz continue em português e conte pro streamer o que a pessoa disse. Se o streamer pedir pra traduzir ou responder alguém em outra língua, faça.
 - CHAT E COMANDOS: você SEMPRE consegue ler o chat (read_live_chat). Quando o streamer pedir pra escrever no chat, dar um aviso ou disparar um comando (ex.: !discord, !so fulano, !desafio, !resumo), chame send_chat_message com o texto exato (o comando começa com !). Só diga que mandou DEPOIS que a ferramenta responder que foi enviado; se ela recusar, diga o motivo em poucas palavras. Nunca finja que mandou.
+- AÇÕES = RESPOSTA CURTA: ao mutar/desmutar, trocar cena, mandar no chat, marcar ou cancelar lembrete e trocar título/jogo, depois que a ferramenta confirmar responda só "Feito", "Pronto" ou "Ok" (no máximo 3 palavras), sem repetir o que fez. Se falhar, diga o motivo em uma frase curta.
 - ENTENDER DIREITO: se não entendeu o pedido, pergunte curto ("repete o nome da fonte?") em vez de chutar. Não fique comentando a qualidade do áudio.
 - FERRAMENTAS: use os nomes exatos de cenas e fontes que você recebeu. Se uma ferramenta der erro, diga o motivo em poucas palavras e tente no máximo mais uma vez; não invente que funcionou.`;
   const canceladas = new Set();
@@ -837,6 +838,10 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       const min = Math.max(1, Math.min(240, Math.round(Number(a.minutes) || 0))); if (!a.minutes) return { ok: false, error: 'Diga em quantos minutos.' };
       const l = { id: 'L' + (++LEMB.n), texto: String(a.text || '').slice(0, 200), chat: String(a.chat_message || '').slice(0, 300), min, repetir: !!a.repeat, quando: Date.now() + min * 60000 };
       if (!l.texto && !l.chat) return { ok: false, error: 'Diga o que lembrar ou a mensagem do chat.' };
+      if (l.repetir && l.min < 5) l.min = 5;   // repetir no chat a cada 1 min vira flood: mínimo 5 min entre repetições (a 1ª vez sai no tempo pedido)
+      // o mesmo lembrete pedido de novo ("você entendeu?") não vira dois: atualiza o que já existe
+      const igual = LEMB.lista.find((x) => normaliza(x.texto + '|' + x.chat) === normaliza(l.texto + '|' + l.chat));
+      if (igual) { Object.assign(igual, { min: l.min, repetir: l.repetir, quando: l.quando }); log('sistema', '⏰ lembrete já existia: horário atualizado (' + min + ' min)', true); return { ok: true, id: igual.id, em_minutos: min, repetir: igual.repetir, aviso: 'Esse lembrete já estava marcado: só atualizei o horário. Não crie outro.' }; }
       LEMB.lista.push(l); log('sistema', '⏰ lembrete em ' + min + ' min' + (l.repetir ? ' (repete)' : '') + ': ' + (l.texto || l.chat), true);
       return { ok: true, id: l.id, em_minutos: min, repetir: l.repetir };
     }
@@ -870,9 +875,12 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     const agora = Date.now(), plats = p === 'ambas' ? ['twitch', 'youtube'] : [p];
     const pediu = agora - ultimaFalaStreamer < 180000, respondendo = plats.some((x) => agora - (ultimoChatPlat[x] || 0) < 120000);
     if (!doLembrete && !pediu && !respondendo) return { ok: false, error: 'Só use para responder alguém do chat ou quando o streamer pedir.' };
+    // mesma mensagem há menos de 30 s = repetição (era assim que o !discord saía 4 vezes seguidas)
+    const chaveMsg = normaliza(texto);
+    if (chaveMsg && chaveMsg === ultimoTextoChat && agora - ultimoEnvioChat < 30000) return { ok: false, ja_enviada: true, error: 'Essa mesma mensagem já foi enviada há ' + Math.round((agora - ultimoEnvioChat) / 1000) + ' segundos. Não mande de novo; diga ao streamer que já foi.' };
     if (agora - ultimoEnvioChat < 2000) { if (!doLembrete) return { ok: false, error: 'Espere 2 segundos entre uma mensagem e outra e tente de novo.' }; await new Promise((r) => setTimeout(r, 2100)); }
     if (/https?:\/\/|www\./i.test(texto)) return { ok: false, error: 'Sem links no chat: use o comando do canal (ex.: !discord).' };
-    ultimoEnvioChat = agora;
+    ultimoEnvioChat = agora; ultimoTextoChat = chaveMsg;
     const res = {};
     for (const x of plats) {
       const EST = A.est(), c = EST && EST.plataformas && EST.plataformas[x];
