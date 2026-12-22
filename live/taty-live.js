@@ -227,7 +227,7 @@
     if (!VER.stream || !ws || ws.readyState !== 1 || !pronto) return false;
     if (!forcar && (!iv || agora - Math.max(VER.ultimoComent, VER.desde) < iv || !livre() || agora < conversaAte || VER.enviadas < 3)) return false;
     VER.ultimoComent = agora; VER.comentarios++; falaAte = agora + 1500;
-    ws.send(JSON.stringify({ realtimeInput: { text: '[OLHANDO A TELA] Olhe as últimas imagens da tela compartilhada. Se aconteceu algo legal, engraçado, tenso ou importante, comente em UMA frase curta e natural, como co-host reagindo. Se não tem nada de especial, NÃO diga nada (fique em silêncio). Não repita comentário que você já fez.' } }));
+    ws.send(JSON.stringify({ realtimeInput: { text: '[OLHANDO A TELA] Olhe as últimas imagens da tela compartilhada. Só comente se aconteceu algo FORTE (muito engraçado, tenso, uma conquista ou um erro grande), em UMA frase curta, como co-host reagindo. Qualquer coisa normal: NÃO diga nada (fique em silêncio). Não repita comentário que você já fez.' } }));
     return true;
   }
   L.vendo = () => !!VER.stream; L.framesEnviados = () => VER.enviadas; L.framesIguais = () => VER.iguais || 0; L.comentarios = () => VER.comentarios;
@@ -288,7 +288,8 @@ MODO "SÓ QUANDO CHAMAR" (agora)
 - Se ele estiver falando com o chat, com amigos, sozinho, lendo algo, cantando ou jogando, fique em SILÊNCIO TOTAL: não diga nada, nem "hum", nem "tô aqui".
 - Na dúvida se foi com você, fique quieta.
 - Exceção: mensagens "[EVENTO ...]" e "[CHAT ... chamou você]" são sempre com você: responda. "[OLHANDO A TELA]" também é com você: comente só se tiver algo legal; se não, fique quieta.
-- Quando ele se despedir ("era só isso", "tchau", "pode descansar") ou pedir pra você só responder quando chamar, diga EXATAMENTE "Beleza, fico quietinha." (só isso, em português) e volte a ficar quieta até ouvir seu nome de novo.`;
+- Se ele pedir pra você ficar quieta ou só responder quando chamar: diga só "Ok" e fique quieta.
+- Se ele se despedir de verdade ("tchau", "valeu, Taty", "pode descansar", fim de live): despeça-se em UMA frase curta e natural, diferente a cada vez, sem soar robô (ex.: "Valeu, até já!", "Fechou, tô por aqui."). Depois fique quieta até ouvir seu nome de novo.`;
   const JEITO = `
 
 COMO CONVERSAR (vale mais que qualquer costume de assistente)
@@ -298,7 +299,11 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 - TOM AUTOMÁTICO: perceba pelo tom da voz e pelo assunto e troque de jeito sozinha, sem anunciar. Zoeira → brincalhona e rápida. Provocação ou besteira óbvia → sarcástica e afiada (nunca cruel). Ele irritado, frustrado ou assunto sério → séria, calma e direta, sem piada. Animado ou comemorando → acompanhe a empolgação. Se ele pedir um jeito pela voz ("fica sarcástica", "fala sério"), mantenha esse jeito até ele pedir outro.
 - GRINGO NO CHAT: se alguém escrever no chat em outro idioma, a resposta ESCRITA (send_chat_message) vai no idioma da pessoa; na voz continue em português e conte pro streamer o que a pessoa disse. Se o streamer pedir pra traduzir ou responder alguém em outra língua, faça.
 - CHAT E COMANDOS: você SEMPRE consegue ler o chat (read_live_chat). Quando o streamer pedir pra escrever no chat, dar um aviso ou disparar um comando (ex.: !discord, !so fulano, !desafio, !resumo), chame send_chat_message com o texto exato (o comando começa com !). Só diga que mandou DEPOIS que a ferramenta responder que foi enviado; se ela recusar, diga o motivo em poucas palavras. Nunca finja que mandou.
-- SÓ QUANDO CHAMAR: se ele pedir pra você só responder quando for chamada (ou se despedir), diga EXATAMENTE "Beleza, fico quietinha." e mais nada. Não repita o nome do modo.
+- RESPOSTAS ECONÔMICAS (cada palavra falada gasta crédito):
+  · Pedido pra ficar quieta / só responder quando chamar → só "Ok". Não repita o nome do modo.
+  · Despedida de verdade → uma frase curta, natural e variada (nunca a mesma toda vez).
+  · "Tá me ouvindo?", "tá aí?" → só "Tô" (ou "Tô aqui").
+  · Erro de ferramenta → só o motivo, em poucas palavras.
 - AÇÕES = RESPOSTA CURTA: ao mutar/desmutar, trocar cena, mandar no chat, marcar ou cancelar lembrete e trocar título/jogo, depois que a ferramenta confirmar responda só "Feito", "Pronto" ou "Ok" (no máximo 3 palavras), sem repetir o que fez. Se falhar, diga o motivo em uma frase curta.
 - ENTENDER DIREITO: se não entendeu o pedido, pergunte curto ("repete o nome da fonte?") em vez de chutar. Não fique comentando a qualidade do áudio.
 - FERRAMENTAS: use os nomes exatos de cenas e fontes que você recebeu. Se uma ferramenta der erro, diga o motivo em poucas palavras e tente no máximo mais uma vez; não invente que funcionou.`;
@@ -976,7 +981,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (ev.texto) return ev.texto;   // avisos prontos (lembrete, anúncio, primeira mensagem)
     const F = window.TatyEventos && window.TatyEventos.frase ? window.TatyEventos.frase(ev) : ev.nome + ' ' + ev.tipo;
     const msg = String(ev.mensagem || '').replace(/\b[A-Za-z]+\d+\b/g, '').replace(/\s{2,}/g, ' ').trim();
-    return `[EVENTO ${String(ev.tipo).toUpperCase()}${ev.teste ? ' · TESTE' : ''}] ${F}.${msg && ev.tipo !== 'resgate' ? ` Mensagem: "${msg.slice(0, 160)}".` : ''} (Alerta da live.) Agradeça agora, em uma frase curta e animada, chamando pelo nome. É um alerta novo: não continue o assunto anterior.`;
+    return `[EVENTO ${String(ev.tipo).toUpperCase()}${ev.teste ? ' · TESTE' : ''}] ${F}.${msg && ev.tipo !== 'resgate' ? ` Mensagem: "${msg.slice(0, 160)}".` : ''} (Alerta da live.) ${/^(doacao|bits|sub_presente|raid)$/.test(ev.tipo) ? 'Agradeça agora com carinho, em até 2 frases curtas, chamando pelo nome.' : 'Agradeça agora em UMA frase bem curta (até 8 palavras), chamando pelo nome.'} É um alerta novo: não continue o assunto anterior.`;
   }
   // estado atual da transmissão (título, jogo, tempo, espectadores, métricas da sessão): entra de leve, sem pedir resposta
   async function injetarContexto() {
