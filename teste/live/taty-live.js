@@ -649,7 +649,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (/proactiv/i.test(e.reason || '') && proativo) { proativo = false; reconectar(0); return; }
       if (!eraPronto && emocao && /affective|unknown name|invalid json payload/i.test(e.reason || '')) { emocao = false; console.warn('[Taty ao vivo] voz com emoção recusada, seguindo sem'); reconectar(0); return; }
       if (!eraPronto && semPensar && /think/i.test(e.reason || '')) { semPensar = false; console.warn('[Taty ao vivo] modo sem pensar recusado, seguindo com o padrão'); reconectar(0); return; }
-      if (!eraPronto && idiomaFixo && /language|transcription/i.test(e.reason || '')) { idiomaFixo = false; console.warn('[Taty ao vivo] idioma fixo recusado, seguindo sem ele'); reconectar(0); return; }
+      if (!eraPronto && idiomaFixo && /language|transcription/i.test(e.reason || '')) { idiomaFixo = false; console.warn('[Taty ao vivo] idioma fixo recusado, seguindo sem ele'); log('sistema', '⚠ o Google recusou fixar o idioma em português: ela vai ouvir em modo automático (' + String(e.reason || '').slice(0, 80) + ')', true); reconectar(0); return; }
       if (!eraPronto && vadAjustado && /sensitiv|silence|prefix|activity|realtime_?input/i.test(e.reason || '')) { vadAjustado = false; console.warn('[Taty ao vivo] ajuste de fim de fala recusado, seguindo com o padrão'); reconectar(0); return; }   // sem esse recurso: volta pro jeito antigo (reconhecedor do Chrome)
       if (!eraPronto && /model|not found|not supported|unsupported/i.test(e.reason || '') && modeloIdx + 1 < setup.modelos.length) { modeloIdx++; reconectar(0); return; }
       reconectar(eraPronto ? 300 : 1500, e.reason);
@@ -670,6 +670,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 
   function receber(m, conexao, anterior) {
     if (m.setupComplete) {
+      if (!pronto) log('sistema', '🔧 conectada · modelo ' + String((setup.modelos || [])[modeloIdx] || '?').replace(/^models\//, '') + ' · idioma: ' + (idiomaFixo ? 'português fixo' : 'AUTOMÁTICO') + ' · economia: ' + (economia() ? 'ligada' : 'desligada') + ' · conta ' + (contaInfo.conta || '?'), true);
       if (novoAtivo && modeloIdx === 0 && !pronto && !L.avisouNovo) { L.avisouNovo = true; A.toast('Taty conectada no modelo novo (' + novoAtivo + ').'); }
       setTimeout(() => { avisarVer(); if (OUTRA.canal && ws && ws.readyState === 1) ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[AVISO — não responda agora] O streamer pediu para você acompanhar a live de ' + OUTRA.canal + ' na Twitch. Quando ele perguntar do chat de lá, use read_other_live_chat.' }] }], turnComplete: false } })); }, 1500);
       pronto = true; tentativas = 0; renovando = false; caiuSozinha = false; if (!sessaoDesde) sessaoDesde = Date.now(); ultimoContexto = Date.now() - 235000; ultimoContextoTexto = '';   // manda o contexto da live uns segundos depois de conectar
@@ -763,6 +764,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       const a = c.args || {};
       let r;
       try { r = await executar(c.name, a); } catch (e) { r = { ok: false, error: e.message || 'erro' }; }
+      if (!['read_live_chat', 'get_current_time', 'trigger_avatar_expression'].includes(c.name)) log('sistema', '🛠 ' + c.name + ' ' + JSON.stringify(a).slice(0, 120) + (r && r.ok === false ? ' → ✗ ' + String(r.error || '').slice(0, 100) : ' → ✓'), true);   // diagnóstico (versão de teste)
       return { id: c.id, name: c.name, response: r };
     }));
     const validas = respostas.filter((x) => !(x.id && canceladas.delete(x.id)));
