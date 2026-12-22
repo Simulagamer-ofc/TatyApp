@@ -105,7 +105,25 @@
   L.obsEstado = () => ({ ok: OBS.ok, erro: OBS.erro });
   function obsPedir(tipo, dados) { return new Promise((res) => { if (!OBS.ok || !OBS.ws || OBS.ws.readyState !== 1) return res(null); const id = 'r' + (++OBS.n); OBS.pend.set(id, res); OBS.ws.send(JSON.stringify({ op: 6, d: { requestType: tipo, requestId: id, requestData: dados || {} } })); setTimeout(() => { if (OBS.pend.has(id)) { OBS.pend.delete(id); res(null); } }, 5000); }); }
   const nrm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  function melhorNome(lista, pedido) { const p = nrm(pedido); if (!p) return ''; return lista.find((x) => nrm(x) === p) || lista.find((x) => nrm(x).includes(p)) || lista.find((x) => p.split(' ').every((w) => nrm(x).includes(w))) || lista.find((x) => p.includes(nrm(x)) && nrm(x).length > 2) || ''; }
+  // acha o nome mais parecido (o Google escreve "som de pad" pra "Soundpad", "musica off" pra "Música OFF"...)
+  const VAZIAS = /\b(o|a|os|as|do|da|dos|das|de|fonte|audio|som|cena|a cena|pra|para)\b/g;
+  const juntar = (t) => nrm(t).replace(/ /g, '');
+  function parecido(a, b) {   // 0..1: pares de letras em comum (Dice) + bônus se um contém o outro
+    a = juntar(a); b = juntar(b); if (!a || !b) return 0; if (a === b) return 1;
+    const pares = (t) => { const m = new Map(); for (let i = 0; i < t.length - 1; i++) { const k = t.slice(i, i + 2); m.set(k, (m.get(k) || 0) + 1); } return m; };
+    const pa = pares(a), pb = pares(b); let comum = 0; for (const [k, n] of pa) comum += Math.min(n, pb.get(k) || 0);
+    const dice = (2 * comum) / Math.max(1, a.length - 1 + b.length - 1);
+    return Math.min(1, dice + ((a.includes(b) || b.includes(a)) && Math.min(a.length, b.length) >= 3 ? 0.25 : 0));
+  }
+  function melhorNome(lista, pedido) {
+    const p = nrm(pedido); if (!p) return '';
+    const exato = lista.find((x) => nrm(x) === p) || lista.find((x) => nrm(x).includes(p) && p.length >= 3); if (exato) return exato;
+    const limpo = p.replace(VAZIAS, ' ').replace(/\s+/g, ' ').trim() || p;
+    let melhor = '', nota = 0;
+    for (const x of lista) { const n = Math.max(parecido(x, p), parecido(x, limpo), parecido(nrm(x).replace(VAZIAS, ' '), limpo)); if (n > nota) { nota = n; melhor = x; } }
+    return nota >= 0.5 ? melhor : '';
+  }
+  L.melhorNome = melhorNome;   // usado pelos testes
   async function obsAcao(a) {
     if (!OBS.ok) { await L.obsConectar(); if (!OBS.ok) return { ok: false, error: OBS.erro || 'OBS não conectado. Conecte no painel (🎬 OBS).' }; }
     const acao = String(a.action || ''), nome = String(a.name || '');
@@ -120,7 +138,7 @@
       const r = await obsPedir('GetInputList'); const fontes = ((r && r.responseData && r.responseData.inputs) || []).map((x) => x.inputName);
       if (acao === 'audio') return { ok: true, fontes };
       const sp = await obsPedir('GetSpecialInputs'); const esp = (sp && sp.responseData) || {};
-      const apelido = { mic: esp.mic1, microfone: esp.mic1, desktop: esp.desktop1, jogo: esp.desktop1, game: esp.desktop1, som: esp.desktop1, pc: esp.desktop1 }[nrm(nome)];
+      const pn = nrm(nome), apelido = /\b(mic|microfone|minha voz)\b/.test(pn) ? esp.mic1 : /^(o )?(som )?(do )?(jogo|game|desktop|pc|computador)$/.test(pn) || pn === 'som' ? esp.desktop1 : '';
       const alvo = (apelido && fontes.includes(apelido) && apelido) || melhorNome(fontes, nome); if (!alvo) return { ok: false, error: 'Não achei essa fonte de áudio. Fontes: ' + fontes.join(', ') };
       if (acao === 'toggle_mute') return resp(await obsPedir('ToggleInputMute', { inputName: alvo }), { fonte: alvo });
       return resp(await obsPedir('SetInputMute', { inputName: alvo, inputMute: acao === 'mute' }), { fonte: alvo, mudo: acao === 'mute' });
@@ -311,6 +329,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   const limparCtrl = (t) => String(t || '').replace(/<\s*ctrl\s*\d+\s*>/gi, '').replace(/<\/?(?:ctrl|eos|bos|pad)[^>]*>/gi, '');                         // o Google aceita ela decidir ficar quieta? (se recusar, volta pro jeito antigo)
   let turnoMudo = false;                       // ela tentou responder sem ser chamada: essa resposta não sai
   let naoRenovar = false;   // "era só isso" / "só volta quando eu chamar": a despedida dela não reabre a conversa
+  let falouNoTurno = false;   // a voz dela saiu neste turno?
   let conversaAte = 0;                         // depois que ela responde (ou que chamam ela), 30 s em que não precisa repetir o nome
   const CONVERSA_MS = 60000;   // 1 minuto de conversa sem precisar repetir o nome
   const LIMIAR = 0.012, FIM_MS = 900;          // volume que conta como voz e silêncio que fecha a frase
@@ -672,6 +691,8 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
             if (tocando && Date.now() - ultimoMicAlto > 1500) log('sistema', '🔇 ouvi "Taty" enquanto ela falava, mas seu microfone estava baixo: era a voz dela vazando (ignorado)', true);
             else { nomeValido = true; naoRenovar = false; conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); if (!vigia) vigiar(); }   // chamou "Taty": abre a conversa
           }
+          // "só me responde quando eu chamar" / "tchau" dito na conversa: ela responde ESTA vez e depois fecha a conversa (volta a exigir o nome)
+          if (pelaVoz && !naoRenovar && pedidoEscuta(turnoOuvi) === true) { naoRenovar = true; log('sistema', '🤐 entendi: daqui pra frente só respondo quando chamarem meu nome', true); pedirSoChamar(); }
         }
       }
       // jeito novo do só quando chamar: se ela for responder sem ter sido chamada (e fora da conversa), essa resposta não sai
@@ -683,6 +704,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         if (!d || !d.data || !/^audio\//.test(d.mimeType || '')) continue;
         if (bloqueio || turnoMudo) continue;                      // PARAR TUDO / Silenciar / não era com ela: a voz não sai
         if (vigia) respondeu();
+        falouNoTurno = true;
         const buf = deB64(d.data);
         falaAte = Math.max(Date.now(), falaAte) + (buf.byteLength / 2 / 24000) * 1000;
         if (PONTE.naCall) ponteVoz(buf);                         // a voz vai pra call do Discord
@@ -704,7 +726,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (sc.turnComplete) turnoMudo = false;
       if (sc.turnComplete && !modoChamar && turnoOuvi.trim() && pedidoEscuta(turnoOuvi) === true) { encerrarConversa(ehFim(turnoOuvi) ? 'fim de papo' : 'só quando chamar'); pedirSoChamar(); }   // "era só isso" na conversa livre: volta pro só quando chamar
       if (sc.turnComplete) ponteMandar({ t: 'fim' });
-      if (sc.turnComplete) { fecharTurno(true); if (naoRenovar) { conversaAte = 0; naoRenovar = false; } else conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); }
+      if (sc.turnComplete) { fecharTurno(true); if (naoRenovar) { conversaAte = 0; naoRenovar = false; } else if (falouNoTurno) conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); falouNoTurno = false; }   // só reabre a conversa se ela FALOU (turno ignorado não reabre)
     }
     if (m.toolCall && m.toolCall.functionCalls) { if (vigia) respondeu(); ferramentas(m.toolCall.functionCalls); }
     if (m.toolCallCancellation) for (const id of m.toolCallCancellation.ids || []) canceladas.add(id);
