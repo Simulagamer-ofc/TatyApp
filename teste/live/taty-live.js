@@ -152,7 +152,7 @@
       const pn = nrm(nome), apelido = /\b(mic|microfone|minha voz)\b/.test(pn) ? esp.mic1 : /^(o )?(som )?(do )?(jogo|game|desktop|pc|computador)$/.test(pn) || pn === 'som' ? esp.desktop1 : '';
       const alvo = (apelido && fontes.includes(apelido) && apelido) || melhorNome(fontes, nome); if (!alvo) return { ok: false, error: 'Não achei essa fonte de áudio. Fontes: ' + fontes.join(', ') };
       if (acao === 'toggle_mute') return resp(await obsPedir('ToggleInputMute', { inputName: alvo }), { fonte: alvo });
-      return resp(await obsPedir('SetInputMute', { inputName: alvo, inputMute: acao === 'mute' }), { fonte: alvo, mudo: acao === 'mute' });
+      return resp(await obsPedir('SetInputMute', { inputName: alvo, inputMuted: acao === 'mute' }), { fonte: alvo, mudo: acao === 'mute' });
     }
     if (acao === 'save_replay') return resp(await obsPedir('SaveReplayBuffer'), { replay: 'salvo' });
     if (acao === 'start_recording') return resp(await obsPedir('StartRecord'), { gravando: true });
