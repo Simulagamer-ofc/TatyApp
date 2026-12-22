@@ -166,6 +166,7 @@
   function lembreteDisparar(l) {
     // a mensagem do chat foi pedida pelo streamer quando criou o lembrete: vai mesmo com ele calado (antes o filtro "só quando o streamer pedir" barrava)
     if (l.chat) escreverNoChat('ambas', l.chat, true).then((r) => log('sistema', '⏰ lembrete no chat: ' + (r && r.ok ? 'enviado ✓' : 'não foi ✗ ' + JSON.stringify((r && (r.resultado || r.error)) || '')), true)).catch(() => {});
+    if (l.texto && !L.ativo) log('sistema', '⏰ lembrete (a Taty estava desligada, não falou): ' + l.texto, true);
     if (l.texto && L.ativo) aoEvento({ tipo: 'lembrete', em: Date.now(), prioridade: 2, rotulo: '⏰ lembrete: ' + l.texto, texto: '[EVENTO LEMBRETE] Lembre o streamer agora, em uma frase curta e natural: ' + l.texto + '.' + (l.chat ? ' A mensagem do chat desse lembrete JÁ FOI ENVIADA automaticamente: NÃO chame send_chat_message pra ela.' : '') + ' Não continue o assunto anterior.' });
     if (l.repetir) l.quando = Date.now() + l.min * 60000; else LEMB.lista = LEMB.lista.filter((x) => x !== l);
   }
@@ -773,7 +774,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       if (sc.turnComplete) ponteMandar({ t: 'fim' });
       if (sc.turnComplete) { fecharTurno(true); if (naoRenovar) { conversaAte = 0; naoRenovar = false; } else if (falouNoTurno) conversaAte = Math.max(conversaAte, Date.now() + CONVERSA_MS); falouNoTurno = false; }   // só reabre a conversa se ela FALOU (turno ignorado não reabre)
     }
-    if (m.toolCall && m.toolCall.functionCalls) { if (vigia) respondeu(); ferramentas(m.toolCall.functionCalls); }
+    if (m.toolCall && m.toolCall.functionCalls) { if (vigia) respondeu(); ferramentas(m.toolCall.functionCalls, conexao); }
     if (m.toolCallCancellation) for (const id of m.toolCallCancellation.ids || []) canceladas.add(id);
     if (m.sessionResumptionUpdate && m.sessionResumptionUpdate.resumable && m.sessionResumptionUpdate.newHandle) handle = m.sessionResumptionUpdate.newHandle;
     if (m.goAway && !renovando) {                                   // o Google vai encerrar a sessão: renova sem cortar
@@ -803,7 +804,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 
   // ---------- ferramentas ----------
   const EXPRS = ['neutro', 'rindo', 'surpreso', 'bravo', 'feliz', 'triste', 'pensativo', 'piscando'];
-  async function ferramentas(chamadas) {
+  async function ferramentas(chamadas, conexao) {
     const respostas = await Promise.all(chamadas.map(async (c) => {
       const a = c.args || {};
       let r;
@@ -812,7 +813,13 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       return { id: c.id, name: c.name, response: r };
     }));
     const validas = respostas.filter((x) => !(x.id && canceladas.delete(x.id)));
-    if (validas.length && ws && ws.readyState === 1) ws.send(JSON.stringify({ toolResponse: { functionResponses: validas } }));
+    // responde na MESMA sessão que pediu: se ela foi renovada no meio (goAway), a sessão nova não conhece esse id e o Google derruba a conexão
+    const alvo = conexao || ws;
+    if (validas.length && alvo && alvo.readyState === 1) alvo.send(JSON.stringify({ toolResponse: { functionResponses: validas } }));
+    else if (alvo !== ws && ws && ws.readyState === 1 && pronto) {   // a sessão antiga já fechou: conta o resultado pra sessão nova, pra ela não ficar muda
+      const uteis = validas.filter((x) => !['trigger_avatar_expression', 'get_current_time'].includes(x.name));
+      if (uteis.length) ws.send(JSON.stringify({ realtimeInput: { text: '[RESULTADO de ferramenta que você chamou antes da reconexão] ' + uteis.map((x) => x.name + ': ' + JSON.stringify(x.response).slice(0, 600)).join(' | ') + ' — responda ao streamer com isso agora, curto.' } }));
+    }
   }
   async function executar(nome, a) {
     if (nome === 'trigger_avatar_expression') {
@@ -894,7 +901,9 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       const r = await api({ acao: 'dizer', p: x, msg: texto, origem: 'vozpc' }).catch(() => ({ ok: false, motivo: 'sem conexão' }));
       res[x] = r.ok ? 'enviado' : 'não foi (' + (r.motivo || 'erro') + ')';
     }
-    return { ok: Object.values(res).includes('enviado'), resultado: res };
+    const foi = Object.values(res).includes('enviado');
+    if (!foi) ultimoTextoChat = '';   // não foi: pode tentar de novo (senão a trava de repetição dizia "já enviada" sem ter ido)
+    return { ok: foi, resultado: res };
   }
 
   // ---------- chat da live (segue o modo de cada plataforma) ----------
