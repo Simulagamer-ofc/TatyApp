@@ -24,7 +24,7 @@
   L.VOZES = ['Kore', 'Aoede', 'Leda', 'Laomedeia', 'Sulafat', 'Zephyr', 'Despina', 'Callirrhoe', 'Autonoe', 'Erinome', 'Vindemiatrix', 'Achernar', 'Gacrux', 'Pulcherrima'];
   const ler = (k) => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } };
   let testesOff = false;   // vira true quando o Google recusou um teste nesta ligada
-  const teste = () => testesOff ? { voz: '', busca: false, emocao: false, outra: false } : { voz: L.VOZES.includes(ler('tatyVoz')) ? ler('tatyVoz') : '', busca: ler('tatyBusca') === '1', emocao: false, outra: !!OUTRA.canal };   // Emoção na voz: o Google recusou no teste do Simula (tirada da tela)
+  const teste = () => testesOff ? { voz: '', busca: false, emocao: false, outra: false } : { voz: L.VOZES.includes(ler('tatyVoz')) ? ler('tatyVoz') : '', busca: ler('tatyBusca') === '1', emocao: ler('tatyEmocao') === '1', outra: !!OUTRA.canal };   // Emoção na voz: o Google recusou no teste do Simula (tirada da tela)
   // VIGIA DOS TESTES: se com algum teste ligado ela OUVE que foi chamada e não responde (2 vezes seguidas), desliga um teste por vez e conta qual foi
   const VIGIA_MS = 9000; let vigia = 0, faltas = 0;
   function vigiar() { if (!L.testesAtivos()) return; clearTimeout(vigia); vigia = setTimeout(semResposta, VIGIA_MS); }
@@ -644,7 +644,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
         inputAudioTranscription: idiomaFixo ? { languageCodes: ['pt-BR'] } : {}, outputAudioTranscription: {},
         contextWindowCompression: memoriaCurta ? { triggerTokens: 40000, slidingWindow: { targetTokens: 20000 } } : { slidingWindow: {} },   // economia: não carrega o papo de horas atrás em cada resposta
         sessionResumption: handle ? { handle } : {},
-        ...(emocao || teste().emocao ? { enableAffectiveDialog: true } : {}),
+        ...((emocao || teste().emocao) && /2\.5|native-audio/.test(modelo) ? { enableAffectiveDialog: true } : {}),   // o Google só aceita emoção nos modelos de áudio nativo 2.5 (no 4/3.x recusa a conexão)
         ...(modoChamar && !pelaVoz ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } }
           : vadAjustado ? { realtimeInputConfig: { automaticActivityDetection: { ...(CELULAR ? {} : { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW' }), endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 800, prefixPaddingMs: 300 } } } : {}),   // espera 0,8 s de silêncio (versão de teste) (não corta nas pausas curtas) e só conta como fala voz de verdade, não ruído de call (não interrompe ela à toa)
         ...(pelaVoz ? { proactivity: { proactiveAudio: true } } : {}),   // ela ouve tudo e decide ficar quieta quando não é com ela
