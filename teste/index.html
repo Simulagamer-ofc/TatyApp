@@ -332,6 +332,7 @@ body.emerg #faixa{display:flex}
         <div class="gr"><label class="gl">👁 Tela</label><div class="gc"><button id="btnVer" type="button">👁 Ela assistir uma tela</button><label class="muted" for="verComentar" style="white-space:nowrap">comentar sozinha:</label><select id="verComentar" style="width:auto"><option value="0">não (só se eu perguntar)</option><option value="30">a cada 30 s</option><option value="60">a cada 1 min</option><option value="120">a cada 2 min</option><option value="300">a cada 5 min</option></select></div></div>
       </details>
       <details class="grp" data-grp="testes"><summary>🧪 Testes</summary>
+        <div class="gr"><label class="gl">🎧 Diagnóstico</label><div class="gc"><button id="btnOuvido" type="button">Ouvir o que ela ouve (10 s)</button><span class="muted">grava 10 s do áudio que vai pro Google e toca de volta</span></div></div>
         <div class="gchk"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="liveBusca" style="width:auto"> Pesquisa do Google embutida</label><label style="display:none"><input type="checkbox" id="liveEmocao" style="width:auto"> Emoção na voz</label></div>
       </details>
       <div id="liveNivel" title="Nível do microfone"><i></i></div>
@@ -1986,6 +1987,7 @@ if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getI
   setTimeout(() => { if (localStorage.getItem('tatyObsSenha') || localStorage.getItem('tatyObsUrl')) TatyLive.obsConectar().then(obsChip); else obsChip(); }, 1500);
   $e('btnObs').addEventListener('click', async () => { try { localStorage.setItem('tatyObsUrl', obsUrl.value.trim()); localStorage.setItem('tatyObsSenha', obsSenha.value); } catch (_) {} obsSt.textContent = 'conectando…'; const ok = await TatyLive.obsConectar(); obsSt.textContent = ok ? '✅ conectado' : '❌ ' + (TatyLive.obsEstado().erro || 'não conectou'); });
   for (const [id, k] of [['avisoAds', 'tatyAvisoAds'], ['boasVindas', 'tatyBoasVindas']]) { const c = $e(id); try { c.checked = localStorage.getItem(k) !== '0'; } catch (_) {} c.addEventListener('change', () => { try { localStorage.setItem(k, c.checked ? '1' : '0'); } catch (_) {} if (k === 'tatyBoasVindas' && TatyLive.ativo) TatyLive.boasConectar(); }); }
+  $e('btnOuvido').addEventListener('click', async () => { const b = $e('btnOuvido'); b.disabled = true; b.textContent = '🔴 gravando… fale'; const r = await TatyLive.gravarOuvido(10); b.disabled = false; b.textContent = 'Ouvir o que ela ouve (10 s)'; if (!r.ok) TatyApp.toast(r.erro); });
   const linkIn = $e('linkTaty');
   const mandarLink = () => { if (!window.TatyLive) return; const r = TatyLive.mandarLink(linkIn.value); if (!r.ok) { TatyApp.toast(r.erro); return; } linkIn.value = ''; TatyApp.toast('Link enviado. Pergunte: "Thalita, olha esse link que te mandei".'); };
   $e('btnLink').addEventListener('click', mandarLink); linkIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') mandarLink(); });

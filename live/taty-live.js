@@ -127,7 +127,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') manterTela(); });
   L.telaPresa = () => !!travaTela;   // usado pelos testes
   L.testesAtivos = () => { const t = teste(); return !!(t.voz || t.busca || t.emocao || t.outra); };
-  let ctx = null, player = null, ganho = null, audioEl = null, micStream = null, micNode = null;
+  let ctx = null, player = null, ganho = null, audioEl = null, micStream = null, micNode = null, micFonte = null;
   let falaAte = 0, ultimaFalaStreamer = 0, tocando = false, blocosAltos = 0, timerAbaixado = 0;
   let turnoTexto = '', turnoOuvi = '', ultimoEventoFala = 0, eventoFalaPendente = 0;
   let bloqueio = '', ultimoFeed = 0, ultimoPump = 0, cursor = -1;
@@ -375,21 +375,27 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     }
     if (A.aud().saida && audioEl && audioEl.setSinkId) await audioEl.setSinkId(A.aud().saida).catch(() => {});
     if (A.listarDisp) A.listarDisp();   // com o microfone liberado, os nomes das saídas aparecem
-    const fonte = ctx.createMediaStreamSource(micStream);
+    if (micNode) { const novo = micStream; micStream = null; soltarMic(); micStream = novo; }   // garantia: nunca dois microfones ao mesmo tempo
+    const fonte = ctx.createMediaStreamSource(micStream); micFonte = fonte;
     micNode = new AudioWorkletNode(ctx, 'mic-processor');
     const mudo = ctx.createGain(); mudo.gain.value = 0;
     fonte.connect(micNode).connect(mudo).connect(ctx.destination);
-    micNode.port.onmessage = (e) => { if (!PONTE.naCall) aoCapturar(e.data.pcm, e.data.rms); };   // na call do Discord quem ouve é a ponte
+    const este = micNode; micNode.port.onmessage = (e) => { if (micNode !== este) return; if (!PONTE.naCall) aoCapturar(e.data.pcm, e.data.rms); };   // só o microfone atual conta   // na call do Discord quem ouve é a ponte
   }
   function volume() {
     if (!ganho) return;
     const EST = A.est(), av = (EST && EST.avatar) || {};
     ganho.gain.value = av.mudo || PONTE.naCall ? 0 : ((Number(A.aud().vol) || 100) / 100) * ((av.volume ?? 100) / 100);   // na call: a voz sai pelo Discord (sem eco aqui)
   }
+  // solta o microfone DE VERDADE: antes o processador antigo continuava ligado na fonte e mandava blocos (silêncio) junto com o novo,
+  // e a cada desligar/ligar o Google recebia o áudio repetido 2x, 3x… (fala picotada e esticada = ela entendia tudo errado)
   function soltarMic() {
-    try { micNode && micNode.disconnect(); } catch (_) {}
+    const n = micNode, f = micFonte;
+    micNode = null; micFonte = null;
+    if (n) { try { n.port.onmessage = null; n.port.postMessage('parar'); } catch (_) {} try { n.disconnect(); } catch (_) {} }
+    if (f) { try { f.disconnect(); } catch (_) {} }
     if (micStream) micStream.getTracks().forEach((t) => t.stop());
-    micStream = null; micNode = null;
+    micStream = null;
   }
   function limparAudio() { ponteMandar({ t: 'cortar' }); if (player) player.port.postMessage({ type: 'clear' }); blocosAltos = 0; restaurar(); falaAte = Date.now(); }
   function abaixar() { if (!ganho) return; ganho.gain.setTargetAtTime(0.15 * ganho.gain.value, ctx.currentTime, 0.02); clearTimeout(timerAbaixado); timerAbaixado = setTimeout(restaurar, 700); }

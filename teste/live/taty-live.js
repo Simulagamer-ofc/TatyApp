@@ -96,13 +96,24 @@
     w.onmessage = async (e) => {
       let m; try { m = JSON.parse(e.data); } catch (_) { return; }
       if (m.op === 0) { const d = { rpcVersion: 1, eventSubscriptions: 0 }; const au = m.d && m.d.authentication; if (au) { if (!c.senha) { OBS.erro = 'O OBS pede senha: coloque a senha do WebSocket no painel.'; } d.authentication = await sha256b64((await sha256b64(c.senha + au.salt)) + au.challenge); } w.send(JSON.stringify({ op: 1, d })); }
-      else if (m.op === 2) { OBS.ok = true; clearTimeout(t); log('sistema', '🎬 OBS conectado', true); res(true); }
+      else if (m.op === 2) { OBS.ok = true; clearTimeout(t); log('sistema', '🎬 OBS conectado', true); res(true); setTimeout(obsNomesPraEla, 500); }
       else if (m.op === 7) { const p = OBS.pend.get(m.d.requestId); if (p) { OBS.pend.delete(m.d.requestId); p(m.d); } }
     };
     w.onclose = (e) => { if (OBS.ws !== w) return; if (!OBS.ok && e.code === 4009) OBS.erro = 'Senha do OBS errada.'; OBS.ok = false; clearTimeout(t); res(false); };
     w.onerror = () => {};
   });
   L.obsEstado = () => ({ ok: OBS.ok, erro: OBS.erro });
+  // conta pra ela os nomes das cenas e fontes de áudio do OBS: assim ela entende "som de pad" = Soundpad, "live pix" = LivePix
+  async function obsNomesPraEla() {
+    if (!OBS.ok || !ws || ws.readyState !== 1 || !pronto) return;
+    const c = await obsPedir('GetSceneList'), f = await obsPedir('GetInputList');
+    const cenas = ((c && c.responseData && c.responseData.scenes) || []).map((x) => x.sceneName).reverse(), fontes = ((f && f.responseData && f.responseData.inputs) || []).map((x) => x.inputName);
+    if (!cenas.length && !fontes.length) return;
+    OBS.nomes = { cenas, fontes };
+    ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[OBS — só para você saber, não responda] Nomes exatos no OBS do streamer. Cenas: ' + cenas.join(', ') + '. Fontes (áudio e outras): ' + fontes.join(', ') + '. Quando ele pedir pra trocar cena ou mutar algo, use obs_control com o nome EXATO desta lista que mais parece com o que ele falou (ex.: "som de pad" = Soundpad).' }] }], turnComplete: false } }));
+    log('sistema', '🎬 contei pra ela os nomes do OBS (' + cenas.length + ' cenas, ' + fontes.length + ' fontes)', true);
+  }
+  L.obsNomesPraEla = obsNomesPraEla;
   function obsPedir(tipo, dados) { return new Promise((res) => { if (!OBS.ok || !OBS.ws || OBS.ws.readyState !== 1) return res(null); const id = 'r' + (++OBS.n); OBS.pend.set(id, res); OBS.ws.send(JSON.stringify({ op: 6, d: { requestType: tipo, requestId: id, requestData: dados || {} } })); setTimeout(() => { if (OBS.pend.has(id)) { OBS.pend.delete(id); res(null); } }, 5000); }); }
   const nrm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   // acha o nome mais parecido (o Google escreve "som de pad" pra "Soundpad", "musica off" pra "Música OFF"...)
@@ -262,7 +273,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') manterTela(); });
   L.telaPresa = () => !!travaTela;   // usado pelos testes
   L.testesAtivos = () => { const t = teste(); return !!(t.voz || t.busca || t.emocao || t.outra); };
-  let ctx = null, player = null, ganho = null, audioEl = null, micStream = null, micNode = null;
+  let ctx = null, player = null, ganho = null, audioEl = null, micStream = null, micNode = null, micFonte = null;
   let falaAte = 0, ultimaFalaStreamer = 0, tocando = false, blocosAltos = 0, timerAbaixado = 0;
   let turnoTexto = '', turnoOuvi = '', ultimoEventoFala = 0, eventoFalaPendente = 0;
   let bloqueio = '', ultimoFeed = 0, ultimoPump = 0, cursor = -1;
@@ -360,7 +371,24 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     }
   }
   L.economiaInfo = () => ({ enviados: ECON.enviados, poupados: ECON.poupados, enviando: ECON.enviando, maxRms: ECON.maxRms, piso: ECON.mins.length ? Math.min(...ECON.mins) : 0 });
-  function enviarBloco(pcm) { ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(pcm), mimeType: 'audio/pcm;rate=16000' } } })); }
+  function enviarBloco(pcm) { if (GRAV.ate) gravarBloco(pcm); ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(pcm), mimeType: 'audio/pcm;rate=16000' } } })); }
+  // 🎧 OUVIR O QUE ELA OUVE: grava 10 s exatamente do áudio que vai pro Google e toca de volta (diagnóstico)
+  const GRAV = { ate: 0, partes: [] };
+  function gravarBloco(pcm) { if (Date.now() > GRAV.ate) return; GRAV.partes.push(new Int16Array(pcm instanceof ArrayBuffer ? pcm : pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength))); }
+  L.gravarOuvido = (seg = 10) => new Promise((res) => {
+    if (!L.ativo) { res({ ok: false, erro: 'Ligue a Taty ao vivo primeiro.' }); return; }
+    GRAV.partes = []; GRAV.ate = Date.now() + seg * 1000;
+    log('sistema', '🎧 gravando ' + seg + ' s do que ela ouve… fale normal', true);
+    setTimeout(async () => {
+      GRAV.ate = 0; const n = GRAV.partes.reduce((t, p) => t + p.length, 0);
+      if (!n) { log('sistema', '🎧 nada foi mandado nesses ' + seg + ' s (com a economia, silêncio não vai)', true); res({ ok: true, amostras: 0 }); return; }
+      const ctx = new (window.AudioContext || window.webkitAudioContext)(), buf = ctx.createBuffer(1, n, 16000), ch = buf.getChannelData(0); let i = 0, pico = 0;
+      for (const p of GRAV.partes) for (const v of p) { ch[i++] = v / 32768; pico = Math.max(pico, Math.abs(v / 32768)); }
+      log('sistema', '🎧 tocando o que ela ouviu (' + (n / 16000).toFixed(1) + ' s, volume máximo ' + Math.round(pico * 100) + '%)', true);
+      const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start(); src.onended = () => ctx.close();
+      res({ ok: true, amostras: n, pico });
+    }, seg * 1000 + 200);
+  });
   function abrirPorta(texto) {
     if (!pronto || bloqueio || !ws || ws.readyState !== 1 || porta) return;
     const agora = Date.now();
@@ -511,21 +539,27 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     }
     if (A.aud().saida && audioEl && audioEl.setSinkId) await audioEl.setSinkId(A.aud().saida).catch(() => {});
     if (A.listarDisp) A.listarDisp();   // com o microfone liberado, os nomes das saídas aparecem
-    const fonte = ctx.createMediaStreamSource(micStream);
+    if (micNode) { const novo = micStream; micStream = null; soltarMic(); micStream = novo; }   // garantia: nunca dois microfones ao mesmo tempo
+    const fonte = ctx.createMediaStreamSource(micStream); micFonte = fonte;
     micNode = new AudioWorkletNode(ctx, 'mic-processor');
     const mudo = ctx.createGain(); mudo.gain.value = 0;
     fonte.connect(micNode).connect(mudo).connect(ctx.destination);
-    micNode.port.onmessage = (e) => { if (!PONTE.naCall) aoCapturar(e.data.pcm, e.data.rms); };   // na call do Discord quem ouve é a ponte
+    const este = micNode; micNode.port.onmessage = (e) => { if (micNode !== este) return; if (!PONTE.naCall) aoCapturar(e.data.pcm, e.data.rms); };   // só o microfone atual conta   // na call do Discord quem ouve é a ponte
   }
   function volume() {
     if (!ganho) return;
     const EST = A.est(), av = (EST && EST.avatar) || {};
     ganho.gain.value = av.mudo || PONTE.naCall ? 0 : ((Number(A.aud().vol) || 100) / 100) * ((av.volume ?? 100) / 100);   // na call: a voz sai pelo Discord (sem eco aqui)
   }
+  // solta o microfone DE VERDADE: antes o processador antigo continuava ligado na fonte e mandava blocos (silêncio) junto com o novo,
+  // e a cada desligar/ligar o Google recebia o áudio repetido 2x, 3x… (fala picotada e esticada = ela entendia tudo errado)
   function soltarMic() {
-    try { micNode && micNode.disconnect(); } catch (_) {}
+    const n = micNode, f = micFonte;
+    micNode = null; micFonte = null;
+    if (n) { try { n.port.onmessage = null; n.port.postMessage('parar'); } catch (_) {} try { n.disconnect(); } catch (_) {} }
+    if (f) { try { f.disconnect(); } catch (_) {} }
     if (micStream) micStream.getTracks().forEach((t) => t.stop());
-    micStream = null; micNode = null;
+    micStream = null;
   }
   function limparAudio() { ponteMandar({ t: 'cortar' }); if (player) player.port.postMessage({ type: 'clear' }); blocosAltos = 0; restaurar(); falaAte = Date.now(); }
   function abaixar() { if (!ganho) return; ganho.gain.setTargetAtTime(0.15 * ganho.gain.value, ctx.currentTime, 0.02); clearTimeout(timerAbaixado); timerAbaixado = setTimeout(restaurar, 700); }
@@ -672,7 +706,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (m.setupComplete) {
       if (!pronto) log('sistema', '🔧 conectada · modelo ' + String((setup.modelos || [])[modeloIdx] || '?').replace(/^models\//, '') + ' · idioma: ' + (idiomaFixo ? 'português fixo' : 'AUTOMÁTICO') + ' · economia: ' + (economia() ? 'ligada' : 'desligada') + ' · conta ' + (contaInfo.conta || '?'), true);
       if (novoAtivo && modeloIdx === 0 && !pronto && !L.avisouNovo) { L.avisouNovo = true; A.toast('Taty conectada no modelo novo (' + novoAtivo + ').'); }
-      setTimeout(() => { avisarVer(); if (OUTRA.canal && ws && ws.readyState === 1) ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[AVISO — não responda agora] O streamer pediu para você acompanhar a live de ' + OUTRA.canal + ' na Twitch. Quando ele perguntar do chat de lá, use read_other_live_chat.' }] }], turnComplete: false } })); }, 1500);
+      setTimeout(() => { avisarVer(); obsNomesPraEla(); if (OUTRA.canal && ws && ws.readyState === 1) ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[AVISO — não responda agora] O streamer pediu para você acompanhar a live de ' + OUTRA.canal + ' na Twitch. Quando ele perguntar do chat de lá, use read_other_live_chat.' }] }], turnComplete: false } })); }, 1500);
       pronto = true; tentativas = 0; renovando = false; caiuSozinha = false; if (!sessaoDesde) sessaoDesde = Date.now(); ultimoContexto = Date.now() - 235000; ultimoContextoTexto = '';   // manda o contexto da live uns segundos depois de conectar
       if (anterior && anterior !== conexao) try { anterior.close(); } catch (_) {}
       status(modoChamar ? 'Ao vivo · só quando chamar "Taty"' + (pelaVoz ? ' (ela ouve e reconhece o nome)' : '') : 'Ao vivo · te escutando', 'ok');

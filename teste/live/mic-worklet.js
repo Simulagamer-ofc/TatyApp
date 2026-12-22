@@ -16,6 +16,7 @@ const CORTE = 7000;             // Hz
 class MicProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
+    this.parado = false; this.port.onmessage = (e) => { if (e.data === 'parar') this.parado = true; };   // microfone solto: este processador encerra de vez
     this.razao = sampleRate / TAXA_SAIDA;      // ex.: 48000/16000 = 3 ; 44100/16000 = 2,756
     this.fc = CORTE / sampleRate;              // corte normalizado (ciclos por amostra de entrada)
     this.TAM = 8192;                           // histórico circular das amostras de entrada
@@ -55,6 +56,7 @@ class MicProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs) {
+    if (this.parado) return false;
     const canal = inputs[0] && inputs[0][0];
     if (!canal) return true;
     for (let i = 0; i < canal.length; i++) {
