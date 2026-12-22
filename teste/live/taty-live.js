@@ -164,16 +164,16 @@
   // ===== LEMBRETES PELA VOZ (no navegador; não gasta crédito até a hora de falar) =====
   const LEMB = { lista: [], n: 0 };
   function lembreteDisparar(l) {
-    if (!L.ativo) return;
-    if (l.chat) escreverNoChat('ambas', l.chat).catch(() => {});
-    if (l.texto) aoEvento({ tipo: 'lembrete', em: Date.now(), prioridade: 2, rotulo: '⏰ lembrete: ' + l.texto, texto: '[EVENTO LEMBRETE] Lembre o streamer agora, em uma frase curta e natural: ' + l.texto + '. Não continue o assunto anterior.' });
+    // a mensagem do chat foi pedida pelo streamer quando criou o lembrete: vai mesmo com ele calado (antes o filtro "só quando o streamer pedir" barrava)
+    if (l.chat) escreverNoChat('ambas', l.chat, true).then((r) => log('sistema', '⏰ lembrete no chat: ' + (r && r.ok ? 'enviado ✓' : 'não foi ✗ ' + JSON.stringify((r && (r.resultado || r.error)) || '')), true)).catch(() => {});
+    if (l.texto && L.ativo) aoEvento({ tipo: 'lembrete', em: Date.now(), prioridade: 2, rotulo: '⏰ lembrete: ' + l.texto, texto: '[EVENTO LEMBRETE] Lembre o streamer agora, em uma frase curta e natural: ' + l.texto + '. Não continue o assunto anterior.' });
     if (l.repetir) l.quando = Date.now() + l.min * 60000; else LEMB.lista = LEMB.lista.filter((x) => x !== l);
   }
   setInterval(() => { const ag = Date.now(); for (const l of LEMB.lista.slice()) if (ag >= l.quando) lembreteDisparar(l); }, 5000);
   L.lembretes = () => LEMB.lista.map((l) => ({ id: l.id, texto: l.texto, chat: l.chat, em_min: Math.max(0, Math.round((l.quando - Date.now()) / 60000)), repetir: l.repetir }));
   L.lembreteAgora = (id) => { const l = LEMB.lista.find((x) => x.id === id); if (l) l.quando = 0; };   // usado pelos testes
   const FERR_LEMB = [
-    { name: 'set_reminder', description: 'Cria um lembrete pro streamer (só quando ele pedir): daqui a X minutos você fala o lembrete; pode repetir e/ou mandar uma mensagem no chat (ex.: divulgar o Discord a cada 20 min).', parameters: { type: 'OBJECT', properties: { minutes: { type: 'INTEGER', description: 'Daqui a quantos minutos (1 a 240).' }, text: { type: 'STRING', description: 'O que lembrar em voz (pode ficar vazio se for só mensagem no chat).' }, repeat: { type: 'BOOLEAN', description: 'Repetir a cada X minutos.' }, chat_message: { type: 'STRING', description: 'Mensagem pra mandar no chat na hora (opcional).' } }, required: ['minutes'] } },
+    { name: 'set_reminder', description: 'Cria um lembrete pro streamer (só quando ele pedir): daqui a X minutos você fala o lembrete; pode repetir e/ou mandar uma mensagem no chat (ex.: divulgar o Discord a cada 20 min).', parameters: { type: 'OBJECT', properties: { minutes: { type: 'INTEGER', description: 'Daqui a quantos minutos (1 a 240).' }, text: { type: 'STRING', description: 'O que lembrar em voz (pode ficar vazio se for só mensagem no chat).' }, repeat: { type: 'BOOLEAN', description: 'Repetir a cada X minutos.' }, chat_message: { type: 'STRING', description: 'Mensagem pra mandar no chat na hora (opcional). Sem links: para divulgar algo use o comando do canal (ex.: !discord).' } }, required: ['minutes'] } },
     { name: 'list_reminders', description: 'Lista os lembretes ativos.', parameters: { type: 'OBJECT', properties: {} } },
     { name: 'cancel_reminders', description: 'Cancela um lembrete (pelo id) ou todos (id="todos").', parameters: { type: 'OBJECT', properties: { id: { type: 'STRING' } }, required: ['id'] } },
   ];
@@ -297,7 +297,9 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
 - Tenha opinião e escolha um lado quando perguntarem. Provocação na esportiva: rebata com ironia leve e classe, sem pedir desculpa à toa e sem ofender ninguém.
 - TOM AUTOMÁTICO: perceba pelo tom da voz e pelo assunto e troque de jeito sozinha, sem anunciar. Zoeira → brincalhona e rápida. Provocação ou besteira óbvia → sarcástica e afiada (nunca cruel). Ele irritado, frustrado ou assunto sério → séria, calma e direta, sem piada. Animado ou comemorando → acompanhe a empolgação. Se ele pedir um jeito pela voz ("fica sarcástica", "fala sério"), mantenha esse jeito até ele pedir outro.
 - GRINGO NO CHAT: se alguém escrever no chat em outro idioma, a resposta ESCRITA (send_chat_message) vai no idioma da pessoa; na voz continue em português e conte pro streamer o que a pessoa disse. Se o streamer pedir pra traduzir ou responder alguém em outra língua, faça.
-- CHAT E COMANDOS: você SEMPRE consegue ler o chat (read_live_chat). Quando o streamer pedir pra escrever no chat, dar um aviso ou disparar um comando (ex.: !discord, !so fulano, !desafio, !resumo), chame send_chat_message com o texto exato (o comando começa com !). Só diga que mandou DEPOIS que a ferramenta responder que foi enviado; se ela recusar, diga o motivo em poucas palavras. Nunca finja que mandou.`;
+- CHAT E COMANDOS: você SEMPRE consegue ler o chat (read_live_chat). Quando o streamer pedir pra escrever no chat, dar um aviso ou disparar um comando (ex.: !discord, !so fulano, !desafio, !resumo), chame send_chat_message com o texto exato (o comando começa com !). Só diga que mandou DEPOIS que a ferramenta responder que foi enviado; se ela recusar, diga o motivo em poucas palavras. Nunca finja que mandou.
+- ENTENDER DIREITO: se não entendeu o pedido, pergunte curto ("repete o nome da fonte?") em vez de chutar. Não fique comentando a qualidade do áudio.
+- FERRAMENTAS: use os nomes exatos de cenas e fontes que você recebeu. Se uma ferramenta der erro, diga o motivo em poucas palavras e tente no máximo mais uma vez; não invente que funcionou.`;
   const canceladas = new Set();
 
   // ---------- MODO "SÓ QUANDO CHAMAR" (trava real, antes do Gemini) ----------
@@ -575,6 +577,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
   L.paradaHa = (ms) => { ultimaAtividade = Date.now() - ms; };   // usado pelos testes
   function conferirParada(agora) {
     if (!L.ativo || PONTE.naCall || VER.stream || agora - ultimaAtividade < PARADA_MS) return;
+    if (LEMB.lista.some((l) => l.texto)) return;   // tem lembrete de voz marcado: ela não pode desligar antes da hora
     log('sistema', '💤 desliguei sozinha: 15 minutos sem ninguém falar comigo (economia). É só ligar de novo.', true);
     A.toast('A Taty desligou sozinha depois de 15 minutos parada (economia).'); desligar();
   }
@@ -848,7 +851,7 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
       const link = String(a.url || ultimoLink || '').trim();
       if (!link) return { ok: false, error: 'O streamer ainda não mandou nenhum link. Peça pra ele colar no campo "Link pra Thalita" do painel.' };
       log('sistema', '🔗 abrindo: ' + link.slice(0, 80) + (a.watch ? ' (assistindo o vídeo)' : ''), true); evento({ tipo: 'pensando', ms: 12000 });
-      const j = await Promise.race([api({ acao: 'ler_link', link, pergunta: String(a.question || '').slice(0, 300), assistir: a.watch ? '1' : '' }), new Promise((r) => setTimeout(() => r({ ok: false, erro: 'O link demorou demais. Diga que não conseguiu ver agora.' }), 28000))]).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor agora.' }));
+      const j = await Promise.race([api({ acao: 'ler_link', link, pergunta: String(a.question || '').slice(0, 300), assistir: a.watch ? '1' : '' }), new Promise((r) => setTimeout(() => r({ ok: false, erro: 'O link demorou demais. Diga que não conseguiu ver agora.' }), 30000))]).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor agora.' }));
       if (j && j.ok) { const { ok, ...resto } = j; return { ok: true, ...resto }; }
       return { ok: false, error: (j && (j.erro || j.error)) || 'Não consegui abrir o link agora.' };
     }
@@ -860,15 +863,15 @@ COMO CONVERSAR (vale mais que qualquer costume de assistente)
     if (nome === 'send_chat_message') return escreverNoChat(String(a.platform || ''), String(a.text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 280));
     return { ok: false, error: 'Ferramenta desconhecida: ' + nome };
   }
-  async function escreverNoChat(p, texto) {
+  async function escreverNoChat(p, texto, doLembrete = false) {
     if (!['twitch', 'youtube', 'ambas'].includes(p)) return { ok: false, error: 'platform deve ser twitch, youtube ou ambas.' };
     if (!texto) return { ok: false, error: 'Texto vazio.' };
     if (bloqueio) return { ok: false, error: bloqueio };
     const agora = Date.now(), plats = p === 'ambas' ? ['twitch', 'youtube'] : [p];
     const pediu = agora - ultimaFalaStreamer < 180000, respondendo = plats.some((x) => agora - (ultimoChatPlat[x] || 0) < 120000);
-    if (!pediu && !respondendo) return { ok: false, error: 'Só use para responder alguém do chat ou quando o streamer pedir.' };
-    if (agora - ultimoEnvioChat < 2000) return { ok: false, error: 'Espere 2 segundos entre uma mensagem e outra e tente de novo.' };
-    if (/https?:\/\/|www\./i.test(texto)) return { ok: false, error: 'Sem links no chat.' };
+    if (!doLembrete && !pediu && !respondendo) return { ok: false, error: 'Só use para responder alguém do chat ou quando o streamer pedir.' };
+    if (agora - ultimoEnvioChat < 2000) { if (!doLembrete) return { ok: false, error: 'Espere 2 segundos entre uma mensagem e outra e tente de novo.' }; await new Promise((r) => setTimeout(r, 2100)); }
+    if (/https?:\/\/|www\./i.test(texto)) return { ok: false, error: 'Sem links no chat: use o comando do canal (ex.: !discord).' };
     ultimoEnvioChat = agora;
     const res = {};
     for (const x of plats) {
