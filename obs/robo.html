@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robô — assistente da live (OBS)</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;font-family:Arial,sans-serif;color:#fff}
+/* ===== robô: o mesmo desenho original (PNG intocado), só flutua e brilha ===== */
+#robot{position:absolute;top:0;left:0;pointer-events:none;will-change:transform;transform-origin:center}
+#robot img{width:100%;height:100%;display:block;object-fit:contain;filter:drop-shadow(0 0 5px #ff333355);transition:filter .3s}
+#core{position:absolute;left:50%;top:50%;width:11%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,#fff4,#ff252522 35%,transparent 70%);box-shadow:0 0 18px #ff2222;mix-blend-mode:screen}
+/* estados: só luz em volta, o desenho não muda */
+#robot.pensando img{filter:drop-shadow(0 0 7px #ff3333aa)}
+#robot.falando img{filter:drop-shadow(0 0 9px #ff2a2acc)}
+#robot.comemorando img{filter:drop-shadow(0 0 14px #ff3030) drop-shadow(0 0 28px #ff000088)}
+.anel{position:absolute;left:50%;top:50%;width:30%;aspect-ratio:1;border-radius:50%;border:3px solid #ff3a3a;transform:translate(-50%,-50%) scale(.4);opacity:0;pointer-events:none;box-shadow:0 0 14px #ff2020}
+.anel.vai{animation:anel 1.1s ease-out forwards}
+@keyframes anel{0%{opacity:.95;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(-50%,-50%) scale(3.2)}}
+#pts{position:absolute;left:50%;bottom:-6%;transform:translateX(-50%);display:none;gap:6px}
+#robot.pensando #pts{display:flex}
+#pts i{width:9px;height:9px;border-radius:50%;background:#ff3a3a;box-shadow:0 0 8px #ff2020;animation:pt 1s infinite ease-in-out}
+#pts i:nth-child(2){animation-delay:.15s}#pts i:nth-child(3){animation-delay:.3s}
+@keyframes pt{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-5px)}}
+/* ===== balão ===== */
+#balao{position:absolute;left:0;top:0;max-width:min(440px,80vw);background:#0d0e11ee;border:2px solid #d22b2b;border-radius:14px;padding:10px 14px 12px;box-shadow:0 0 18px #ff202055,0 8px 22px #0008;opacity:0;transform:translateY(8px) scale(.96);transition:opacity .25s,transform .25s;pointer-events:none}
+#balao.on{opacity:1;transform:none}
+#balao .topo{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:bold;letter-spacing:.5px;margin-bottom:5px;color:#ff8a8a}
+#balao .plat{font-size:11px;padding:2px 7px;border-radius:6px;background:#3a1416;border:1px solid #ff4545;color:#fff}
+#balao .plat.twitch{background:#2a1846;border-color:#9b6bff}
+#balao .plat.youtube{background:#3a0f10;border-color:#ff3b3b}
+#balao .sim{font-size:11px;padding:2px 7px;border-radius:6px;background:#5a4300;border:1px solid #ffc400;color:#ffe07a}
+#balao .tx{font-size:20px;line-height:1.3;color:#fff;word-wrap:break-word}
+#aviso{position:fixed;right:10px;bottom:10px;font-size:12px;background:#000a;border:1px solid #a33;border-radius:8px;padding:5px 9px;display:none}
+/* ===== painel (some no OBS; tecla H mostra) ===== */
+#panel{position:fixed;left:20px;top:20px;width:340px;max-height:calc(100vh - 40px);overflow:auto;background:#131519f2;border:1px solid #803030;border-radius:16px;padding:16px 18px;box-shadow:0 12px 40px #0005}
+h1{font-size:18px;margin:0 0 6px}h2{font-size:14px;margin:16px 0 6px;color:#ff8a8a}p{font-size:12.5px;line-height:1.45;color:#c9c9cb;margin:6px 0}
+label{display:block;font-size:13px;margin:10px 0}input[type=range],input[type=number],input[type=password]{display:block;width:100%;accent-color:#ff4545;margin-top:6px}
+input[type=number],input[type=password]{background:#0b0c0f;color:#fff;border:1px solid #6a2a2e;border-radius:8px;padding:7px}
+.lin{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:13px}.lin input{width:auto;margin:0;accent-color:#ff4545}
+button{background:#3a2024;color:white;border:1px solid #a24b51;border-radius:9px;padding:8px 10px;cursor:pointer;font-weight:bold;margin:3px 2px;font-size:12.5px}
+button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}
+.st{font-size:12px;color:#ffd0d0;min-height:16px}
+.obs #panel{display:none}.checker{background-color:#20232a;background-image:linear-gradient(45deg,#30343d 25%,transparent 25%),linear-gradient(-45deg,#30343d 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#30343d 75%),linear-gradient(-45deg,transparent 75%,#30343d 75%);background-size:40px 40px;background-position:0 0,0 20px,20px -20px,-20px 0}
+</style></head><body>
+<div id="robot" role="img" aria-label="Robô preto e vermelho flutuando"><img src="robo.png" alt="" draggable="false"><div id="core"></div><div class="anel" id="a1"></div><div class="anel" id="a2"></div><div id="pts"><i></i><i></i><i></i></div></div>
+<div id="balao"><div class="topo"><span id="bNome">ROBÔ</span><span id="bPlat" class="plat" hidden></span><span id="bSim" class="sim" hidden>SIMULAÇÃO</span></div><div class="tx" id="bTx"></div></div>
+<div id="aviso"></div>
+
+<section id="panel">
+<h1>Robô • assistente da live</h1>
+<p>Responde quem usa <b>!robo</b> na Twitch e no YouTube, fala a resposta e comemora os alertas. Tecla <b>H</b> mostra/oculta este painel; <b>espaço</b> pausa o movimento.</p>
+<div class="st" id="stConexao">Conectando…</div>
+
+<h2>Aparência</h2>
+<label>Tamanho <input id="size" type="range" min="100" max="420" value="230"></label>
+<label>Movimento (velocidade) <input id="speed" type="range" min="10" max="160" value="55"></label>
+<button id="pause">Pausar movimento</button><button id="center">Centralizar</button><button id="background">Fundo de conferência</button><button id="obs">Modo OBS</button>
+
+<h2>Voz</h2>
+<div class="lin"><input type="checkbox" id="vozOn" checked><span>Falar as respostas</span></div>
+<label>Volume <input id="volume" type="range" min="0" max="100" value="90"></label>
+<button id="parar">⏹ Interromper fala</button>
+
+<h2>Testar sem estar ao vivo (SIMULAÇÃO)</h2>
+<p>Só aparece aqui no robô: não vai pro chat e não gasta IA.</p>
+<button data-sim="robo_twitch">!robo Twitch</button><button data-sim="robo_youtube">!robo YouTube</button><button data-sim="fila">2 chats juntos</button>
+<button data-sim="follow">Follow</button><button data-sim="sub">Sub</button><button data-sim="sub_presente">Sub presente</button><button data-sim="bits">Bits</button><button data-sim="raid">Raid</button>
+<button data-sim="membro">Membro YT</button><button data-sim="superchat">Super Chat</button><button data-sim="supersticker">Super Sticker</button><button data-sim="doacao">Doação</button><button data-sim="resgate">Resgate</button>
+
+<h2>Respostas e limites (no servidor)</h2>
+<p>Precisa da senha da Taty (fica salva só neste computador). Vale para as duas plataformas na hora.</p>
+<label>Senha da Taty <input id="senha" type="password" autocomplete="off"></label>
+<div class="lin"><input type="checkbox" id="cLigado"><span>Robô responde o !robo</span></div>
+<div class="lin"><input type="checkbox" id="cTwitch"><span>Twitch</span><input type="checkbox" id="cYoutube"><span>YouTube</span></div>
+<label>Máximo de respostas por minuto <input id="cMin" type="number" min="1" max="30"></label>
+<label>Máximo de respostas por dia (limita o gasto) <input id="cDia" type="number" min="1" max="2000"></label>
+<button id="cLer">Carregar</button><button id="cSalvar">Salvar</button>
+<div class="st" id="cSt"></div>
+</section>
+
+<script>
+(() => { 'use strict';
+// ---------- configuração ----------
+const FUNC = 'https://gfvtudfdhooavcchdpnm.supabase.co/functions/v1/sg-ia';
+const SB_URL = 'https://gfvtudfdhooavcchdpnm.supabase.co', SB_PUB = 'sb_publishable_BxbOeMIvyAlyTkCMy3sUWg__PpRKnYK';   // chave PÚBLICA (só leitura do que a live já mostra)
+const params = new URLSearchParams(location.search);
+const SALA = (params.get('sala') || 'robo').replace(/[^a-z0-9_-]/gi, '');            // falas do robô
+const SALA_EV = (params.get('eventos') || 'sg').replace(/[^a-z0-9_-]/gi, '');        // alertas (StreamElements via Comando Live)
+const NOME = (params.get('nome') || 'Robô').slice(0, 16);
+const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem('robo_' + k); localStorage.setItem('robo_' + k, v); } catch (_) { return null; } };
+const $ = (id) => document.getElementById(id);
+const robot = $('robot'), core = $('core'), balao = $('balao');
+const obs = params.get('obs') === '1' || !!window.obsstudio || /OBS\//i.test(navigator.userAgent);
+document.body.classList.toggle('obs', obs);
+function value(key, fallback, min, max){ const raw = params.get(key) ?? LS(key); if (raw === null || raw === '') return fallback; const n = Number(raw); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback; }
+let size = value('tamanho', 230, 100, 420), speed = value('velocidade', 55, 10, 160);
+let volume = value('volume', 90, 0, 100) / 100, vozOn = (params.get('voz') ?? LS('voz')) !== '0';
+let stopped = matchMedia('(prefers-reduced-motion: reduce)').matches || params.get('parado') === '1';
+$('size').value = size; $('speed').value = speed; $('volume').value = Math.round(volume * 100); $('vozOn').checked = vozOn;
+$('bNome').textContent = NOME.toUpperCase();
+
+// ---------- movimento original (mesmo caminho em 8, mesma inclinação) + estados ----------
+let phase = 0, last = null, estado = 'parado', estadoAte = 0;
+const updatePause = () => { $('pause').textContent = stopped ? 'Retomar movimento' : 'Pausar movimento'; };
+updatePause();
+let pos = { x: 0, y: 0, w: 0, h: 0 };
+function draw(now){
+  const w = innerWidth, h = innerHeight, rw = Math.min(size, Math.max(1, w - 24), Math.max(1, (h - 24) * 1130 / 1290)), rh = rw * 1290 / 1130;
+  robot.style.width = rw + 'px'; robot.style.height = rh + 'px';
+  const margin = 12, ax = Math.max(0, (w - rw) / 2 - margin), ay = Math.max(0, (h - rh) / 2 - margin);
+  const x = (w - rw) / 2 + Math.sin(phase) * ax * .91, y = (h - rh) / 2 + Math.sin(phase * 2) * ay * .76;
+  const t = (now || 0) / 1000;
+  const bob = estado === 'falando' ? Math.sin(t * 9) * rh * .012 : estado === 'comemorando' ? -Math.abs(Math.sin(t * 7)) * rh * .05 : 0;   // falando: tremidinha; comemorando: pulinhos
+  const turn = Math.sin(phase * 2) * 4 + (estado === 'comemorando' ? Math.sin(t * 10) * 5 : 0);
+  robot.style.transform = `translate(${x}px,${y + bob}px) rotate(${turn}deg)`;
+  // luz vermelha pulsante: mais rápida pensando, acompanha a fala, explode comemorando
+  const freq = estado === 'pensando' ? 14 : estado === 'falando' ? 22 : estado === 'comemorando' ? 30 : 8;
+  const base = estado === 'parado' ? .28 : .45;
+  core.style.opacity = String(Math.min(1, base + .5 * (.5 + .5 * Math.sin(t * freq * (estado === 'parado' ? 1 : .5)))));
+  core.style.transform = `translate(-50%,-50%) scale(${estado === 'comemorando' ? 1.25 + .15 * Math.sin(t * 12) : estado === 'falando' ? 1.05 + .08 * Math.abs(Math.sin(t * 11)) : 1})`;
+  pos = { x, y: y + bob, w: rw, h: rh };
+  posicionarBalao();
+}
+function frame(now){
+  const mult = estado === 'pensando' ? .35 : estado === 'falando' ? .6 : estado === 'comemorando' ? 1.6 : 1;   // pensando quase para; falando mais calmo
+  if (last !== null && !stopped) phase += Math.min(.05, (now - last) / 1000) * speed * mult / 120;
+  last = now;
+  if (estadoAte && now > estadoAte) { estadoAte = 0; if (estado === 'comemorando') setEstado(falando ? 'falando' : 'parado'); }
+  draw(now); requestAnimationFrame(frame);
+}
+function setEstado(e, ms){ estado = e; robot.className = e; if (ms) estadoAte = performance.now() + ms; }
+function aneis(){ for (const [i, id] of ['a1', 'a2'].entries()) { const a = $(id); a.classList.remove('vai'); void a.offsetWidth; setTimeout(() => a.classList.add('vai'), i * 280); } }
+
+// ---------- balão ----------
+let balaoAte = 0;
+function mostrarBalao(texto, quem, plat, simulado){
+  $('bNome').textContent = quem ? `${NOME.toUpperCase()} → ${quem}` : NOME.toUpperCase();
+  const bp = $('bPlat'); bp.hidden = !plat; bp.className = 'plat ' + (plat || ''); bp.textContent = plat === 'youtube' ? 'YOUTUBE' : plat === 'twitch' ? 'TWITCH' : '';
+  $('bSim').hidden = !simulado;
+  $('bTx').textContent = texto;                 // textContent: nada do chat vira HTML/código
+  balao.classList.add('on'); posicionarBalao();
+}
+function esconderBalao(){ balao.classList.remove('on'); }
+function posicionarBalao(){
+  if (!balao.classList.contains('on')) return;
+  const bw = balao.offsetWidth, bh = balao.offsetHeight, W = innerWidth, H = innerHeight;
+  let bx = pos.x + pos.w / 2 - bw / 2, by = pos.y - bh - 10;
+  if (by < 8) by = pos.y + pos.h + 10;            // sem espaço em cima: vai pra baixo
+  if (by + bh > H - 8) by = Math.max(8, H - bh - 8);
+  bx = Math.max(8, Math.min(W - bw - 8, bx));
+  balao.style.left = bx + 'px'; balao.style.top = by + 'px';
+}
+setInterval(() => { if (balaoAte && Date.now() > balaoAte && !falando) { balaoAte = 0; esconderBalao(); } }, 300);
+
+// ---------- fila única (Twitch + YouTube + alertas): um de cada vez ----------
+const fila = []; let falando = false, cancelado = 0, audioAtual = null;
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+function tocarSom(url){
+  return new Promise((ok) => { const a = new Audio(url); a.volume = volume; audioAtual = a; let f = false; const t = (r) => { if (!f) { f = true; ok(r); } };
+    a.onended = () => t(true); a.onerror = () => t(false); a.play().catch(() => t(false)); setTimeout(() => t(true), 25000); });
+}
+function pedacos(f, max = 180){ const o = []; let a = ''; for (const w of f.split(/\s+/)) { if ((a + ' ' + w).trim().length > max) { o.push(a); a = w; } else a = (a + ' ' + w).trim(); } if (a) o.push(a); return o; }
+async function falar(texto, idFala){
+  if (!vozOn || volume === 0) return esperar(Math.min(9000, texto.length * 60 + 1200));
+  const c0 = cancelado;
+  if (idFala && await tocarSom(`${FUNC}?acao=tts&sala=${encodeURIComponent(SALA)}&id=${idFala}`)) return;   // a mesma voz da IA (servidor)
+  for (const p of pedacos(texto)) { if (c0 !== cancelado) return; if (!await tocarSom('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=pt-BR&q=' + encodeURIComponent(p))) break; }
+}
+const TEXTO_EVENTO = { follow: 'Valeu pelo follow, {q}!', sub: 'Sub do {q}! Valeu demais!', sub_presente: '{q} mandou sub de presente!', bits: '{v} bits do {q}! Valeu!',
+  raid: 'Raid do {q} com {v} pessoas! Sejam bem-vindos!', inscrito: 'Valeu por se inscrever, {q}!', membro: '{q} virou membro! Bem-vindo!', doacao: 'Valeu pelo apoio, {q}!',
+  superchat: 'Super Chat do {q}! Valeu!', membro_presente: '{q} deu assinaturas de membro de presente!', supersticker: 'Super Sticker do {q}! Valeu!', resgate: '{q} resgatou {t}!' };
+const PLAT_EVENTO = { follow: 'twitch', sub: 'twitch', sub_presente: 'twitch', bits: 'twitch', raid: 'twitch', membro: 'youtube', membro_presente: 'youtube', superchat: 'youtube', supersticker: 'youtube', inscrito: 'youtube' };
+async function processar(){
+  if (falando || !fila.length) return;
+  falando = true; const c0 = cancelado;
+  const it = fila.shift();
+  if (it.tipo === 'evento') {
+    const tx = (TEXTO_EVENTO[it.evento] || 'Valeu, {q}!').replace('{q}', it.quem || 'galera').replace('{v}', it.valor || '').replace('{t}', it.texto || 'uma recompensa');
+    setEstado('comemorando', 3200); aneis(); mostrarBalao(tx, '', it.p || PLAT_EVENTO[it.evento] || '', it.sim);
+    await Promise.all([esperar(3300), falar(tx, 0)]);
+  } else {
+    setEstado('falando'); mostrarBalao(it.texto, it.quem, it.p, it.sim);
+    await falar(it.texto, it.id);
+  }
+  if (c0 !== cancelado) return;
+  balaoAte = Date.now() + 1800; falando = false;
+  if (pendente.size) setEstado('pensando'); else if (estado !== 'pensando') setEstado('parado');
+  await esperar(500);
+  processar();
+}
+function pararTudo(){
+  cancelado++; fila.length = 0;
+  if (audioAtual) { try { audioAtual.pause(); audioAtual.src = ''; } catch (_) {} audioAtual = null; }
+  falando = false; balaoAte = 0; esconderBalao(); setEstado('parado');
+}
+// pergunta chegou: mostra "pensando" com o nome e a plataforma até a resposta sair
+const pendente = new Map();   // quem → plataforma
+function pensando(quem, p, sim){
+  pendente.set(String(quem || '').toLowerCase(), p || '');
+  if (!falando) { setEstado('pensando'); mostrarBalao('…', quem, p, sim); }
+  setTimeout(() => { if (estado === 'pensando' && !falando) { setEstado('parado'); esconderBalao(); } }, 15000);   // nunca fica preso pensando
+}
+
+// ---------- dados reais (servidor) ----------
+const recentes = new Map();   // evita o mesmo alerta duas vezes (StreamElements + chat do YouTube)
+function jaVisto(chave){ const ag = Date.now(); for (const [k, t] of recentes) if (ag - t > 90000) recentes.delete(k); if (recentes.has(chave)) return true; recentes.set(chave, ag); return false; }
+let ult = { robo: 0, ev: 0, yt: 0 }, iniciado = { robo: false, ev: false, yt: false };
+async function lerSala(sala, chave){
+  const base = `${SB_URL}/rest/v1/iris_voz?select=id,estado,texto&sala=eq.${encodeURIComponent(sala)}`, h = { apikey: SB_PUB };
+  if (!iniciado[chave]) { const j = await (await fetch(base + '&order=id.desc&limit=1', { headers: h })).json(); ult[chave] = (j[0] && j[0].id) || 0; iniciado[chave] = true; return []; }
+  const lista = await (await fetch(base + `&id=gt.${ult[chave]}&order=id.asc&limit=20`, { headers: h })).json();
+  for (const ev of lista) ult[chave] = Math.max(ult[chave], ev.id);
+  return lista;
+}
+async function buscar(){
+  try {
+    for (const ev of await lerSala(SALA, 'robo')) {
+      if (ev.estado === 'hud') { let h = {}; try { h = JSON.parse(ev.texto || '{}'); } catch (_) {} if (h.tipo === 'robo_pergunta') pensando(h.quem, h.p); continue; }
+      if (ev.estado === 'ctrl') { let c = {}; try { c = JSON.parse(ev.texto || '{}'); } catch (_) {} if (c.cmd === 'parar' || c.cmd === 'mudo') pararTudo(); continue; }
+      if ((ev.estado === 'voz' || ev.estado === 'fala') && ev.texto) {
+        const m = String(ev.texto).match(/^([^,]{1,30}),\s*([\s\S]+)$/);       // o servidor grava "nome, resposta"
+        const quem = m ? m[1] : '', texto = (m ? m[2] : ev.texto).slice(0, 320);
+        const p = pendente.get(quem.toLowerCase()) || ''; pendente.delete(quem.toLowerCase());
+        fila.push({ tipo: 'fala', id: ev.id, quem, p, texto }); processar();
+      }
+    }
+    if (SALA_EV !== SALA) for (const ev of await lerSala(SALA_EV, 'ev')) {
+      if (ev.estado !== 'hud') continue;
+      let h = {}; try { h = JSON.parse(ev.texto || '{}'); } catch (_) {}
+      if (h.tipo !== 'evento' || h.p === 'teste') continue;
+      const evento = h.evento === 'superchat' && /sticker/i.test(h.texto || '') ? 'supersticker' : h.evento;
+      if (jaVisto(evento.replace('supersticker', 'superchat') + '|' + String(h.quem || '').toLowerCase())) continue;
+      fila.push({ tipo: 'evento', evento, quem: h.quem, valor: h.valor, texto: h.texto, p: h.p || PLAT_EVENTO[evento] || '' }); processar();
+    }
+    $('aviso').style.display = 'none'; $('stConexao').textContent = '🟢 Conectado (modo real): ouvindo !robo e alertas.';
+  } catch (e) { $('aviso').textContent = NOME + ' sem conexão: ' + e.message; $('aviso').style.display = 'block'; $('stConexao').textContent = '🔴 Sem conexão com o servidor.'; }
+}
+// Super Sticker / Super Chat / membro direto do chat do YouTube (leitura que o servidor já faz; não gasta cota extra)
+const YT_EV = { superChatEvent: 'superchat', superStickerEvent: 'supersticker', newSponsorEvent: 'membro', membershipGiftingEvent: 'membro_presente' };
+async function buscarYT(){
+  try {
+    const j = await (await fetch(`${FUNC}?acao=obs_chat_yt&desde=${ult.yt}`)).json();
+    if (!iniciado.yt) { ult.yt = j.n || 0; iniciado.yt = true; return; }
+    ult.yt = Math.max(ult.yt, j.n || 0);
+    for (const m of j.msgs || []) {
+      const evento = YT_EV[m.tipo]; if (!evento) continue;
+      if (jaVisto(evento.replace('supersticker', 'superchat') + '|' + String(m.autor || '').toLowerCase())) continue;
+      fila.push({ tipo: 'evento', evento, quem: m.autor, valor: m.valor || '', p: 'youtube' }); processar();
+    }
+  } catch (_) {}
+}
+const SIMULAR_SO = params.get('simulacao') === '1';
+if (!SIMULAR_SO) { buscar(); setInterval(buscar, 1500); buscarYT(); setInterval(buscarYT, 10000); }
+else $('stConexao').textContent = '🟡 Só simulação (endereço com simulacao=1): nada real é lido.';
+
+// ---------- simulações (não vão pro chat, não chamam a IA) ----------
+const SIM = {
+  robo_twitch: () => simPergunta('ana_gamer', 'twitch', 'Sistemas online. Hoje é Farming Simulator 25, com trator novo na fazenda!'),
+  robo_youtube: () => simPergunta('Carlos Silva', 'youtube', 'Afirmativo, Carlos. A live roda na Twitch e no YouTube ao mesmo tempo.'),
+  fila: () => { simPergunta('ana_gamer', 'twitch', 'Primeira resposta: pela Twitch.'); simPergunta('Carlos Silva', 'youtube', 'Segunda resposta: pelo YouTube, sem atropelar.'); },
+};
+function simPergunta(quem, p, resposta){
+  pensando(quem, p, true);
+  setTimeout(() => { pendente.delete(quem.toLowerCase()); fila.push({ tipo: 'fala', id: 0, quem, p, texto: resposta, sim: true }); processar(); }, 1600);
+}
+const SIM_EV = { follow: ['fulano_tw', 0], sub: ['fulano_tw', 3], sub_presente: ['generoso', 5], bits: ['fulano_tw', 500], raid: ['canal_amigo', 42], membro: ['Maria YT', 1],
+  superchat: ['Maria YT', 'R$ 10,00'], supersticker: ['Maria YT', 'R$ 5,00'], doacao: ['apoiador', 'R$ 20,00'], resgate: ['fulano_tw', 0] };
+document.querySelectorAll('[data-sim]').forEach((b) => b.onclick = () => {
+  const k = b.dataset.sim; if (SIM[k]) return SIM[k]();
+  const [quem, valor] = SIM_EV[k] || ['teste', 0];
+  fila.push({ tipo: 'evento', evento: k, quem, valor, texto: k === 'resgate' ? 'Hidratar o streamer' : '', p: PLAT_EVENTO[k] || '', sim: true }); processar();
+});
+if (params.get('teste')) setTimeout(() => (document.querySelector(`[data-sim="${params.get('teste')}"]`) || {}).click?.(), 800);
+
+// ---------- controles ----------
+$('size').addEventListener('input', () => { size = Number($('size').value); LS('tamanho', size); draw(); });
+$('speed').addEventListener('input', () => { speed = Number($('speed').value); LS('velocidade', speed); });
+$('volume').addEventListener('input', () => { volume = Number($('volume').value) / 100; LS('volume', Math.round(volume * 100)); if (audioAtual) audioAtual.volume = volume; });
+$('vozOn').onchange = () => { vozOn = $('vozOn').checked; LS('voz', vozOn ? '1' : '0'); if (!vozOn && audioAtual) audioAtual.pause(); };
+$('parar').onclick = pararTudo;
+$('pause').onclick = () => { stopped = !stopped; updatePause(); };
+$('center').onclick = () => { phase = 0; draw(); };
+$('background').onclick = () => document.body.classList.toggle('checker');
+$('obs').onclick = () => { document.body.classList.add('obs'); document.body.classList.remove('checker'); };
+addEventListener('keydown', (e) => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.key.toLowerCase() === 'h') document.body.classList.toggle('obs'); if (e.code === 'Space') { e.preventDefault(); $('pause').click(); } if (e.key === 'Escape') pararTudo(); });
+addEventListener('resize', () => draw());
+
+// regras no servidor (com a senha, que fica só neste PC)
+$('senha').value = LS('senha') || '';
+async function cfg(acao, extra){
+  const s = $('senha').value.trim(); if (!s) { $('cSt').textContent = 'Digite a senha da Taty.'; return null; }
+  LS('senha', s);
+  const u = new URL(FUNC); u.searchParams.set('acao', acao); u.searchParams.set('senha', s); u.searchParams.set('sala', SALA);
+  for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
+  try { const j = await (await fetch(u)).json(); if (j.erro === 'senha') { $('cSt').textContent = 'Senha errada.'; return null; } return j; } catch (e) { $('cSt').textContent = 'Sem conexão: ' + e.message; return null; }
+}
+function mostrarCfg(j){
+  const r = j.robo; $('cLigado').checked = r.ligado; $('cTwitch').checked = r.twitch; $('cYoutube').checked = r.youtube; $('cMin').value = r.porMinuto; $('cDia').value = r.porDia;
+  $('cSt').textContent = j.uso ? `Hoje: ${j.uso.dia} de ${r.porDia} respostas.` : 'Salvo ✓';
+}
+$('cLer').onclick = async () => { const j = await cfg('robo_cfg'); if (j && j.ok) mostrarCfg(j); };
+$('cSalvar').onclick = async () => {
+  const robo = { ligado: $('cLigado').checked, twitch: $('cTwitch').checked, youtube: $('cYoutube').checked, porMinuto: Number($('cMin').value) || 6, porDia: Number($('cDia').value) || 150 };
+  const j = await cfg('robo_cfg_salvar', { robo: JSON.stringify(robo) }); if (j && j.ok) { mostrarCfg(j); $('cSt').textContent = 'Salvo ✓ (vale em até 15 s)'; }
+};
+if (!obs && $('senha').value) $('cLer').click();
+
+draw(); requestAnimationFrame(frame);
+window.ROBO = { fila, estado: () => estado, pararTudo };   // usado nos testes
+})();
+</script></body></html>
