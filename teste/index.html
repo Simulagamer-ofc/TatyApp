@@ -316,6 +316,7 @@ body.emerg #faixa{display:flex}
       </div>
       <div class="gr gr-tema"><label class="gl" for="liveTema">🎯 Tema da live</label><input id="liveTema" maxlength="300" placeholder="ex.: colheita de soja na fazenda nova · meta 100 follows" style="flex:1 1 240px;width:auto"></div>
       <details class="grp" data-grp="voz" open><summary>🎙 Voz dela</summary>
+        <div class="gchk"><label style="display:flex;align-items:center;gap:6px;cursor:pointer" title="Mesmo modelo de voz do app do Gemini, com instruções curtas. Ligado, vale no lugar do modelo escolhido abaixo."><input type="checkbox" id="livePuro" style="width:auto"> ✨ Gemini puro (a inteligência do app do Gemini)</label></div>
         <div class="gr"><label class="gl" for="liveModelo">🧠 Modelo</label><select id="liveModelo" style="flex:1 1 200px;width:auto"><option value="">Estável · Gemini 2.5 (o de sempre)</option><option value="gemini-4-live">Novo · Gemini 4 Live (teste)</option></select></div>
         <div class="gr"><label class="gl" for="liveVoz">🗣 Voz</label><select id="liveVoz" style="flex:1 1 200px;width:auto"><option value="">Kore (a de sempre)</option><option>Aoede</option><option>Leda</option><option>Laomedeia</option><option>Sulafat</option><option>Zephyr</option><option>Despina</option><option>Callirrhoe</option><option>Autonoe</option><option>Erinome</option><option>Vindemiatrix</option><option>Achernar</option><option>Gacrux</option><option>Pulcherrima</option></select></div>
         <div class="gr" id="liveSaidaLin"><label class="gl" for="liveSaida">🔊 Sai em</label><select id="liveSaida" style="flex:1 1 200px;width:auto"><option value="">Padrão do sistema</option></select></div>
@@ -1964,6 +1965,9 @@ if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getI
   const mod = $e('liveModelo');
   try { mod.value = localStorage.getItem('tatyModelo') || ''; } catch (_) {}
   mod.addEventListener('change', () => { try { localStorage.setItem('tatyModelo', mod.value); } catch (_) {} if (window.TatyLive && TatyLive.ativo && window.TatyApp) TatyApp.toast('Desligue e ligue a Taty ao vivo para trocar o modelo.'); });
+  const pu = $e('livePuro'); const puM = () => { mod.disabled = pu.checked; };
+  try { pu.checked = localStorage.getItem('tatyPuro') !== '0'; } catch (_) { pu.checked = true; } puM();
+  pu.addEventListener('change', () => { try { localStorage.setItem('tatyPuro', pu.checked ? '1' : '0'); } catch (_) {} puM(); if (window.TatyLive && TatyLive.ativo && window.TatyApp) TatyApp.toast('Desligue e ligue a Taty ao vivo para valer.'); });
   // voz e recursos de teste: ficam salvos neste PC; valem na próxima vez que ligar (se o Google recusar, ela desliga os testes sozinha)
   const aviso = () => { if (window.TatyLive && TatyLive.ativo && window.TatyApp) TatyApp.toast('Desligue e ligue a Taty ao vivo para valer.'); };
   const voz = $e('liveVoz'), busca = $e('liveBusca'), emo = $e('liveEmocao');
@@ -2006,6 +2010,6 @@ if (SENHA) { salvarSessao(SENHA, !!(function () { try { return localStorage.getI
 document.getElementById('btnVts').onclick = () => TatyVTS.ligar();
 document.getElementById('btnVtsSair').onclick = () => TatyVTS.desligar();
 </script>
-<script src="live/taty-live.js?v=20261222c"></script>
+<script src="live/taty-live.js?v=20261224a"></script>
 </body>
 </html>
